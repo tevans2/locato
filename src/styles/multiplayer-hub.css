@@ -94,7 +94,7 @@
   min-width: 0;
   padding: clamp(18px, 2.4vw, 24px);
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 8px;
   background: var(--surface);
 }
 
@@ -293,11 +293,9 @@
   display: grid;
   gap: 20px;
   padding: clamp(20px, 3vw, 32px);
-  border-color: color-mix(in srgb, var(--mp-live) 28%, var(--border));
-  background:
-    radial-gradient(110% 80% at 100% 0, color-mix(in srgb, var(--mp-live-soft) 90%, transparent), transparent 60%),
-    var(--surface);
-  box-shadow: var(--shadow-panel);
+  border-top: 3px solid var(--route);
+  border-radius: 0 0 8px 8px;
+  background: var(--surface);
 }
 
 #multiplayer .mp-start-head { display: grid; gap: 8px; }
@@ -321,8 +319,8 @@
   min-height: 92px;
   padding: 16px 16px 16px 14px;
   border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--kind) 5%, var(--surface));
   text-align: left;
   transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
@@ -334,7 +332,7 @@
 #multiplayer .mp-kind:not(:disabled):hover {
   border-color: var(--kind);
   transform: translateY(-2px);
-  box-shadow: 0 12px 26px color-mix(in srgb, var(--kind) 16%, transparent);
+  background: color-mix(in srgb, var(--kind) 10%, var(--surface));
 }
 
 #multiplayer .mp-kind.is-busy { border-color: var(--kind); opacity: 1; }
@@ -788,11 +786,10 @@
   #multiplayer .mp-kind-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #multiplayer .mp-settings-grid { grid-template-columns: minmax(0, 1fr); }
 
-  /* The one button stays in reach, just above the TabBar. */
-  /* Docked flush on the TabBar, so nothing shows through a gap beneath it. */
+  /* Keep the room actions in reach above the phone’s safe area. */
   #multiplayer .mp-lobby .mp-action-bar {
     position: sticky;
-    bottom: calc(var(--shell-tabbar-h) + env(safe-area-inset-bottom));
+    bottom: env(safe-area-inset-bottom);
     z-index: 5;
     border-radius: 20px 20px 0 0;
     border-bottom: 0;
@@ -826,11 +823,11 @@
 #multiplayer .mp-join-name:empty { display: none; }
 #multiplayer .mp-join-name { margin: 6px 0 4px; }
 
-/* Room chat: clear of the phone TabBar, and of the lobby's sticky Start bar. */
+/* Keep room chat above the phone’s safe area and the lobby’s Start button. */
 @media (max-width: 700px) {
-  #multiplayer .multiplayer-chat-dock { bottom: calc(var(--shell-tabbar-h) + env(safe-area-inset-bottom) + 12px); }
+  #multiplayer .multiplayer-chat-dock { bottom: calc(env(safe-area-inset-bottom) + 12px); }
   /* Lobby: the chat button sits at the right, just above the Start bar, clear of the settings. */
-  #multiplayer[data-view="lobby"] .multiplayer-chat-dock { left: auto; right: 12px; justify-items: end; bottom: calc(var(--shell-tabbar-h) + env(safe-area-inset-bottom) + 124px); }
+  #multiplayer[data-view="lobby"] .multiplayer-chat-dock { left: auto; right: 12px; justify-items: end; bottom: calc(env(safe-area-inset-bottom) + 124px); }
 }
 
 /* ---------- Ratings ---------- */
@@ -890,3 +887,30 @@
   #multiplayer .mp-results .mp-action-bar .shell-btn-quiet { width: 100%; min-height: 48px; padding: 0 12px; white-space: nowrap; }
   #multiplayer .mp-results .mp-action-bar:has(.mp-waiting:not([hidden])) .mp-leave { grid-column: 1 / -1; }
 }
+
+#multiplayer .mp-title { font: 700 clamp(3rem,5vw,5rem)/1 var(--font-display); letter-spacing: -.025em; }
+#multiplayer .mp-home { gap: clamp(16px,2.5vw,32px); }
+#multiplayer .mp-start { border: 0; border-radius: 0; background: none; overflow: visible; padding: 4px 0; }
+#multiplayer .mp-kinds { grid-template-columns: 1fr; gap: 0; }
+#multiplayer .mp-kind { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; padding: 13px 5px; min-height: 72px; }
+#multiplayer .mp-kind:hover:not(:disabled) { transform: none; background: var(--surface-soft); }
+#multiplayer .mp-kind-icon { border-radius: 50%; }
+#multiplayer .mp-join { border: 0; border-radius: 6px; color: #213a2b; background: var(--sun); }
+#multiplayer .mp-join :is(.mp-field-label,.mp-field-hint,.mp-muted) { color: #374930; }
+#multiplayer .mp-join .mp-join-button { background: #20442f; border-color: #20442f; color: #fffbe9; }
+#multiplayer .mp-join .mp-card-title { font: 700 2.1rem/1.1 var(--font-display); }
+#multiplayer .mp-join .mp-join-input { background: #fffbed; color: #263d2e; }
+#multiplayer .mp-home-side .mp-card:not(.mp-join) { border-radius: 4px; box-shadow: none; }
+@media (max-width: 900px) {
+  #multiplayer .mp-home { display: flex; flex-direction: column; }
+  #multiplayer .mp-home-main, #multiplayer .mp-home-side { display: contents; }
+  #multiplayer .mp-home :is(.mp-join,.mp-card) { width: 100%; }
+  #multiplayer .mp-join { order: -1; }
+}
+#multiplayer .mp-room-head { color: var(--text); background: var(--accent-soft); border: 0; border-radius: 5px; }
+#multiplayer .mp-room-code { font: 700 clamp(2.8rem,6vw,5rem)/1 var(--font-display); letter-spacing: .05em; }
+
+#multiplayer .mp-game .multiplayer-flag-slot,
+#multiplayer .mp-game .multiplayer-score-panel { background: var(--surface); }
+#multiplayer .mp-game :is(.multiplayer-round-panel,.multiplayer-score-panel) h2 { font-family: var(--font-display); }
+#multiplayer .mp-results { border-radius: 5px; }

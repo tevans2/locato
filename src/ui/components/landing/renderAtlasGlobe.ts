@@ -26,7 +26,6 @@ export interface AtlasGlobe {
 
 interface AtlasOptions {
   readonly countryIndex: CountryIndex;
-  readonly featuredCountryCode?: string | undefined;
   readonly onHover: (hover: AtlasHover | null) => void;
   readonly onOpenCountry: (code: string) => void;
 }
@@ -82,8 +81,6 @@ export function createAtlasGlobe(host: HTMLElement, features: readonly WorldCoun
   const picking = canvasContext(PICK_WIDTH, PICK_HEIGHT, true);
   const countryByPixel = new Map<number, Country>();
   const featureByCode = new Map(features.map((feature) => [feature.code.toUpperCase(), feature]));
-  const featuredCountry = options.featuredCountryCode ? options.countryIndex.byCode.get(options.featuredCountryCode) ?? null : null;
-  const featuredFeature = featuredCountry ? featureByCode.get(featuredCountry.code) : undefined;
   features.forEach((feature, index) => {
     const country = options.countryIndex.byCode.get(feature.code.toUpperCase());
     if (!country) return;
@@ -98,14 +95,14 @@ export function createAtlasGlobe(host: HTMLElement, features: readonly WorldCoun
   function paintBase(): void {
     const dark = currentTheme() === "dark";
     const ocean = base.createLinearGradient(0, 0, 0, TEXTURE_HEIGHT);
-    ocean.addColorStop(0, dark ? "#678176" : "#c4d1bc");
-    ocean.addColorStop(0.5, dark ? "#425f54" : "#adbeaa");
-    ocean.addColorStop(1, dark ? "#344f43" : "#9caf9c");
+    ocean.addColorStop(0, dark ? "#617f99" : "#bad6e2");
+    ocean.addColorStop(0.5, dark ? "#3c586f" : "#98bed2");
+    ocean.addColorStop(1, dark ? "#294256" : "#84aabe");
     base.fillStyle = ocean;
     base.fillRect(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT);
     base.lineWidth = 2.1;
     base.lineJoin = "round";
-    for (const feature of features) paintFeature(base, feature, dark ? "#d8ddc7" : "#f5f2e3", dark ? "#567568" : "#5e7866");
+    for (const feature of features) paintFeature(base, feature, dark ? "#e0ddcb" : "#f9f3dd", dark ? "#63829a" : "#587285");
     base.strokeStyle = dark ? "#f3f1dc25" : "#fffef03c";
     base.lineWidth = 1.4;
     base.beginPath();
@@ -170,6 +167,7 @@ export function createAtlasGlobe(host: HTMLElement, features: readonly WorldCoun
   const markerGeometry = new THREE.SphereGeometry(0.013, 16, 12);
   const markerMaterial = new THREE.MeshBasicMaterial({ color: 0xfffef2 });
   const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+  marker.visible = false;
   root.add(marker);
 
   const raycaster = new THREE.Raycaster();
@@ -209,19 +207,13 @@ export function createAtlasGlobe(host: HTMLElement, features: readonly WorldCoun
   }
 
   function select(country: Country | null, position?: THREE.Vector3): void {
-    country ??= featuredCountry;
     if (country?.code === selected?.code) return;
     selected = country;
     highlight.clearRect(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT);
-    // Today's country stays highlighted while the visitor discovers other countries.
-    if (featuredFeature) {
-      highlight.lineWidth = 2.5;
-      paintFeature(highlight, featuredFeature, "#69825a", "#315c41");
-    }
     const feature = country ? featureByCode.get(country.code) : undefined;
     if (feature) {
       highlight.lineWidth = 2.5;
-      paintFeature(highlight, feature, country?.code === featuredCountry?.code ? "#69825a" : "#315c41", "#264b35");
+      paintFeature(highlight, feature, "#31537a", "#243e58");
       localAnchor.copy(position ?? new THREE.Vector3(...atlasPosition(atlasCountryAnchor(feature)))).normalize();
       marker.position.copy(localAnchor).multiplyScalar(1.007);
     }
@@ -317,17 +309,8 @@ export function createAtlasGlobe(host: HTMLElement, features: readonly WorldCoun
   }, listenerOptions);
 
   function reset(): void {
-    if (featuredFeature && featuredCountry) {
-      selectCountry(featuredCountry.code);
-      // Leave a little room for the fact tile to the country's lower right.
-      root.rotation.y -= 0.24;
-      root.rotation.x -= 0.12;
-      requestRender();
-      return;
-    }
     root.rotation.set(INITIAL_PITCH, INITIAL_YAW, 0);
     select(null);
-    select(options.countryIndex.byCode.get("ZA") ?? null);
     requestRender();
   }
   function selectCountry(code: string): void {

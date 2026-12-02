@@ -786,3 +786,6 @@ svg.cp-feature-shape path { fill: var(--brand); stroke: var(--brand); stroke-wid
   #country-profile .cp-browse-name { font-size: 1.05rem; }
   #country-profile .cp-drill { width: 100%; }
 }
+#country-profile .cp-hero { padding: clamp(20px,3vw,42px); background: var(--surface-soft); border-radius: 5px; }
+#country-profile .cp-name { font-weight: 700; letter-spacing: -.025em; }
+#country-profile .cp-official, #country-profile .cp-native-name { font-family: var(--font-sans); font-style: normal; }

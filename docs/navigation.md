@@ -57,8 +57,8 @@ links, browser Back and the in-room Leave button ask first, and closing the tab 
   The board header has the mode, one line describing an attempt, your rank and best in a slim
   line, and **one call to action**: "Start a timed run" (time boards) or "Play a ranked attempt"
   (score boards), which opens the game as a ranked attempt (`openGame(mode, "timed", variant)`);
-  a small "or practise first" sits under it. On phones the button is fixed just above the
-  TabBar. Guests get a slim "Sign in to post your scores" link (plus their best on this device
+  a small "or practise first" sits under it. On phones the button stays near the bottom of
+  the screen. Guests get a slim "Sign in to post your scores" link (plus their best on this device
   for time modes), not a banner. Switching mode or variant replaces the URL.
 
 ### Practice vs timed
@@ -92,8 +92,7 @@ How you switch:
 1. **Site page** — landing, Academy hub, Atlas and profiles, Multiplayer, Leaderboards, Stats,
    Friends, daily result. `SiteHeader`: logo (always Home) · the section links except You, with the current
    one marked · sound, theme and account on the right (the account avatar is the way into You). On
-   phones the section links move to a bottom `TabBar`; on iPhone browsers, whose own toolbar sits at
-   the bottom, it becomes a second row of the header instead.
+   phones the section links occupy a second row beneath the logo and account controls.
 2. **Game screen** — all 17 modes and a multiplayer game. `GameBar`: ← back · the game's name as a
    switcher (opens the game picker; switching never silently discards a run) · the run type
    (a Practice | Timed switch with the clock, or a Best badge on single-run modes) · a `⋯` menu with sound, theme, how to play, and the section

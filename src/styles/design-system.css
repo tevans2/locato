@@ -1,6 +1,5 @@
-@font-face { font-family: "Manrope Variable"; font-style: normal; font-weight: 200 800; font-display: swap; src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2'); }
-@font-face { font-family: "Fraunces Variable"; font-style: normal; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2') format('woff2'); }
-@font-face { font-family: "Fraunces Variable"; font-style: italic; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2') format('woff2'); }
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 100 1000; font-display: swap; src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
 
 /* Shared application primitives. Mode-specific geometry remains in each mode's CSS. */
 body { background: var(--bg); }
@@ -27,12 +26,12 @@ button:disabled { cursor: not-allowed; }
 :root body:not(:has(.landing-screen-shell)) .game-header .nav-action { color: var(--muted); border-radius: 6px; font-size: .75rem; }
 :root body:not(:has(.landing-screen-shell)) .game-header .nav-action + .nav-action { border-left: 0; }
 :root body:not(:has(.landing-screen-shell)) .game-header .nav-action:hover { background: var(--surface-soft); color: var(--text); }
-.flag-slot,.world-map-panel,.world-globe-panel,.puzzle-board-shell,.streetview-stage,.maptap-map-panel,.maptap-globe,.geoguessr-map,.worldsplit-map-shell { border-radius: 14px; border-color: var(--border); box-shadow: 0 10px 25px #1d362c09; }
-.flag-slot { background: radial-gradient(ellipse at 50% 38%,var(--surface),var(--surface-soft)); }
-:root[data-theme="dark"] .flag-slot { background: radial-gradient(ellipse at 50% 38%,var(--surface-soft),var(--surface)); }
-.answer-panel,.country-guess-panel { border-left: 0; padding: 20px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.flag-slot,.world-map-panel,.world-globe-panel,.puzzle-board-shell,.streetview-stage,.maptap-map-panel,.maptap-globe,.geoguessr-map,.worldsplit-map-shell { border-radius: 8px; border-color: var(--print-rule); box-shadow: none; }
+.flag-slot { background: var(--panel-grid), var(--bg-elevated); }
+:root[data-theme="dark"] .flag-slot { background: var(--panel-grid), var(--bg-elevated); }
+.answer-panel,.country-guess-panel { border-left: 0; padding: 20px; border-radius: 0 0 8px 8px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--brand); }
 .panel-title { padding-bottom: 13px; border-bottom: 1px solid var(--border); }
-.panel-title :is(h1, h2) { font-family: var(--font-editorial); font-weight: 480; font-size: 1.75rem; }
+.panel-title :is(h1, h2) { font-family: var(--font-editorial); font-weight: 520; font-size: 1.85rem; }
 .input-row input { border-radius: 8px; min-height: 52px; }
 .guess-form label,.stat-label { color: var(--muted); }
 .progress-track { height: 5px; background: var(--surface-soft); border-radius: 99px; }
@@ -186,3 +185,11 @@ button:disabled { cursor: not-allowed; }
 :root .solo-quiet-actions > .atlas-shell { display: block; width: auto; margin: 0; }
 /* Puzzle: the zoom controls float inside the board (another layer made them flow below it, clipped). */
 :root .puzzle-board-shell > .puzzle-board-controls { position: absolute; top: auto; bottom: 12px; left: auto; right: 12px; width: auto; }
+
+#app .game-screen :is(.country-guess-panel .panel-title h1,.maptap-setup h1,.mystery-panel-title h1,.worldsplit-panel-title h1) {
+  font-family: var(--font-display); font-weight: 700;
+}
+#app .game-screen :is(.mystery-panel,.worldsplit-panel,.overland-panel,.country-guess-panel) { background: var(--surface); }
+#app .country-guess-panel .country-click-prompt { border: 0; border-radius: 4px; background: var(--surface-soft); }
+#app .country-guess-panel :is(.puzzle-continent-select,.input-row input) { background-color: var(--surface); }
+#app .country-guess-panel .country-guess-score .stat-value { font-family: var(--font-display); }

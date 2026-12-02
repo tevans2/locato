@@ -177,15 +177,24 @@ export function createDailyOverlandRoute(date: string): OverlandRoute {
 }
 
 /**
- * The Overland round of the daily challenge: a short route (two or three countries in between)
- * between two of the day's theme countries, or from one of them when the theme is mostly islands.
+ * The Daily Challenge starts with two or three countries in between the endpoints.
+ * The expanded themes can use a shorter route or less familiar countries to keep both ends in theme.
  */
-export function createThemedOverlandRoute(themeCountryCodes: readonly string[], seed: string): OverlandRoute {
+export function createThemedOverlandRoute(themeCountryCodes: readonly string[], seed: string, allowMoreThemedRoutes = false): OverlandRoute {
   const theme = new Set(themeCountryCodes);
+  const routeSeed = `${seed}:overland`;
+  const withinTheme = (candidate: Candidate) => theme.has(candidate.a) && theme.has(candidate.b);
   const steps: readonly OverlandRouteStep[] = [2, 3].map((minimum) => ({ minimum, endpointTier: 2, pathTier: 2 }));
-  return pickRoute(steps, `${seed}:overland`, (candidate) => theme.has(candidate.a) && theme.has(candidate.b))
-    ?? pickRoute(steps, `${seed}:overland`, (candidate) => theme.has(candidate.a) || theme.has(candidate.b))
-    ?? pickRoute(steps, `${seed}:overland`)!;
+  const expandedSteps: readonly OverlandRouteStep[] = [
+    { minimum: 2, endpointTier: 3, pathTier: 3 },
+    { minimum: 3, endpointTier: 3, pathTier: 3 },
+    { minimum: 1, endpointTier: 2, pathTier: 2 },
+    { minimum: 1, endpointTier: 3, pathTier: 3 },
+  ];
+  return pickRoute(steps, routeSeed, withinTheme)
+    ?? (allowMoreThemedRoutes ? pickRoute(expandedSteps, routeSeed, withinTheme) : null)
+    ?? pickRoute(steps, routeSeed, (candidate) => theme.has(candidate.a) || theme.has(candidate.b))
+    ?? pickRoute(steps, routeSeed)!;
 }
 
 /** Today's route #1 was played on this date; each day after is the next number. */

@@ -1,7 +1,7 @@
 import { buildPromptSlots, getCategory, type PromptSlot } from "./categories";
 import type { CountryId, CountryIndex } from "./countries";
 import { fameTier, type FameTier } from "./countries/fame";
-import { dailyThemeForDate, type DailyTheme } from "./dailyThemes";
+import { DAILY_THEME_ROTATION_START, dailyThemeForDate, type DailyTheme } from "./dailyThemes";
 import { createSeededRandom, shuffle } from "./game";
 import { MAP_TAP_LOCATIONS } from "./maptap/locations";
 import { streetViewCountryRounds, streetViewRoundForReplay, type StreetViewCountryRound } from "./streetview";
@@ -174,7 +174,7 @@ function buildThemedDailyChallenge(index: CountryIndex, date: string, themeScope
   return { date, seed, categoryIds: DAILY_CATEGORY_IDS, countryIds: promptSlots.map((slot) => slot.countryId), promptSlots, theme, challengeVersion: 2,
     ...(themeScoped ? { themeScoped: true } : {}), mapTapTargetId, streetViewCountryCode, ...(streetRound ? { streetViewRound: streetRound } : {}),
     ...(useRotation ? { streetViewRotation: true } : {}),
-    ...(withOverland ? { overlandRoute: createThemedOverlandRoute(theme.countryCodes, seed) } : {}) };
+    ...(withOverland ? { overlandRoute: createThemedOverlandRoute(theme.countryCodes, seed, date >= DAILY_THEME_ROTATION_START) } : {}) };
 }
 
 export function formatDailyTime(milliseconds: number): string {

@@ -26,7 +26,7 @@
   --lx-hi-soft: #fbe3d6;
   --lx-hi-ink: #8f3815;
   --lx-gold: #d49a2a;
-  --lx-brand-shade: #1d3927;
+  --lx-brand-shade: #193a64;
   --lx-edge: rgba(25, 35, 31, 0.22);
   --lx-ocean: #cfe3e0;
   --lx-ocean-deep: #bcd7d3;
@@ -67,7 +67,7 @@
   --lx-hi-soft: #3d2a20;
   --lx-hi-ink: #ffc2a4;
   --lx-gold: #e8b64e;
-  --lx-brand-shade: #7d935c;
+  --lx-brand-shade: #617d9e;
   --lx-edge: rgba(0, 0, 0, 0.45);
   --lx-ocean: #142a2d;
   --lx-ocean-deep: #0f2124;
@@ -2242,3 +2242,7 @@
     height: var(--viewport-height, calc(100dvh - var(--keyboard-offset, 0px)));
   }
 }
+
+#app .lx :is(.lx-intro,.lx-done-card) { border-radius: 6px; border: 1px solid var(--border); background: var(--surface); box-shadow: none; }
+#app .lx :is(.lx-intro-title,.lx-done-title,.lx-result-title) { font: 700 clamp(2.4rem,5vw,4.2rem)/1.02 var(--font-display); letter-spacing: -.025em; }
+#app .lx .lx-intro-art { border-radius: 5px; background: var(--sun); color: #21432d; box-shadow: none; }

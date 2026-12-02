@@ -374,12 +374,12 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     ],
   });
 
-  const homeMain = el("div", { className: "mp-home-main", children: [startCard, joinForm] });
+  const homeMain = el("div", { className: "mp-home-main", children: [startCard] });
   const element = el("div", {
     className: "mp-home",
     children: [
       homeMain,
-      el("div", { className: "mp-home-side", children: [onlineCard, ratingsCard, steps] }),
+      el("div", { className: "mp-home-side", children: [joinForm, onlineCard, ratingsCard, steps] }),
     ],
   });
 
