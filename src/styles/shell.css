@@ -1266,24 +1266,9 @@
 
 /* The game bar gives the playing surface a single, consistent edge. */
 #app .shell-gamebar:not(.geo-gamebar), #app .shell-focusbar { border-bottom: 1px solid var(--print-rule); }
-#app .shell-gamebar .shell-switcher { border: 0; box-shadow: none; background: transparent; }
+#app .shell-gamebar .shell-switcher { border: 0; box-shadow: none; }
 #app .shell-gamebar .shell-switcher-group { font: .65rem/1.2 var(--font-mono); letter-spacing: .055em; }
 #app .shell-gamebar .shell-switcher-icon { border-radius: 4px; }
 #app .shell-results-stat strong { font-family: var(--font-display); }
 #shell-layer .shell-sheet-title { font-family: var(--font-display); font-weight: 700; letter-spacing: -.025em; }
 #shell-layer .shell-picker-main { border-radius: 4px; }
-@media (min-width: 701px) {
-  #app .game-screen > .shell-gamebar:not(.geo-gamebar), #app .verified-game > .shell-gamebar {
-    background: var(--rail); box-shadow: none; border: none; border-radius: 0 0 6px 6px; padding: 9px 14px;
-  }
-  #app .game-screen > .shell-gamebar :is(.shell-switcher-name,.shell-switcher-caret,.shell-gamebar-more,.shell-gamebar-back),
-  #app .verified-game > .shell-gamebar :is(.shell-switcher-name,.shell-switcher-caret,.shell-gamebar-more,.shell-gamebar-back) { color: #f7f6e8; }
-  #app :is(.game-screen,.verified-game) > .shell-gamebar .shell-switcher-group { color: #b8c8b7; }
-  #app :is(.game-screen,.verified-game) > .shell-gamebar :is(.shell-gamebar-back,.shell-gamebar-more) { border-color: #667d69; background: transparent; }
-  #app :is(.game-screen,.verified-game) > .shell-gamebar .shell-switcher:hover { background: #2a4634; }
-}
-@media (min-width: 701px) {
-  #app :is(.game-screen,.verified-game) > .shell-gamebar .shell-run-pill:not(.shell-run-switch) { background: #2a4534; color: #f6f3e3; border-color: #58745e; }
-  #app :is(.game-screen,.verified-game) > .shell-gamebar .shell-run-best-value { color: #fff9eb; }
-  #app :is(.game-screen,.verified-game) > .shell-gamebar .shell-run-best .shell-icon { color: var(--sun); }
-}
