@@ -142,13 +142,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 16px;
+  flex-direction: column;
+  gap: 4px;
 }
 
 #academy .academy-header-title h1 {
   font-family: var(--font-editorial);
-  font-size: clamp(2.1rem, 4.4vw, 3rem);
-  font-weight: 430;
+  font-size: clamp(2.3rem, 4.4vw, 3.8rem);
+  font-weight: 510;
   letter-spacing: -0.04em;
   line-height: 1.04;
 }
@@ -461,7 +462,7 @@
 
 #academy .academy-side {
   position: sticky;
-  top: 0;
+  top: var(--shell-header-h);
   min-width: 0;
   display: grid;
 }
@@ -476,18 +477,17 @@
   position: relative;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--surface);
-  box-shadow: var(--shadow-panel);
 }
 
 /* Rank: a little passport cover. */
 #academy .academy-rank {
   overflow: hidden;
   border-color: color-mix(in srgb, var(--brand) 40%, var(--border));
-  background:
-    radial-gradient(circle at 100% 0, var(--acad-glow), transparent 55%),
-    var(--surface);
+  border-top: 3px solid var(--brand);
+  border-radius: 0 0 8px 8px;
+  background: var(--surface);
 }
 
 #academy .academy-rank-top { display: flex; align-items: center; gap: 14px; }
@@ -1239,4 +1239,18 @@
   }
   #academy .academy-panel-title { font-size: 1.5rem; }
   #academy .academy-panel-actions .academy-button { flex: 1 1 100%; }
+}
+
+#academy .academy-header-title h1 { font: 700 clamp(2.8rem,5vw,5rem)/1 var(--font-display); }
+#academy .academy-map .world-map-panel { border: 1px solid var(--border); border-radius: 5px; box-shadow: none; }
+#academy .academy-welcome, #academy .academy-continue { background: var(--accent-soft); border: 0; border-radius: 5px; box-shadow: none; }
+#academy .academy-rank { border: 1px solid var(--border); border-radius: 5px; background: var(--surface); box-shadow: none; }
+#academy .academy-rank-title { font-style: normal; }
+#academy .academy-chip { border: 0; border-bottom: 2px solid var(--border); border-radius: 0; box-shadow: none; padding: 8px 6px; background: transparent; }
+#academy .academy-chip[aria-pressed=true] { background: var(--accent-soft); border-color: var(--brand); }
+#academy .academy-hero:not(.is-panel-open) .academy-summary { gap: 12px; }
+@media (min-width: 1101px) {
+  #academy .academy-hero, #academy .academy-hero.is-panel-open { grid-template-columns: minmax(260px,.46fr) minmax(0,1fr); }
+  #academy .academy-side { grid-column: 1; grid-row: 1; }
+  #academy .academy-map-stage { grid-column: 2; grid-row: 1; }
 }

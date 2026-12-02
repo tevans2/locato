@@ -207,8 +207,8 @@
   gap: 8px;
   padding: 10px 14px;
   border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--surface-soft);
+  border-radius: 8px;
+  background: var(--bg-elevated);
 }
 
 #leaderboards .lb-modes-group {
@@ -268,7 +268,7 @@
   border-color: var(--brand);
   background: var(--brand);
   color: var(--on-brand);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand) 26%, transparent);
+  box-shadow: none;
 }
 
 #leaderboards .lb-mode.is-selected .lb-mode-icon {
@@ -283,9 +283,9 @@
   --lb-pin-bottom: 14px;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 26px;
+  border-top: 3px solid var(--brand);
+  border-radius: 0 0 10px 10px;
   background: var(--surface);
-  box-shadow: var(--shadow-panel);
 }
 
 #leaderboards .lb-board-head {
@@ -294,18 +294,7 @@
   align-items: start;
   gap: 18px 28px;
   padding: var(--lb-board-pad) var(--lb-board-pad) 18px;
-  border-radius: 26px 26px 0 0;
-  background:
-    radial-gradient(90% 140% at 100% 0, color-mix(in srgb, var(--accent) 26%, transparent), transparent 55%),
-    var(--surface);
-}
-
-#leaderboards .lb-board[data-group="map"] .lb-board-head {
-  background: radial-gradient(90% 140% at 100% 0, color-mix(in srgb, var(--sea) 70%, transparent), transparent 55%), var(--surface);
-}
-
-#leaderboards .lb-board[data-group="street-view"] .lb-board-head {
-  background: radial-gradient(90% 140% at 100% 0, color-mix(in srgb, var(--route-soft) 95%, transparent), transparent 55%), var(--surface);
+  background: var(--surface);
 }
 
 #leaderboards .lb-board-intro { min-width: 0; display: flex; align-items: flex-start; gap: 18px; }
@@ -378,18 +367,18 @@
 #leaderboards .lb-cta { display: grid; justify-items: center; gap: 8px; padding-top: 8px; }
 
 #leaderboards .lb-cta .lb-play {
-  min-height: 58px;
+  min-height: 48px;
   gap: 10px;
-  padding: 0 28px 0 22px;
-  border-radius: 16px;
+  padding: 0 22px;
+  border-radius: 6px;
   font-size: 1.04rem;
   font-weight: 800;
   white-space: nowrap;
-  box-shadow: 0 12px 26px color-mix(in srgb, var(--brand) 30%, transparent);
+  box-shadow: none;
   transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
 
-#leaderboards .lb-cta .lb-play:hover { transform: translateY(-1px); box-shadow: 0 16px 30px color-mix(in srgb, var(--brand) 36%, transparent); }
+#leaderboards .lb-cta .lb-play:hover { transform: translateY(-1px); background: var(--brand-hover); }
 #leaderboards .lb-play-icon { display: grid; place-items: center; }
 #leaderboards .lb-practise[hidden] { display: none; }
 #leaderboards .lb-practise { justify-self: center; padding: 2px 0; color: var(--muted); font-size: 0.82rem; font-weight: 700; }
@@ -755,8 +744,8 @@
 
   /* The call to action stays in the board's head, in flow, so it never covers the podium. */
   #leaderboards .lb-lb { gap: 12px; animation-name: lb-fade-in; }
-  #leaderboards .lb-board { --lb-board-pad: 16px; --lb-pin-bottom: calc(var(--shell-tabbar-h) + env(safe-area-inset-bottom) + 10px); border-radius: 22px; }
-  #leaderboards .lb-board-head { gap: 12px; padding-top: 20px; border-radius: 22px 22px 0 0; }
+  #leaderboards .lb-board { --lb-board-pad: 16px; --lb-pin-bottom: calc(env(safe-area-inset-bottom) + 10px); border-radius: 0 0 8px 8px; }
+  #leaderboards .lb-board-head { gap: 12px; padding-top: 20px; border-radius: 0; }
   #leaderboards .lb-board-intro { gap: 12px; }
   #leaderboards .lb-board-icon { width: 44px; height: 44px; border-radius: 13px; margin-top: 2px; }
   #leaderboards .lb-board-icon .shell-icon { width: 21px; height: 21px; }
@@ -797,4 +786,20 @@
 @keyframes lb-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+@media (min-width: 940px) {
+  #leaderboards .lb-lb { grid-template-columns: 195px minmax(0,1fr); align-items: start; gap: 24px; }
+  #leaderboards .lb-modes { padding: 0; gap: 12px; border: 0; background: transparent; }
+  #leaderboards :is(.lb-modes-group,.lb-modes-list) { display: grid; grid-template-columns: 1fr; gap: 2px; }
+  #leaderboards .lb-modes-label { padding: 5px 8px; }
+  #leaderboards .lb-mode { border: none; min-height: 33px; background: transparent; padding: 4px 8px; border-radius: 4px; }
+  #leaderboards .lb-mode[aria-pressed=true] { background: var(--accent-soft); color: var(--brand); }
+  #leaderboards .lb-mode-icon { width: 20px; height: 20px; border-radius: 0; background: transparent; }
+}
+#leaderboards .lb-board { border-radius: 6px; overflow: clip; border: 1px solid var(--border); }
+#leaderboards .lb-board-head { background: var(--surface-soft); border-radius: 0; }
+#leaderboards .lb-title { font: 700 clamp(2.3rem,4vw,3.5rem)/1 var(--font-display); }
+@media (min-width: 940px) {
+  #leaderboards .lb-mode.is-selected .lb-mode-icon { color: var(--brand); background: transparent; }
 }

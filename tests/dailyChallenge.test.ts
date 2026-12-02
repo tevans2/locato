@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDailyChallenge, createDailyChallengeWithoutOverland, createDailyShareText, DAILY_PROMPT_COUNTRY_COUNT, dailyRoundMark, formatDailyTime, scoreDailyMapTapRound, scoreDailyOverlandRound, scoreDailyRound, parseDailyRoundResults } from "../src/core/dailyChallenge";
+import { DAILY_THEMES, DAILY_THEME_ROTATION_START, dailyThemeForDate } from "../src/core/dailyThemes";
 import { createOverlandRound, guessOverland, hintOverland, overlandGraph, overlandRouteBetween, revealOverland, type OverlandRound } from "../src/core/overland";
 import { indexCountries, rawCountries } from "../src/core/countries";
 import { fameTier } from "../src/core/countries/fame";
@@ -85,22 +86,57 @@ describe("daily challenge", () => {
 
   it("keeps southern hemisphere countries and both location finales south of the equator", () => {
     const index = indexCountries(rawCountries);
-    for (let day = 4; day <= 365; day += 7) {
+    let checked = 0;
+    for (let day = 1; day <= 365; day++) {
       const date = new Date(Date.UTC(2026, 9, day)).toISOString().slice(0, 10);
+      if (dailyThemeForDate(date).id !== "southern") continue;
+      checked++;
       const challenge = createDailyChallenge(index, date);
-      expect(challenge.theme!.id).toBe("southern");
       expect(challenge.countryIds).toHaveLength(7);
       for (const id of challenge.countryIds) expect(challenge.theme!.countryCodes).toContain(index.byId[id]!.code);
       expect(findMapTapLocation(challenge.mapTapTargetId)!.lat).toBeLessThan(0);
       const streetRound = challenge.streetViewRound!;
       for (const frame of streetRound.frames) expect(frame.lat).toBeLessThan(0);
     }
+    expect(checked).toBeGreaterThan(8);
+  });
+
+  it("schedules all 45 themes before any repeats, with the same spacing across cycles", () => {
+    const index = indexCountries(rawCountries);
+    const start = Date.parse(DAILY_THEME_ROTATION_START);
+    const themes = DAILY_THEMES.map((theme) => theme.id);
+    expect(new Set(themes).size).toBe(45);
+    expect(new Set(DAILY_THEMES.map((theme) => theme.title)).size).toBe(themes.length);
+    expect(dailyThemeForDate("2026-11-24").id).toBe("americas");
+
+    for (let day = 0; day < themes.length * 2; day++) {
+      const date = new Date(start + day * 86_400_000).toISOString().slice(0, 10);
+      const challenge = createDailyChallenge(index, date);
+      const theme = challenge.theme!;
+      expect(theme.id).toBe(themes[day % themes.length]);
+      expect(new Set(challenge.countryIds).size).toBe(7);
+      for (const id of challenge.countryIds) expect(theme.countryCodes).toContain(index.byId[id]!.code);
+      expect(theme.mapTapTargetIds).toContain(challenge.mapTapTargetId);
+      expect(findMapTapLocation(challenge.mapTapTargetId)!.difficulty).not.toBe("hard");
+      expect(theme.countryCodes).toContain(challenge.streetViewRound!.countryCode);
+      if (theme.streetViewLatitudeRange) {
+        const [min, max] = theme.streetViewLatitudeRange;
+        for (const frame of challenge.streetViewRound!.frames) {
+          expect(frame.lat).toBeGreaterThanOrEqual(min);
+          expect(frame.lat).toBeLessThan(max);
+        }
+      }
+      const route = challenge.overlandRoute!;
+      expect([route.start, route.end].filter((code) => theme.countryCodes.includes(code))).toHaveLength(
+        ["islands", "pacific-islands"].includes(theme.id) ? 1 : 2,
+      );
+    }
   });
 
   it("rotates themed Street View countries and uses new coordinates across twelve weeks", () => {
     const index = indexCountries(rawCountries);
     const start = Date.parse(DAILY_STREET_VIEW_ROTATION_START);
-    const americas = new Set<string>();
+    const americas: string[] = [];
     const locations = new Set<string>();
     for (let day = 0; day < 84; day++) {
       const date = new Date(start + day * 86_400_000).toISOString().slice(0, 10);
@@ -116,9 +152,10 @@ describe("daily challenge", () => {
         expect(locations.has(key)).toBe(false);
         locations.add(key);
       }
-      if (challenge.theme!.id === "americas") americas.add(round.countryCode);
+      if (challenge.theme!.id === "americas") americas.push(round.countryCode);
     }
-    expect(americas.size).toBeGreaterThanOrEqual(10);
+    expect(americas.length).toBeGreaterThan(1);
+    expect(new Set(americas).size).toBe(americas.length);
   });
 
   it("preserves the archived Uruguay frames and replays the exact rotated frames from a result", () => {

@@ -136,3 +136,8 @@
   .geo-recap { margin-bottom: 12px; }
 }
 @media(prefers-reduced-motion: reduce) { .geoguessr-screen * { animation: none !important; transition: none !important; } }
+
+#app .geoguessr-screen { --geo-accent: #f3ce76; --geo-panel: #192e24; }
+#app .geoguessr-screen .geo-result-card { border-radius: 5px; }
+#app .geoguessr-screen :is(.geo-result-card h2,.geo-loading-panel h1,.geo-loading-panel h2) { font: 700 clamp(1.9rem,3vw,2.9rem)/1.02 var(--font-display); letter-spacing: -.02em; }
+#app .geoguessr-screen .geo-result-distance strong { font: 700 2.5rem/1 var(--font-display); }

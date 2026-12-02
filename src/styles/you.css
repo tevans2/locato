@@ -85,8 +85,9 @@
   gap: 10px;
   padding: 28px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(120deg, var(--accent-soft), var(--surface) 70%);
+  border-top: 3px solid var(--brand);
+  border-radius: 0 0 8px 8px;
+  background: var(--surface);
 }
 
 #app .you-guest-title { margin: 0; font-family: var(--font-editorial); font-size: 1.5rem; font-weight: 500; letter-spacing: -0.02em; }
@@ -167,3 +168,8 @@
 #app .you-page .you-account-btn[hidden] ~ .shell-heading-sub, #app .you-page .you-heading:has(.you-account-btn[hidden]) > .shell-heading-title { grid-column: 1 / -1; }
 /* The header avatar marks the You section the way the nav marks the others. */
 #app .shell-site-header[data-section="you"] .auth-trigger.is-authenticated { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand); }
+
+#app .you-page .you-device-stats { background: var(--surface-soft); border: 0; border-radius: 5px; }
+#app .you-page .you-device-stats dl > div { background: transparent; border-left: 1px solid var(--border-strong); border-radius: 0; padding: 4px 14px; }
+#app .you-page .you-device-stats dd { font: 700 2rem/1.1 var(--font-display); }
+#app .you-page .you-guest { border-radius: 5px; }

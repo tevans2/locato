@@ -64,7 +64,7 @@ function createLeaveCheck(ctx: ShellContext, options: Pick<SiteHeaderOptions, "l
 }
 
 export interface SiteHeaderHandle {
-  /** The sticky top bar (logo · sections · controls). On phones it also carries the fixed TabBar. */
+  /** The sticky top bar (logo · sections · controls). On phones it also carries the TabBar in a second row. */
   readonly element: HTMLElement;
   /** Title / subtitle / back band, or null when none were given. Place it at the top of the page content. */
   readonly heading: HTMLElement | null;
@@ -82,7 +82,7 @@ function sectionLink(ctx: ShellContext, section: (typeof SITE_SECTIONS)[number],
     className,
     attrs: { href: sectionHref(section.id), "data-section": section.id, ...(withIcon && section.tabLabel ? { "aria-label": section.label } : {}) },
     children: [
-      ...(withIcon ? [el("span", { className: "shell-tab-icon", children: [shellIcon(section.icon, 22, 1.7)] })] : []),
+      el("span", { className: withIcon ? "shell-tab-icon" : "shell-nav-icon", attrs: { "aria-hidden": "true" }, children: [shellIcon(section.icon, withIcon ? 22 : 19, 1.7)] }),
       el("span", { className: withIcon ? "shell-tab-label" : "shell-nav-label", text: withIcon ? section.tabLabel ?? section.label : section.label }),
     ],
   });
@@ -107,9 +107,7 @@ export interface TabBarHandle {
 }
 
 /**
- * The phone navigation: five sections with icons (You is the account avatar), fixed to the bottom with safe-area padding.
- * Hidden above 700px. While one is on the page, App's root reserves room for it so content
- * is never covered (see `#app:has(.shell-tabbar)` in shell.css).
+ * Phones show the five section links in a second row of the sticky site header.
  */
 export function createTabBar(ctx: ShellContext, section: SiteSection, guard: Pick<SiteHeaderOptions, "leaveGuard" | "onLeave"> = {}): TabBarHandle {
   const check = createLeaveCheck(ctx, guard);
