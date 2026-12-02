@@ -277,8 +277,7 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
       className: "academy-welcome",
       attrs: { "aria-labelledby": "academy-welcome-title" },
       children: [
-        el("p", { className: "academy-kicker", text: "Welcome, traveller" }),
-        el("h2", { attrs: { id: "academy-welcome-title" }, text: "Every expert started as a tourist." }),
+        el("h2", { attrs: { id: "academy-welcome-title" }, text: "Find your starting point" }),
         el("p", { text: "Take a quick 20-question placement and we'll tick off what you already know, so you start exactly at your level." }),
         el("div", {
           className: "academy-welcome-actions",
@@ -353,9 +352,9 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
     const firstRun = progress.placementCompletedAt === null;
     const review = reviewButton(progress);
     summaryHost.replaceChildren(
-      rankCard(progress),
       ...(review ? [review] : []),
       firstRun ? welcomeCard() : continueCard(progress),
+      rankCard(progress),
     );
     element.classList.toggle("is-first-run", firstRun);
   }

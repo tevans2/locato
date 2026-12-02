@@ -57,21 +57,21 @@ def ring_path(ring):
 features = json.loads(Path('public/assets/world-map.json').read_text())
 parts = ['''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
 <defs>
-<radialGradient id="ocean" cx=".32" cy=".25" r=".8"><stop stop-color="#416c59"/><stop offset=".7" stop-color="#254c3e"/><stop offset="1" stop-color="#17382e"/></radialGradient>
-<radialGradient id="shade" cx=".3" cy=".2" r=".85"><stop offset=".3" stop-color="#f5ebbe" stop-opacity=".07"/><stop offset=".76" stop-color="#09261e" stop-opacity=".1"/><stop offset="1" stop-color="#09261e" stop-opacity=".65"/></radialGradient>
-<linearGradient id="land" x2=".6" y2="1"><stop stop-color="#e4e5bd"/><stop offset="1" stop-color="#9bb387"/></linearGradient>
+<radialGradient id="ocean" cx=".32" cy=".25" r=".8"><stop stop-color="#5888a7"/><stop offset=".7" stop-color="#3e698d"/><stop offset="1" stop-color="#274960"/></radialGradient>
+<radialGradient id="shade" cx=".3" cy=".2" r=".85"><stop offset=".3" stop-color="#f5ebbe" stop-opacity=".07"/><stop offset=".76" stop-color="#132736" stop-opacity=".1"/><stop offset="1" stop-color="#132736" stop-opacity=".65"/></radialGradient>
+<linearGradient id="land" x2=".6" y2="1"><stop stop-color="#f9efd3"/><stop offset="1" stop-color="#c8c9b5"/></linearGradient>
 </defs>
-<circle cx="300" cy="300" r="279" stroke="#809a80" stroke-opacity=".28"/>
-<circle cx="300" cy="300" r="270" stroke="#809a80" stroke-opacity=".4" stroke-dasharray="1 7"/>
+<circle cx="300" cy="300" r="279" stroke="#728d9d" stroke-opacity=".28"/>
+<circle cx="300" cy="300" r="270" stroke="#728d9d" stroke-opacity=".4" stroke-dasharray="1 7"/>
 <circle cx="300" cy="300" r="250" fill="url(#ocean)"/>
-<g fill="url(#land)" stroke="#2e5843" stroke-width=".6" stroke-linejoin="round">''']
+<g fill="url(#land)" stroke="#43687b" stroke-width=".6" stroke-linejoin="round">''']
 for f in features:
     geom = f['geometry']
     polygons = [geom['coordinates']] if geom['type'] == 'Polygon' else geom['coordinates']
     path = ''.join(ring_path(r) for poly in polygons for r in poly)
     if path:
         parts.append(f'<path d="{path}" fill-rule="evenodd"/>')
-parts.append('</g><g stroke="#deebcd" stroke-opacity=".14" stroke-width=".7">')
+parts.append('</g><g stroke="#ebf3f3" stroke-opacity=".14" stroke-width=".7">')
 for line in ([[[lon, lat] for lon in range(-180, 181, 2)] for lat in range(-60, 61, 30)] +
              [[[lon, lat] for lat in range(-90, 91, 2)] for lon in range(-180, 180, 30)]):
     drawing = False
@@ -86,8 +86,8 @@ for line in ([[[lon, lat] for lon in range(-180, 181, 2)] for lat in range(-60, 
     parts.append(f'<path d="{path}"/>')
 parts.append('''</g><circle cx="300" cy="300" r="250" fill="url(#shade)"/>
 <path d="M168 201 Q331 92 396 337" stroke="#eabb7b" stroke-width="1.8" stroke-dasharray="4 6"/>
-<g fill="#edbc7c" stroke="#224536" stroke-width="3"><circle cx="168" cy="201" r="6"/><circle cx="396" cy="337" r="6"/></g>
-<g stroke="#8d9c7c" stroke-width="1"><path d="M300 8v17m0 550v17M8 300h17m550 0h17"/></g>
+<g fill="#edbc7c" stroke="#243d50" stroke-width="3"><circle cx="168" cy="201" r="6"/><circle cx="396" cy="337" r="6"/></g>
+<g stroke="#8c9ea5" stroke-width="1"><path d="M300 8v17m0 550v17M8 300h17m550 0h17"/></g>
 </svg>''')
 Path('public/assets/landing/atlas-globe.svg').write_text('\n'.join(parts))
 print('Generated atlas-globe.svg:', Path('public/assets/landing/atlas-globe.svg').stat().st_size, 'bytes')

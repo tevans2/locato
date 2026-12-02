@@ -215,9 +215,16 @@
 #app .geoguessr-screen .geo-gamebar {
   min-height: 64px;
   padding: 10px max(20px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, #0f1a18 88%, transparent);
-  backdrop-filter: blur(10px);
+  border-bottom: 0;
+}
+/* Keep controls legible over bright panoramas while leaving the view between them clear. */
+#app .geo-gamebar :is(.shell-gamebar-start, .shell-gamebar-end) {
+  flex: 0 1 auto;
+  background: rgb(24 29 33 / 94%);
+  border-radius: var(--radius-sm);
+}
+#app .geo-gamebar .shell-gamebar-end {
+  flex-shrink: 0;
 }
 #app .geoguessr-screen .geo-topbar > .geo-session { top: 4px; height: 56px; }
 .geoguessr-screen:is([data-phase="unconfigured"], [data-phase="loading"], [data-phase="error"]) .geo-session { visibility: hidden; }

@@ -1,29 +1,6 @@
 import { createRoot, type Root } from "react-dom/client";
 import { useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Binoculars,
-  CalendarDays,
-  Compass,
-  Crown,
-  Eye,
-  Flag,
-  Globe,
-  GraduationCap,
-  Hash,
-  MapPin,
-  MousePointerClick,
-  Orbit,
-  Palette,
-  Plane,
-  Puzzle,
-  RotateCcw,
-  Route,
-  Shapes,
-  Share2,
-  Split,
-  Users,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, Compass, GraduationCap, RotateCcw, Route, Share2, Users } from "lucide-react";
 import type { ShellContext } from "../shell/types";
 import { SiteHeaderMount } from "../shell/react";
 import { isSoloSaveResumable, readLatestSoloSave, readSoloSave } from "../../storage/localSave";
@@ -31,7 +8,7 @@ import { readAcademyProgress } from "../../storage/academySave";
 import { getAchievementState } from "../../storage/achievements";
 import { readDailyOnDevice, type DailyResultSave } from "../../storage/dailySave";
 import { academyLevel } from "../../core/academy/mastery";
-import { createDailyShareText, formatDailyDate, DAILY_COUNTRY_COUNT, DAILY_FORMAT, DAILY_MAX_SCORE, getLocalDailyDate, type DailyRoundMark } from "../../core/dailyChallenge";
+import { createDailyShareText, DAILY_COUNTRY_COUNT, DAILY_FORMAT, DAILY_MAX_SCORE, getLocalDailyDate, type DailyRoundMark } from "../../core/dailyChallenge";
 import { fetchDailySummary, type DailySummary } from "../../core/auth";
 import { overlandDailyNumber } from "../../core/overland/routes";
 import { mysteryDailyNumber } from "../../core/mystery/round";
@@ -41,16 +18,10 @@ import { dailyThemeForDate } from "../../core/dailyThemes";
 import { GAME_MODE_GROUPS, gameModeCatalogueEntry, isPromptGameModeId, type GameModeGroup, type GameModeId } from "../../core/gameModes";
 import type { Screen } from "../../app/router";
 import type { CountryIndex } from "../../core/countries";
+import { GameCover } from "../components/landing/GameCover";
 import { LandingGlobe } from "../components/landing/LandingGlobe";
 
-/*
- * Play → the landing page (docs/navigation.md). It leads with today's daily challenge (the
- * thing new visitors arrive for), then the game library. Split modes start a PRACTICE run here: no clock,
- * nothing posted. Single-run modes (Worldsplit, Flyover, GeoGuessr, Street View country) have one
- * way to play, so they open the real thing. Timed runs live in Leaderboards, live games in Multiplayer; the daily in Daily. The shared SiteHeader carries
- * the navigation, so the page itself has no nav links of its own.
- */
-
+/** The library opens practice runs. The daily column shares the current challenge and saved progress. */
 export interface LandingScreenOptions {
   /** Navigation shell (docs/navigation.md). */
   readonly shell: ShellContext;
@@ -59,28 +30,6 @@ export interface LandingScreenOptions {
   /** Clock override for tests. */
   readonly now?: () => Date;
 }
-
-type LucideIcon = typeof Flag;
-
-const MODE_ICONS: Readonly<Record<GameModeId, LucideIcon>> = {
-  flags: Flag,
-  "flag-colors": Palette,
-  shapes: Shapes,
-  codes: Hash,
-  capitals: Crown,
-  "capital-recall": MapPin,
-  "name-all": Globe,
-  "click-country": MousePointerClick,
-  "spot-country": Eye,
-  puzzle: Puzzle,
-  "map-tap": Orbit,
-  worldsplit: Split,
-  flyover: Plane,
-  overland: Route,
-  mystery: Compass,
-  geoguessr: MapPin,
-  "streetview-country": Binoculars,
-};
 
 const COUNTRY_COUNT = 196;
 const DAY_MS = 86_400_000;
@@ -143,10 +92,6 @@ export function readDailyStatus(storage: Storage | undefined, now = new Date()):
   return { done, roundsPlayed: done ? 0 : onDevice.roundsPlayed, streak, result: onDevice.result };
 }
 
-const FORMAT_ICONS: Readonly<Record<(typeof DAILY_FORMAT)[number]["icon"], LucideIcon>> = {
-  flag: Flag, crown: Crown, shapes: Shapes, "map-pin": MapPin, route: Route, globe: Orbit, binoculars: Binoculars,
-};
-
 const MARK_LABELS: Readonly<Record<DailyRoundMark, string>> = { correct: "correct", hint: "with a hint", miss: "missed" };
 
 /** "9h 12m" until the next local midnight, when a new daily starts. */
@@ -158,7 +103,7 @@ export function untilNextDaily(now: Date): string {
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
-/** The page's lead: today's daily, to play, continue or share. */
+/** Today’s challenge, companion puzzles, and saved result. */
 function LandingDaily({ shell, storage, now }: LandingScreenOptions) {
   const [clock, setClock] = useState(() => now?.() ?? new Date());
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -180,7 +125,6 @@ function LandingDaily({ shell, storage, now }: LandingScreenOptions) {
   const theme = dailyThemeForDate(date);
   const daily = mergeAccountDaily(readDailyStatus(storage, clock), account?.date === date ? account.summary : null, date);
   const state = daily.done ? "done" : daily.roundsPlayed > 0 ? "in-progress" : "new";
-  const dateLabel = formatDailyDate(date, "short");
   const result = daily.result;
   const open = () => shell.openSection("daily");
   const share = () => {
@@ -193,77 +137,91 @@ function LandingDaily({ shell, storage, now }: LandingScreenOptions) {
   };
 
   return <section className="landing-daily" data-testid="landing-daily" data-state={state} aria-labelledby="landing-daily-title">
-    <div className="landing-daily-main">
-      <p className="landing-daily-kicker"><CalendarDays size={15} strokeWidth={1.8} aria-hidden="true" /> Daily challenge <span aria-hidden="true">·</span> <time dateTime={date}>{dateLabel}</time></p>
-      <h1 id="landing-daily-title">{state === "done" ? "Today's challenge, done." : "Today's geography challenge"}</h1>
-      <p className="landing-daily-theme"><strong>{theme.title}.</strong> {state === "done" ? "A new one starts at midnight. Same puzzle for everyone, so compare with friends." : `${theme.description} Ten rounds, the same for everyone today.${signedIn ? "" : " Free, no sign-up."}`}</p>
-      <div className="landing-daily-actions">
-        {state === "done"
-          ? <>
-            <button type="button" className="lp-btn lp-btn-primary" data-testid="button-daily-result" onClick={open}>See your result <ArrowRight size={17} /></button>
-            {result ? <button type="button" className="lp-btn" data-testid="button-daily-share" onClick={share}><Share2 size={16} /> {shareNote ?? "Share"}</button> : null}
-          </>
-          : <button type="button" className="lp-btn lp-btn-primary landing-daily-play" data-testid="button-daily-play" onClick={open}>
-            {state === "in-progress" ? `Continue · round ${daily.roundsPlayed + 1} of ${DAILY_COUNTRY_COUNT}` : "Play today's challenge"} <ArrowRight size={17} />
-          </button>}
-        {daily.streak > 0 ? <span className="landing-daily-streak" data-testid="daily-streak">{daily.streak}-day streak{state === "done" ? "" : " · keep it going"}</span> : null}
-      </div>
-      <p className="landing-daily-more">
-        <span>Also today:</span>
-        <button type="button" data-testid="button-daily-overland" onClick={() => shell.openDailyPuzzle?.("overland")}><Route size={14} aria-hidden="true" /> Overland #{overlandDailyNumber(date)}</button>
-        <button type="button" data-testid="button-daily-mystery" onClick={() => shell.openDailyPuzzle?.("mystery")}><Compass size={14} aria-hidden="true" /> Mystery country #{mysteryDailyNumber(date)}</button>
-      </p>
+    <div className="daily-column-heading">
+      <h2>Daily challenge</h2>
+      <time dateTime={date}>{clock.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</time>
     </div>
-    <div className="landing-daily-side">
-      {result
-        ? <div className="landing-daily-score">
-          <p><strong>{result.score}</strong><span>/{DAILY_MAX_SCORE}</span></p>
-          <ol className="landing-daily-grid" aria-label="Your rounds">
-            {result.marks.map((mark, index) => <li key={index} className={`is-${mark}`} aria-label={`Round ${index + 1}: ${MARK_LABELS[mark]}`} />)}
-          </ol>
-          <p className="landing-daily-next">Next challenge in {untilNextDaily(clock)}</p>
+    <article className="landing-daily-lead">
+      <figure className="daily-map-plate">
+        <img src={`/assets/field-maps/${theme.id}.svg`} alt={`Map highlighting countries in ${theme.title}`} width="530" height="340" />
+      </figure>
+      <div className="landing-daily-main">
+        <h3 id="landing-daily-title">{theme.title}</h3>
+        <p className="landing-daily-theme">{state === "done" ? "You’ve finished today’s challenge." : theme.description}</p>
+        <p className="landing-daily-meta"><span>{DAILY_COUNTRY_COUNT} rounds</span><span>{DAILY_MAX_SCORE} points</span></p>
+        <div className="landing-daily-actions">
+          {state === "done"
+            ? <>
+              <button type="button" className="lp-btn lp-btn-primary" data-testid="button-daily-result" onClick={open}>See your result</button>
+              {result ? <button type="button" className="lp-btn" data-testid="button-daily-share" onClick={share}><Share2 size={16} /> {shareNote ?? "Share"}</button> : null}
+            </>
+            : <button type="button" className="lp-btn lp-btn-primary" data-testid="button-daily-play" onClick={open}>
+              {state === "in-progress" ? `Continue · round ${daily.roundsPlayed + 1} of ${DAILY_COUNTRY_COUNT}` : "Play today's challenge"} <ArrowRight size={16} aria-hidden="true" />
+            </button>}
+          {daily.streak > 0 ? <span className="landing-daily-streak" data-testid="daily-streak">{daily.streak}-day streak</span>
+            : null}
         </div>
-        : <ol className="landing-daily-format" aria-label="Today's rounds">
-          {DAILY_FORMAT.map((stage) => { const Icon = FORMAT_ICONS[stage.icon]; const first = Number(stage.rounds.split("–")[0]); return <li key={stage.label} data-done={first <= daily.roundsPlayed ? "true" : undefined}>
-            <Icon size={17} strokeWidth={1.6} aria-hidden="true" /><span>{stage.label}</span><small>{stage.rounds.includes("–") ? "Rounds" : "Round"} {stage.rounds}</small>
-          </li>; })}
-        </ol>}
+      </div>
+      {result && <div className="landing-daily-score">
+        <p><strong>{result.score}</strong><span>/{DAILY_MAX_SCORE}</span></p>
+        <ol className="landing-daily-grid" aria-label="Your rounds">
+          {result.marks.map((mark, index) => <li key={index} className={`is-${mark}`} aria-label={`Round ${index + 1}: ${MARK_LABELS[mark]}`} />)}
+        </ol>
+        <p className="landing-daily-next">Next challenge in {untilNextDaily(clock)}</p>
+      </div>}
+      {!result && <details className="daily-order">
+        <summary>Round order <ChevronDown size={14} aria-hidden="true" /></summary>
+        <ol className="landing-daily-format" aria-label="Today's rounds">
+          {DAILY_FORMAT.map((stage) => {
+            const first = Number(stage.rounds.split("–")[0]);
+            return <li key={stage.label} data-done={first <= daily.roundsPlayed ? "true" : undefined}>
+              <small>{stage.rounds.includes("–") ? "Rounds" : "Round"} {stage.rounds}</small>
+              <span>{stage.label}</span>
+            </li>;
+          })}
+        </ol>
+      </details>}
+    </article>
+    <div className="landing-daily-more">
+      <button type="button" data-testid="button-daily-overland" onClick={() => shell.openDailyPuzzle?.("overland")}>
+        <Route className="mini-mark" aria-hidden="true" /><span><strong>Overland</strong><small>Daily route · #{overlandDailyNumber(date)}</small></span><ArrowRight size={19} aria-hidden="true" />
+      </button>
+      <button type="button" data-testid="button-daily-mystery" onClick={() => shell.openDailyPuzzle?.("mystery")}>
+        <Compass className="mini-mark" aria-hidden="true" /><span><strong>Mystery country</strong><small>Daily clues · #{mysteryDailyNumber(date)}</small></span><ArrowRight size={19} aria-hidden="true" />
+      </button>
     </div>
   </section>;
 }
 
-function LandingGamePicker({ shell, storage, countryIndex }: LandingScreenOptions) {
+function LandingGamePicker({ shell, storage }: LandingScreenOptions) {
   const [group, setGroup] = useState<GameModeGroup>(GAME_MODE_GROUPS[0]!);
-  const allModes = GAME_MODE_GROUPS.flatMap((item) => item.modes);
   const latest = latestResume(storage);
   const play = (id: GameModeId) => shell.openGame(id, "practice");
 
   return <section className="landing-hero game-picker" id="games" aria-labelledby="landing-title">
-    <div className="mode-picker-menu">
-      <header className="mode-picker-heading">
-        <div>
-          <h2 id="landing-title">Or pick a game.</h2>
-          <p className="mode-picker-sub">Practice at your own pace. Score games like GeoGuessr and Flyover post your best.</p>
-        </div>
-        <span>{allModes.length} games</span>
-      </header>
+    <header className="mode-picker-heading">
+      <h1 id="landing-title" className="library-title">Geography games</h1>
+      {latest ? <div className="mode-picker-shortcuts">
+        <button type="button" data-testid="button-resume-latest" onClick={() => play(latest.mode)} aria-label={`Resume ${latest.label}`}><RotateCcw size={15} /> Resume {latest.label}</button>
+      </div> : null}
       <div className="mode-picker-tabs" role="group" aria-label="Game groups">
         {GAME_MODE_GROUPS.map((item) => <button type="button" key={item.id} aria-pressed={group.id === item.id} onClick={() => setGroup(item)}>
           {item.label}<span>{item.modes.length}</span>
         </button>)}
       </div>
-      <div className="mode-picker-options" role="group" aria-label={`${group.label} games`}>
-        {group.modes.map((item) => { const Icon = MODE_ICONS[item.id]; const saved = modeResumeProgress(storage, item.id); return <button type="button" className="mode-picker-option" key={item.id} data-testid={`picker-mode-${item.id}`} onClick={() => play(item.id)}>
-          <Icon size={19} strokeWidth={1.5} /><span className="mode-picker-option-label">{item.label}{saved ? <small className="mode-picker-saved" aria-label={`, saved run ${saved}`}>{saved}</small> : null}</span><ArrowRight className="mode-picker-go" size={15} aria-hidden="true" />
-        </button>; })}
-      </div>
-      {latest ? <div className="mode-picker-shortcuts">
-        <button type="button" data-testid="button-resume-latest" onClick={() => play(latest.mode)} aria-label={`Resume ${latest.label}`}><RotateCcw size={15} /> Resume {latest.label} <ArrowRight size={15} /></button>
-      </div> : null}
+    </header>
+    <div className="mode-picker-options" data-group={group.id} role="group" aria-label={`${group.label} games`}>
+      {group.modes.map((item) => {
+        const saved = modeResumeProgress(storage, item.id);
+        return <button type="button" className="mode-picker-option" data-mode={item.id} key={item.id} data-testid={`picker-mode-${item.id}`} onClick={() => play(item.id)}>
+          <span className="mode-picker-icon" aria-hidden="true"><GameCover mode={item.id} /></span>
+          <span className="mode-picker-copy">
+            <strong>{item.label}</strong><span>{item.blurb}</span>
+            {saved && <small className="mode-picker-saved">Saved · {saved}</small>}
+          </span><ArrowRight className="mode-go" size={16} aria-hidden="true" />
+        </button>;
+      })}
     </div>
-    <section className="mode-atlas-preview" id="mode-preview" aria-label="Explore the world">
-      <LandingGlobe countryIndex={countryIndex} onOpenCountry={shell.openCountry} />
-    </section>
   </section>;
 }
 
@@ -271,8 +229,7 @@ function LandingMoreWays({ shell }: LandingScreenOptions) {
   return <section className="landing-more" aria-label="More ways to play">
     <button type="button" className="landing-more-card is-compete" data-testid="card-multiplayer" onClick={() => shell.openSection("multiplayer")}>
       <span className="landing-more-icon" aria-hidden="true"><Users size={22} strokeWidth={1.6} /></span>
-      <span className="landing-more-copy"><strong>Play friends live</strong><span>Open a room, share the link, and race up to 7 friends in real time.</span></span>
-      <ArrowRight className="landing-more-arrow" size={18} />
+      <span className="landing-more-copy"><strong>Play with friends</strong><span>Open a room, share the link, and race up to 7 friends in real time.</span></span>
     </button>
   </section>;
 }
@@ -284,10 +241,10 @@ function LandingAcademyBanner({ shell, storage }: LandingScreenOptions) {
   return <section className="landing-academy" aria-labelledby="landing-academy-title">
     <span className="landing-academy-icon" aria-hidden="true"><GraduationCap size={24} strokeWidth={1.5} /></span>
     <div className="landing-academy-copy">
-      <h2 id="landing-academy-title">{started ? `Academy · ${rank.level.title}` : "New to geography? Start in the Academy."}</h2>
+      <h2 id="landing-academy-title">{started ? `Academy · ${rank.level.title}` : "Geography Academy"}</h2>
       <p>{started ? `${rank.mastered} of ${COUNTRY_COUNT} countries mastered. Pick up where you left off.` : "Take a two-minute placement quiz, then learn the world one region at a time, at your own pace."}</p>
     </div>
-    <button type="button" className="lp-btn lp-btn-primary landing-academy-cta" data-testid="button-academy" onClick={() => shell.openSection("learn")}>{started ? "Continue in the Academy" : "Find your level"}<ArrowRight size={17} /></button>
+    <button type="button" className="lp-btn lp-btn-primary landing-academy-cta" data-testid="button-academy" onClick={() => shell.openSection("learn")}>{started ? "Continue in the Academy" : "Find your level"}</button>
   </section>;
 }
 
@@ -302,10 +259,21 @@ function LandingHome(options: LandingScreenOptions) {
       <a className="landing-skip-link" href="#games">Skip to games</a>
       <SiteHeaderMount ctx={options.shell} section="play" />
       <main className="landing-scroll" id="landing-main">
-        <LandingDaily {...options} />
-        <LandingGamePicker {...options} />
-        <LandingMoreWays {...options} />
-        <LandingAcademyBanner {...options} />
+        <div className="landing-spread">
+          <div className="library-layout">
+            <LandingGamePicker {...options} />
+            <LandingDaily {...options} />
+          </div>
+          <div className="landing-discover">
+            <aside className="mode-atlas-preview" id="mode-preview" aria-label="Explore the world">
+              <LandingGlobe countryIndex={options.countryIndex} onOpenCountry={options.shell.openCountry} />
+            </aside>
+            <div className="landing-paths">
+              <LandingMoreWays {...options} />
+              <LandingAcademyBanner {...options} />
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   );

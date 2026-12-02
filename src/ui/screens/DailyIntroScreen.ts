@@ -31,13 +31,15 @@ export function createDailyIntroScreen(options: {
         ] }),
         ...(roundsPlayed > 0 ? [el("p", { className: "daily-resume-note", text: `${roundsPlayed} of 10 rounds completed. Continue where you left off.` })] : []),
         el("button", { className: "shell-btn shell-btn-primary daily-start-button", attrs: { type: "button", "data-action": "start-daily" }, children: [
-          el("span", { text: roundsPlayed > 0 ? "Resume today's challenge" : "Start today's challenge" }), shellIcon("arrow-right", 18, 2),
+          el("span", { text: roundsPlayed > 0 ? "Resume today's challenge" : "Start today's challenge" }), shellIcon("play", 16, 2),
         ], on: { click: options.onStart } }),
+        ...(challenge.theme ? [el("img", { className: "daily-intro-map", attrs: { src: `/assets/field-maps/${challenge.theme.id}.svg`, alt: `Featured countries in ${challenge.theme.title}`, width: "530", height: "340" } })] : []),
         el("p", { className: "daily-intro-balance", text: challenge.themeScoped
           ? "Start with familiar flags, then build through country questions and two final rounds. All ten rounds follow today's theme."
           : "Your saved challenge continues with its original questions and order." }),
       ] }),
       el("div", { className: "daily-intro-side", children: [
+        el("h2", { className: "daily-itinerary-title", text: "Today’s rounds" }),
         el("section", { className: "daily-format", attrs: { "aria-label": "Today's round order" }, children: format.map((stage) => el("article", { children: [
           shellIcon(stage.icon, 21, 1.7), el("span", { text: `Round${stage.rounds.includes("–") ? "s" : ""} ${stage.rounds}` }), el("strong", { text: stage.label }),
         ] })) }),

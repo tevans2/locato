@@ -262,11 +262,11 @@ describe("Overland's daily routes", () => {
     const { DAILY_THEMES } = await import("../src/core/dailyThemes");
     const { createThemedOverlandRoute } = await import("../src/core/overland");
     for (const theme of DAILY_THEMES) {
-      const routeForTheme = createThemedOverlandRoute(theme.countryCodes, `daily:${theme.id}`);
-      expect([2, 3]).toContain(routeForTheme.minimum);
+      const routeForTheme = createThemedOverlandRoute(theme.countryCodes, `daily:${theme.id}`, true);
+      expect(theme.id === "arctic" ? [1] : [2, 3]).toContain(routeForTheme.minimum);
       expect(graph.distance(routeForTheme.start, routeForTheme.end)).toBe(routeForTheme.minimum + 1);
       expect([routeForTheme.start, routeForTheme.end].some((code) => theme.countryCodes.includes(code))).toBe(true);
-      if (theme.id !== "islands") expect([routeForTheme.start, routeForTheme.end].every((code) => theme.countryCodes.includes(code))).toBe(true);
+      if (theme.id !== "islands" && theme.id !== "pacific-islands") expect([routeForTheme.start, routeForTheme.end].every((code) => theme.countryCodes.includes(code))).toBe(true);
     }
   });
 });

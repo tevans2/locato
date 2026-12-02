@@ -122,6 +122,7 @@ const PANEL_TITLES: Readonly<Record<string, string>> = {
   codes: "Which country has this code?",
   capitals: "Whose capital is this?",
   "capital-recall": "Name the capital",
+  "pick-country": "Find it on the map",
 };
 
 export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
@@ -572,6 +573,10 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       );
     } else if ((content?.kind === "map-click" || content?.kind === "map-highlight") && dailyMap) {
       activeFlagColorTarget = null;
+      if (content.kind === "map-click") {
+        guessLabel.textContent = "Or enter its country code";
+        input.placeholder = "Two-letter code…";
+      }
       prompt.status.textContent = `Round ${displayRound}`;
       prompt.kicker.textContent = category?.label ?? "Map";
       prompt.imageSlot.replaceChildren(

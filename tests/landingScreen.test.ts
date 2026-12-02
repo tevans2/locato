@@ -102,27 +102,6 @@ describe("Landing globe and game launcher", () => {
     expect(globeMock.load).toHaveBeenCalledTimes(1);
   });
 
-  it("shows a sourced daily fact, opens its profile, and updates an open page at UTC midnight", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    vi.setSystemTime(new Date("2026-10-04T23:59:59Z"));
-    globeMock.create.mockImplementation((_host, _features, options: { featuredCountryCode: string; onHover: (hover: AtlasHover) => void }) => {
-      options.onHover({ country: countryIndex.byCode.get(options.featuredCountryCode)!, x: 180, y: 200, visible: true });
-      return globeMock;
-    });
-    const { navigation } = await mount();
-    expect(globeMock.create.mock.calls[0]![2].featuredCountryCode).toBe("BW");
-    const card = document.querySelector('[data-testid="atlas-daily-card"]')!;
-    expect(card.textContent).toContain("Okavango Delta floods during the dry season");
-    expect(card.querySelector("a")?.href).toBe("https://whc.unesco.org/en/list/1432/");
-    await click('[aria-label="Explore Botswana"]');
-    expect(navigation.openCountry).toHaveBeenCalledWith("BW");
-    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
-    expect(document.querySelector('[data-testid="atlas-daily-card"]')?.textContent).toContain("Yakushima");
-    expect(document.querySelector(".atlas-heading-actions time")?.getAttribute("datetime")).toBe("2026-10-05");
-    expect(globeMock.destroy).toHaveBeenCalledOnce();
-    expect(globeMock.create.mock.calls[1]![2].featuredCountryCode).toBe("JP");
-  });
-
   it("opens real country profiles from the hover card and disposes the globe on exit", async () => {
     const { navigation, screen } = await mount();
     expect(document.querySelector('[data-testid="atlas-country-card"]')?.textContent).toContain("Capital · Pretoria");
@@ -151,7 +130,6 @@ describe("Landing globe and game launcher", () => {
     globeMock.load.mockRejectedValueOnce(new Error("Offline"));
     const { navigation } = await mount();
     expect(document.querySelector('.atlas-keyboard-picker')?.classList.contains("is-visible")).toBe(true);
-    expect(document.querySelector('[data-testid="atlas-daily-card"] a')).not.toBeNull();
     const picker = document.querySelector<HTMLSelectElement>('#atlas-country-picker')!;
     await act(async () => { picker.value = "JP"; picker.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(navigation.openCountry).toHaveBeenCalledWith("JP");
@@ -173,16 +151,16 @@ describe("Landing globe and game launcher", () => {
   });
 });
 
-describe("Landing daily hero", () => {
+describe("Landing daily challenge", () => {
   const today = getLocalDailyDate();
   const text = () => document.querySelector('[data-testid="landing-daily"]')!.textContent ?? "";
 
-  it("leads the page with today's challenge, ahead of the game library", async () => {
+  it("opens games from the library and today's puzzles from the daily column", async () => {
     const { navigation } = await mount();
     const hero = document.querySelector('[data-testid="landing-daily"]')!;
     expect(hero.getAttribute("data-state")).toBe("new");
-    expect(document.querySelector("h1")?.textContent).toBe("Today's geography challenge");
-    expect(hero.compareDocumentPosition(document.querySelector("#games")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector("h1")?.textContent).toBe("Geography games");
+    expect(document.querySelector("#games")!.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelectorAll(".landing-daily-format li")).toHaveLength(7);
     await click('[data-testid="button-daily-play"]');
     expect(navigation.openSection).toHaveBeenCalledWith("daily");
@@ -202,7 +180,7 @@ describe("Landing daily hero", () => {
     storage.setItem(dailySaveKey(today, "user-1"), JSON.stringify(createDailyResultSave({ date: today, seed: `daily:${today}`, score: 82, timeMs: 140_000, hintsUsed: 2, marks: [...marks] })));
     const { navigation } = await mount();
     expect(document.querySelector('[data-testid="landing-daily"]')!.getAttribute("data-state")).toBe("done");
-    expect(document.querySelector("h1")?.textContent).toBe("Today's challenge, done.");
+    expect(text()).toContain("You’ve finished today’s challenge.");
     expect(text()).toContain("82/100");
     expect(text()).toContain("Next challenge in");
     expect(document.querySelectorAll(".landing-daily-grid li.is-hint")).toHaveLength(2);
