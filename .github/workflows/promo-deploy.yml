@@ -58,6 +58,9 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
+        env:
+          # ONNX Runtime's bundled CPU binaries suffice. CI has no CUDA GPU.
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
         run: npm ci
 
       # The Studio previews with the real templates and the game's country data, so build that data first.
