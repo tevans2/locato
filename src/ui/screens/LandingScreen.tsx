@@ -1,31 +1,6 @@
 import { createRoot, type Root } from "react-dom/client";
 import { useEffect, useState } from "react";
-import {
-  ArrowRight,
-  ChevronDown,
-  Binoculars,
-  CalendarDays,
-  Compass,
-  Crown,
-  Eye,
-  Flag,
-  Globe,
-  GraduationCap,
-  Hash,
-  MapPin,
-  MousePointerClick,
-  Orbit,
-  Palette,
-  Plane,
-  Puzzle,
-  Play,
-  RotateCcw,
-  Route,
-  Shapes,
-  Share2,
-  Split,
-  Users,
-} from "lucide-react";
+import { ArrowRight, ChevronDown, Compass, GraduationCap, RotateCcw, Route, Share2, Users } from "lucide-react";
 import type { ShellContext } from "../shell/types";
 import { SiteHeaderMount } from "../shell/react";
 import { isSoloSaveResumable, readLatestSoloSave, readSoloSave } from "../../storage/localSave";
@@ -43,16 +18,10 @@ import { dailyThemeForDate } from "../../core/dailyThemes";
 import { GAME_MODE_GROUPS, gameModeCatalogueEntry, isPromptGameModeId, type GameModeGroup, type GameModeId } from "../../core/gameModes";
 import type { Screen } from "../../app/router";
 import type { CountryIndex } from "../../core/countries";
+import { GameCover } from "../components/landing/GameCover";
 import { LandingGlobe } from "../components/landing/LandingGlobe";
 
-/*
- * Play → the landing page (docs/navigation.md). It leads with today's daily challenge (the
- * thing new visitors arrive for), then the game library. Split modes start a PRACTICE run here: no clock,
- * nothing posted. Single-run modes (Worldsplit, Flyover, GeoGuessr, Street View country) have one
- * way to play, so they open the real thing. Timed runs live in Leaderboards, live games in Multiplayer; the daily in Daily. The shared SiteHeader carries
- * the navigation, so the page itself has no nav links of its own.
- */
-
+/** The library opens practice runs. The daily column shares the current challenge and saved progress. */
 export interface LandingScreenOptions {
   /** Navigation shell (docs/navigation.md). */
   readonly shell: ShellContext;
@@ -61,28 +30,6 @@ export interface LandingScreenOptions {
   /** Clock override for tests. */
   readonly now?: () => Date;
 }
-
-type LucideIcon = typeof Flag;
-
-const MODE_ICONS: Readonly<Record<GameModeId, LucideIcon>> = {
-  flags: Flag,
-  "flag-colors": Palette,
-  shapes: Shapes,
-  codes: Hash,
-  capitals: Crown,
-  "capital-recall": MapPin,
-  "name-all": Globe,
-  "click-country": MousePointerClick,
-  "spot-country": Eye,
-  puzzle: Puzzle,
-  "map-tap": Orbit,
-  worldsplit: Split,
-  flyover: Plane,
-  overland: Route,
-  mystery: Compass,
-  geoguessr: MapPin,
-  "streetview-country": Binoculars,
-};
 
 const COUNTRY_COUNT = 196;
 const DAY_MS = 86_400_000;
@@ -156,7 +103,7 @@ export function untilNextDaily(now: Date): string {
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
-/** The page's lead: today's daily, to play, continue or share. */
+/** Today’s challenge, companion puzzles, and saved result. */
 function LandingDaily({ shell, storage, now }: LandingScreenOptions) {
   const [clock, setClock] = useState(() => now?.() ?? new Date());
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -190,17 +137,17 @@ function LandingDaily({ shell, storage, now }: LandingScreenOptions) {
   };
 
   return <section className="landing-daily" data-testid="landing-daily" data-state={state} aria-labelledby="landing-daily-title">
-    <div className="play-mast">
-      <span>Play</span><time dateTime={date}>{clock.toLocaleDateString("en-GB", { weekday: "long", month: "long", day: "numeric" })}</time>
+    <div className="daily-column-heading">
+      <h2>Daily challenge</h2>
+      <time dateTime={date}>{clock.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</time>
     </div>
-    <div className="landing-daily-lead">
+    <article className="landing-daily-lead">
+      <figure className="daily-map-plate">
+        <img src={`/assets/field-maps/${theme.id}.svg`} alt={`Map highlighting countries in ${theme.title}`} width="530" height="340" />
+      </figure>
       <div className="landing-daily-main">
-        <div className="landing-daily-kicker">
-          <CalendarDays size={16} aria-hidden="true" />
-          <h1>{state === "done" ? "Today's challenge, done." : "Today's geography challenge"}</h1>
-        </div>
-        <h2 id="landing-daily-title">{theme.title}</h2>
-        <p className="landing-daily-theme">{state === "done" ? "A new challenge starts at midnight. Compare today’s result with friends." : theme.description}</p>
+        <h3 id="landing-daily-title">{theme.title}</h3>
+        <p className="landing-daily-theme">{state === "done" ? "You’ve finished today’s challenge." : theme.description}</p>
         <p className="landing-daily-meta"><span>{DAILY_COUNTRY_COUNT} rounds</span><span>{DAILY_MAX_SCORE} points</span></p>
         <div className="landing-daily-actions">
           {state === "done"
@@ -209,70 +156,51 @@ function LandingDaily({ shell, storage, now }: LandingScreenOptions) {
               {result ? <button type="button" className="lp-btn" data-testid="button-daily-share" onClick={share}><Share2 size={16} /> {shareNote ?? "Share"}</button> : null}
             </>
             : <button type="button" className="lp-btn lp-btn-primary" data-testid="button-daily-play" onClick={open}>
-              <Play size={15} fill="currentColor" aria-hidden="true" /> {state === "in-progress" ? `Continue · round ${daily.roundsPlayed + 1} of ${DAILY_COUNTRY_COUNT}` : "Play today's challenge"}
+              {state === "in-progress" ? `Continue · round ${daily.roundsPlayed + 1} of ${DAILY_COUNTRY_COUNT}` : "Play today's challenge"} <ArrowRight size={16} aria-hidden="true" />
             </button>}
           {daily.streak > 0 ? <span className="landing-daily-streak" data-testid="daily-streak">{daily.streak}-day streak</span>
-            : !signedIn && state === "new" ? <span className="landing-guest-note">Free, no sign-up</span> : null}
+            : null}
         </div>
       </div>
-      <figure className="daily-map-plate">
-        <img src={`/assets/field-maps/${theme.id}.svg`} alt={`Map highlighting countries in ${theme.title}`} width="530" height="340" />
-        <figcaption><i aria-hidden="true" />Featured countries</figcaption>
-      </figure>
-    </div>
-    {result && <div className="landing-daily-score">
+      {result && <div className="landing-daily-score">
         <p><strong>{result.score}</strong><span>/{DAILY_MAX_SCORE}</span></p>
         <ol className="landing-daily-grid" aria-label="Your rounds">
           {result.marks.map((mark, index) => <li key={index} className={`is-${mark}`} aria-label={`Round ${index + 1}: ${MARK_LABELS[mark]}`} />)}
         </ol>
         <p className="landing-daily-next">Next challenge in {untilNextDaily(clock)}</p>
       </div>}
-    {!result && <details className="daily-order"><summary>Round order <ChevronDown size={14} aria-hidden="true" /></summary><ol className="landing-daily-format" aria-label="Today's rounds">
-      {DAILY_FORMAT.map((stage) => {
-        const first = Number(stage.rounds.split("–")[0]);
-        return <li key={stage.label} data-done={first <= daily.roundsPlayed ? "true" : undefined}>
-          <small>{stage.rounds.includes("–") ? "Rounds" : "Round"} {stage.rounds}</small><span>{stage.label}</span>
-        </li>;
-      })}
-    </ol></details>}
+      {!result && <details className="daily-order">
+        <summary>Round order <ChevronDown size={14} aria-hidden="true" /></summary>
+        <ol className="landing-daily-format" aria-label="Today's rounds">
+          {DAILY_FORMAT.map((stage) => {
+            const first = Number(stage.rounds.split("–")[0]);
+            return <li key={stage.label} data-done={first <= daily.roundsPlayed ? "true" : undefined}>
+              <small>{stage.rounds.includes("–") ? "Rounds" : "Round"} {stage.rounds}</small>
+              <span>{stage.label}</span>
+            </li>;
+          })}
+        </ol>
+      </details>}
+    </article>
     <div className="landing-daily-more">
       <button type="button" data-testid="button-daily-overland" onClick={() => shell.openDailyPuzzle?.("overland")}>
-        <Route className="mini-mark" aria-hidden="true" /><span><small>Daily route · #{overlandDailyNumber(date)}</small><strong>Overland</strong><span>Connect two countries by land.</span></span><ArrowRight size={19} aria-hidden="true" />
+        <Route className="mini-mark" aria-hidden="true" /><span><strong>Overland</strong><small>Daily route · #{overlandDailyNumber(date)}</small></span><ArrowRight size={19} aria-hidden="true" />
       </button>
       <button type="button" data-testid="button-daily-mystery" onClick={() => shell.openDailyPuzzle?.("mystery")}>
-        <Compass className="mini-mark" aria-hidden="true" /><span><small>Daily clues · #{mysteryDailyNumber(date)}</small><strong>Mystery country</strong><span>Use your guesses to find the country.</span></span><ArrowRight size={19} aria-hidden="true" />
+        <Compass className="mini-mark" aria-hidden="true" /><span><strong>Mystery country</strong><small>Daily clues · #{mysteryDailyNumber(date)}</small></span><ArrowRight size={19} aria-hidden="true" />
       </button>
     </div>
   </section>;
 }
 
-const CLUE_SAMPLES: Partial<Record<GameModeId, { image: string } | { text: string }>> = {
-  flags: { image: "/assets/flags/jp.svg" },
-  "flag-colors": { image: "/assets/flags/fr.svg" },
-  shapes: { image: "/assets/country-shapes/it.svg" },
-  codes: { text: "NZ" },
-  capitals: { text: "Lima" },
-  "capital-recall": { text: "Peru" },
-};
-
-function ModeSample({ mode }: { mode: GameModeId }) {
-  const sample = CLUE_SAMPLES[mode];
-  if (sample && "image" in sample) return <img src={sample.image} alt="" />;
-  if (sample && "text" in sample) return <b>{sample.text}</b>;
-  const Icon = MODE_ICONS[mode];
-  return <Icon size={32} strokeWidth={1.6} />;
-}
-
 function LandingGamePicker({ shell, storage }: LandingScreenOptions) {
   const [group, setGroup] = useState<GameModeGroup>(GAME_MODE_GROUPS[0]!);
-  const allModes = GAME_MODE_GROUPS.flatMap((item) => item.modes);
   const latest = latestResume(storage);
   const play = (id: GameModeId) => shell.openGame(id, "practice");
 
   return <section className="landing-hero game-picker" id="games" aria-labelledby="landing-title">
     <header className="mode-picker-heading">
-      <h2 id="landing-title">Game library</h2>
-      <span>{allModes.length} games</span>
+      <h1 id="landing-title" className="library-title">Geography games</h1>
       {latest ? <div className="mode-picker-shortcuts">
         <button type="button" data-testid="button-resume-latest" onClick={() => play(latest.mode)} aria-label={`Resume ${latest.label}`}><RotateCcw size={15} /> Resume {latest.label}</button>
       </div> : null}
@@ -286,11 +214,11 @@ function LandingGamePicker({ shell, storage }: LandingScreenOptions) {
       {group.modes.map((item) => {
         const saved = modeResumeProgress(storage, item.id);
         return <button type="button" className="mode-picker-option" data-mode={item.id} key={item.id} data-testid={`picker-mode-${item.id}`} onClick={() => play(item.id)}>
-          <span className="mode-picker-icon" aria-hidden="true"><ModeSample mode={item.id} /></span>
+          <span className="mode-picker-icon" aria-hidden="true"><GameCover mode={item.id} /></span>
           <span className="mode-picker-copy">
             <strong>{item.label}</strong><span>{item.blurb}</span>
             {saved && <small className="mode-picker-saved">Saved · {saved}</small>}
-          </span><ArrowRight className="mode-go" size={17} aria-hidden="true" />
+          </span><ArrowRight className="mode-go" size={16} aria-hidden="true" />
         </button>;
       })}
     </div>
@@ -332,8 +260,10 @@ function LandingHome(options: LandingScreenOptions) {
       <SiteHeaderMount ctx={options.shell} section="play" />
       <main className="landing-scroll" id="landing-main">
         <div className="landing-spread">
-          <LandingDaily {...options} />
-          <LandingGamePicker {...options} />
+          <div className="library-layout">
+            <LandingGamePicker {...options} />
+            <LandingDaily {...options} />
+          </div>
           <div className="landing-discover">
             <aside className="mode-atlas-preview" id="mode-preview" aria-label="Explore the world">
               <LandingGlobe countryIndex={options.countryIndex} onOpenCountry={options.shell.openCountry} />

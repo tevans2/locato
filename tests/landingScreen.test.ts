@@ -151,16 +151,16 @@ describe("Landing globe and game launcher", () => {
   });
 });
 
-describe("Landing daily hero", () => {
+describe("Landing daily challenge", () => {
   const today = getLocalDailyDate();
   const text = () => document.querySelector('[data-testid="landing-daily"]')!.textContent ?? "";
 
-  it("leads the page with today's challenge, ahead of the game library", async () => {
+  it("opens games from the library and today's puzzles from the daily column", async () => {
     const { navigation } = await mount();
     const hero = document.querySelector('[data-testid="landing-daily"]')!;
     expect(hero.getAttribute("data-state")).toBe("new");
-    expect(document.querySelector("h1")?.textContent).toBe("Today's geography challenge");
-    expect(hero.compareDocumentPosition(document.querySelector("#games")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector("h1")?.textContent).toBe("Geography games");
+    expect(document.querySelector("#games")!.compareDocumentPosition(hero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelectorAll(".landing-daily-format li")).toHaveLength(7);
     await click('[data-testid="button-daily-play"]');
     expect(navigation.openSection).toHaveBeenCalledWith("daily");
@@ -180,7 +180,7 @@ describe("Landing daily hero", () => {
     storage.setItem(dailySaveKey(today, "user-1"), JSON.stringify(createDailyResultSave({ date: today, seed: `daily:${today}`, score: 82, timeMs: 140_000, hintsUsed: 2, marks: [...marks] })));
     const { navigation } = await mount();
     expect(document.querySelector('[data-testid="landing-daily"]')!.getAttribute("data-state")).toBe("done");
-    expect(document.querySelector("h1")?.textContent).toBe("Today's challenge, done.");
+    expect(text()).toContain("You’ve finished today’s challenge.");
     expect(text()).toContain("82/100");
     expect(text()).toContain("Next challenge in");
     expect(document.querySelectorAll(".landing-daily-grid li.is-hint")).toHaveLength(2);

@@ -47,6 +47,7 @@
   --focus: #39744c;
   --route-soft: #f5dfcf;
   --font-display: var(--font-editorial);
+  --library-serif: "Fraunces", Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   --print-rule: #bbc1b3;
   font-family: var(--font-sans);
@@ -117,4 +118,42 @@
   --panel-grid:
     linear-gradient(rgba(232, 240, 231, 0.035) 1px, transparent 1px) 0 0 / 40px 40px,
     linear-gradient(90deg, rgba(232, 240, 231, 0.028) 1px, transparent 1px) 0 0 / 40px 40px;
+}
+
+/* The library and site pages share their own paper and ink. Each game retains its playing surface. */
+#app [data-shell="site"]:not([data-view="game"]) {
+  --bg: #fbfaf6;
+  --bg-elevated: #fffefb;
+  --surface: #fffefb;
+  --surface-soft: #eeeae2;
+  --text: #212d36;
+  --muted: #595e61;
+  --subtle: #62686a;
+  --brand: #253c4a;
+  --brand-hover: #152b38;
+  --on-brand: #fffdf6;
+  --focus: #97502f;
+  --border: #d9d7ce;
+  --border-strong: #b5b5aa;
+  --print-rule: #b5b5aa;
+  --accent-soft: #e6ebed;
+  --font-display: var(--library-serif);
+  --font-editorial: var(--library-serif);
+}
+:root[data-theme="dark"] #app [data-shell="site"]:not([data-view="game"]) {
+  --bg: #1c2429;
+  --bg-elevated: #242d32;
+  --surface: #242d32;
+  --surface-soft: #303a3e;
+  --text: #f3f0e7;
+  --muted: #c0c4c4;
+  --subtle: #aeb4b5;
+  --brand: #bcd4dc;
+  --brand-hover: #dae7ec;
+  --on-brand: #182a32;
+  --focus: #f4b695;
+  --border: #414b4f;
+  --border-strong: #657072;
+  --print-rule: #657072;
+  --accent-soft: #2d414a;
 }

@@ -251,13 +251,12 @@
 :root[data-theme="dark"] #app #daily-result .daily-tile:not(.is-hint) { color: #10170f; }
 
 #app #daily-intro .daily-intro-panel.is-split { width: 100%; padding-top: clamp(18px,3vw,40px); }
-#app #daily-intro .daily-intro-lead { overflow: hidden; gap: 12px; border-radius: 6px; color: #23392a; background: var(--sun); padding: clamp(20px,2.6vw,36px); }
-#app #daily-intro .daily-intro-lead :is(h1,p, .daily-intro-meta span) { color: inherit; }
-#app #daily-intro .daily-theme-title { font: 700 clamp(3.4rem,5.2vw,5.25rem)/.95 var(--font-display); letter-spacing: -.025em; }
-#app #daily-intro .daily-start-button { background: #23452f; color: #fffbee; border-color: #23452f; }
-#app #daily-intro .daily-intro-map { display: block; width: calc(100% + 2 * clamp(20px,2.6vw,36px)); margin-inline: calc(-1 * clamp(20px,2.6vw,36px)); height: clamp(140px,23vh,220px); object-fit: cover; }
+#app #daily-intro .daily-intro-lead { gap: 14px; color: var(--text); }
+#app #daily-intro .daily-theme-title { font: 520 clamp(2.5rem,4.4vw,4.2rem)/1.01 var(--font-display); letter-spacing: -.055em; }
+#app #daily-intro .daily-start-button { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+#app #daily-intro .daily-intro-map { display: block; width: 100%; margin-top: 4px; height: clamp(140px,24vh,230px); border: 1px solid var(--border); border-radius: 3px; object-fit: cover; }
 #app #daily-intro .daily-intro-balance { font-size: .82rem; line-height: 1.5; }
-#app #daily-intro .daily-itinerary-title { font: 700 2.2rem/1.05 var(--font-display); }
+#app #daily-intro .daily-itinerary-title { font: 540 2rem/1.1 var(--font-display); }
 #app #daily-intro .daily-format { border-color: var(--print-rule); }
 #app #daily-intro .daily-format article { padding-block: 11px; }
 
