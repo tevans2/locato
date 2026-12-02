@@ -1241,7 +1241,7 @@
   #academy .academy-panel-actions .academy-button { flex: 1 1 100%; }
 }
 
-#academy .academy-header-title h1 { font: 700 clamp(2.8rem,5vw,5rem)/1 var(--font-display); }
+#academy .academy-header-title h1 { font: 520 clamp(2.5rem,4.5vw,4.1rem)/1.04 var(--font-display); letter-spacing: -.05em; }
 #academy .academy-map .world-map-panel { border: 1px solid var(--border); border-radius: 5px; box-shadow: none; }
 #academy .academy-welcome, #academy .academy-continue { background: var(--accent-soft); border: 0; border-radius: 5px; box-shadow: none; }
 #academy .academy-rank { border: 1px solid var(--border); border-radius: 5px; background: var(--surface); box-shadow: none; }

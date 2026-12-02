@@ -888,18 +888,18 @@
   #multiplayer .mp-results .mp-action-bar:has(.mp-waiting:not([hidden])) .mp-leave { grid-column: 1 / -1; }
 }
 
-#multiplayer .mp-title { font: 700 clamp(3rem,5vw,5rem)/1 var(--font-display); letter-spacing: -.025em; }
+#multiplayer .mp-title { font: 520 clamp(2.5rem,4.5vw,4.1rem)/1.04 var(--font-display); letter-spacing: -.05em; }
 #multiplayer .mp-home { gap: clamp(16px,2.5vw,32px); }
 #multiplayer .mp-start { border: 0; border-radius: 0; background: none; overflow: visible; padding: 4px 0; }
 #multiplayer .mp-kinds { grid-template-columns: 1fr; gap: 0; }
 #multiplayer .mp-kind { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; padding: 13px 5px; min-height: 72px; }
 #multiplayer .mp-kind:hover:not(:disabled) { transform: none; background: var(--surface-soft); }
 #multiplayer .mp-kind-icon { border-radius: 50%; }
-#multiplayer .mp-join { border: 0; border-radius: 6px; color: #213a2b; background: var(--sun); }
-#multiplayer .mp-join :is(.mp-field-label,.mp-field-hint,.mp-muted) { color: #374930; }
-#multiplayer .mp-join .mp-join-button { background: #20442f; border-color: #20442f; color: #fffbe9; }
-#multiplayer .mp-join .mp-card-title { font: 700 2.1rem/1.1 var(--font-display); }
-#multiplayer .mp-join .mp-join-input { background: #fffbed; color: #263d2e; }
+#multiplayer .mp-join { border: 1px solid var(--border); border-top: 2px solid var(--brand); border-radius: 3px; color: var(--text); background: var(--surface); }
+#multiplayer .mp-join :is(.mp-field-label,.mp-field-hint,.mp-muted) { color: var(--muted); }
+#multiplayer .mp-join .mp-join-button { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+#multiplayer .mp-join .mp-card-title { font: 540 2.1rem/1.1 var(--font-display); }
+#multiplayer .mp-join .mp-join-input { background: var(--bg); color: var(--text); }
 #multiplayer .mp-home-side .mp-card:not(.mp-join) { border-radius: 4px; box-shadow: none; }
 @media (max-width: 900px) {
   #multiplayer .mp-home { display: flex; flex-direction: column; }

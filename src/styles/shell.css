@@ -227,14 +227,11 @@
   inset-inline: clamp(8px, 1.1vw, 16px);
   bottom: 0;
   height: 2px;
-  background: currentColor;
+  background: var(--focus);
 }
 #app .shell-nav-link:focus-visible { outline-offset: -4px; }
 #app .shell-nav-icon { display: none; }
 
-@media (min-width: 981px) {
-  #app .shell-nav-icon { display: grid; place-items: center; }
-}
 
 #app .shell-site-end { display: flex; justify-content: flex-end; min-width: 0; }
 
@@ -1256,9 +1253,13 @@
 
 /* Section navigation. The mobile bar shares the same route links and leave guards. */
 #app .shell-brand-dot { color: #d3953e; }
-#app .shell-heading-title { font: 700 clamp(3rem, 5vw, 5rem)/.98 var(--font-display); letter-spacing: -.022em; }
+#app .shell-heading-title { font: 520 clamp(2.5rem, 4.5vw, 4.1rem)/1.04 var(--font-display); letter-spacing: -.055em; }
 #app .shell-heading { border-bottom: 1px solid var(--print-rule); margin-bottom: 25px; }
-#app .shell-site-header .shell-brand { justify-self: start; }
+#app .shell-site-header .shell-brand { justify-self: start; gap: 5px; }
+#app .shell-site-header .shell-brand-name { font: italic 660 clamp(1.95rem, 3vw, 2.45rem)/1 var(--library-serif); letter-spacing: -.065em; }
+#app .shell-site-header .shell-brand-dot { color: #bf593d; }
+#app .shell-site-header .shell-brand-logo { width: 24px; height: 24px; filter: invert(34%) sepia(54%) saturate(1052%) hue-rotate(328deg) brightness(95%); }
+:root[data-theme="dark"] #app .shell-site-header .shell-brand-logo { filter: brightness(0) invert(78%) sepia(29%) saturate(683%) hue-rotate(324deg); }
 #app .shell-site-end .auth-trigger:not(.is-authenticated) { color: var(--text); background: transparent; border: 1px solid var(--border-strong); }
 #app .shell-site-end .auth-trigger:not(.is-authenticated):hover { background: var(--surface-soft); border-color: var(--muted); }
 :root body:has(.shell-site-header) .auth-panel { top: calc(var(--shell-header-h) + 6px); max-height: calc(100dvh - var(--shell-header-h) - 18px); }
