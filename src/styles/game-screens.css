@@ -85,13 +85,14 @@
   .game-screen[data-shell] .answer-panel > .stats-panel .progress-card { display: none; }
 
   /* Keyboard open on a practice run: give the prompt the room (a timed run keeps its clock). */
-  .game-screen[data-shell].is-mobile-typing.is-practice-run > .shell-gamebar { display: none; }
+  .game-screen[data-shell].is-mobile-typing.is-practice-run > :is(.shell-gamebar, .shell-game-top) { display: none; }
   .game-screen[data-shell].is-mobile-typing .answer-panel > .stats-panel { display: none; }
 }
 
 /* Phones, typing on a timed world-map run: the map pins to the top (responsive.css), so the
    GameBar with the clock pins above it instead of scrolling away. */
 @media (max-width: 700px) {
+  .country-guess-screen[data-shell].is-mobile-typing.is-timed-run > .shell-game-top > .shell-gamebar,
   .country-guess-screen[data-shell].is-mobile-typing.is-timed-run > .shell-gamebar {
     position: fixed;
     top: var(--viewport-top, 0px);

@@ -8,7 +8,7 @@ import { matchesCapitalName } from "../../core/categories/matching";
 import { DAILY_COUNTRY_COUNT, scoreDailyRound, type DailyRoundMark, type DailyRoundResult } from "../../core/dailyChallenge";
 import { DEFAULT_FLAG_POOL, type FlagPool } from "../../core/flagPools";
 import { getGameModeOption, isLeaderboardMode, type GameModeId, type PromptGameModeId } from "../../core/gameModes";
-import { getCurrentCountry, TOTAL_HINTS, type GameEngine, type GameEvent, type GameState } from "../../core/game";
+import { getCurrentCountry, getGameStats, TOTAL_HINTS, type GameEngine, type GameEvent, type GameState } from "../../core/game";
 import type { WorldCountryFeature } from "../../core/map";
 import { timerKeysForMode } from "../../core/timer/keys";
 import { formatTimerCompletionSuffix, postTimedRun } from "../../core/timer/leaderboardSync";
@@ -28,9 +28,11 @@ import { createWorldMapView, setWorldMapTargetCountry, updateWorldMapView, type 
 import { createCapitalRecallMapView, type CapitalRecallMapView } from "../dom/renderCapitalRecallMap";
 import { bindKeyboardAwareInput, dismissKeyboardIfTouchInput, isTouchKeyboardViewport, shouldAutoFocusTextInput } from "../dom/mobileKeyboard";
 import { confirmDialog } from "../shell/confirmDialog";
+import { shellIcon } from "../shell/icons";
 import { createFocusBar, type FocusBarHandle } from "../shell/FocusBar";
 import "../../styles/game-screens.css";
 import { createGameBar, type GameBarHandle } from "../shell/GameBar";
+import { createSiteHeader, type SiteHeaderHandle } from "../shell/SiteHeader";
 import { markShellScreen } from "../shell/types";
 import { createRunResults, formatRunTime, formatTimeSpent, hideResultsIn, showResultsIn, type TimedPostOutcome } from "./gameResults";
 import { installHintFacts } from "../../core/game/hints";
@@ -160,6 +162,20 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   });
   const guessLabel = el("label", { text: "Your guess", attrs: { for: "guess-input" } });
   const panelHeading = el("h1", { text: "Name the country" });
+  /** "07 / 196": which prompt this is, above the question. */
+  const roundCounter = el("p", { className: "solo-round-counter" });
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const mod = isMac ? "⌘" : "Ctrl";
+  const keyHint = el("p", {
+    className: "solo-key-hint",
+    attrs: { "aria-hidden": "true" },
+    children: [
+      el("kbd", { text: "Enter" }), document.createTextNode(" answer · "),
+      el("kbd", { text: `${mod} H` }), document.createTextNode(" hint · "),
+      el("kbd", { text: `${mod} →` }), document.createTextNode(" pass · "),
+      el("kbd", { text: "Esc" }), document.createTextNode(" clear"),
+    ],
+  });
   const submitButton = el("button", { className: "primary-action guess-submit-action", text: "Guess", attrs: { type: "submit" } });
   const hintButton = el("button", { className: "secondary-action hint-action", text: "Hint", attrs: { type: "button", "aria-label": "Get a hint" } });
   const skipButton = el("button", { className: "secondary-action", text: "Pass", attrs: { type: "button", "aria-label": "Reveal this answer" } });
@@ -543,6 +559,8 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     panelHeading.textContent = PANEL_TITLES[state.currentCategoryId ?? options.selectedGameMode] ?? "Name the country";
     const current = getCurrentCountry(countryIndex, state);
     const displayRound = state.roundNumber + (options.dailyChallenge?.roundOffset ?? 0);
+    const roundTotal = isDailyChallenge ? (options.dailyChallenge?.totalRounds ?? DAILY_COUNTRY_COUNT) : getGameStats(countryIndex, state).totalCountries;
+    roundCounter.textContent = `${String(Math.min(displayRound, roundTotal)).padStart(2, "0")} / ${roundTotal}`;
     const category = state.currentCategoryId ? getCategory(state.currentCategoryId) : undefined;
     const content = options.ranked ? options.ranked.prompt() : current && category ? category.prompt(current) : null;
     const isCapitalRecallMode = options.selectedGameMode === "capital-recall";
@@ -878,10 +896,17 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   let focusBar: FocusBarHandle | null = null;
   const dailyTotalRounds = options.dailyChallenge?.totalRounds ?? DAILY_COUNTRY_COUNT;
   const dailyRoundLabel = el("span", { className: "daily-round-label" });
+  // The prototype's .ticks: one 3px segment per round, blue when right, red when missed.
+  const dailyTicks = el("div", { className: "daily-ticks", attrs: { "aria-hidden": "true" } });
   function renderDailyProgress(): void {
     if (!focusBar) return;
-    const done = Math.min(dailyMarks.length + (options.dailyChallenge?.roundOffset ?? 0), dailyTotalRounds);
+    const offset = options.dailyChallenge?.roundOffset ?? 0;
+    const done = Math.min(dailyMarks.length + offset, dailyTotalRounds);
     const round = Math.min(done + 1, dailyTotalRounds);
+    dailyTicks.replaceChildren(...Array.from({ length: dailyTotalRounds }, (_, index) => {
+      const mark = index < offset ? "done" : dailyMarks[index - offset];
+      return el("i", { className: mark ? `is-${mark}` : index === done ? "is-current" : "" });
+    }));
     const label = `${options.dailyChallenge?.practice ? "Review" : "Round"} ${round} of ${dailyTotalRounds}`;
     dailyRoundLabel.textContent = label;
     focusBar.setProgress(done / dailyTotalRounds, label);
@@ -894,8 +919,10 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       title: options.dailyChallenge?.title ?? "Daily challenge",
       progress: 0,
       progressLabel: "Daily challenge progress",
-      trailing: dailyRoundLabel,
+      closeIcon: shellIcon("arrow-left", 17, 1.8),
+      trailing: el("div", { className: "daily-focus-stats", children: [dailyRoundLabel, stats.element] }),
     });
+    focusBar.element.append(dailyTicks);
     renderDailyProgress();
   } else if (shell) {
     gameBar = createGameBar(shell, {
@@ -909,14 +936,18 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       extraMenuItems: [{ label: timed ? "Restart run" : "Start a fresh run", icon: "rotate-ccw", onSelect: restartFromMenu }],
       leaveGuard: () => (timedRunInProgress() ? "This timed run is still going — it won't be posted." : null),
       timedVariant: () => leaderboardVariant || undefined,
+      withSiteHeader: true,
+      stats: stats.element,
     });
   }
 
+  // The daily keeps the site header above its play-top, as the Atlas quiz does; leaving is safe (progress saves).
+  const dailyHeader: SiteHeaderHandle | null = focusBar && shell ? createSiteHeader(shell, { section: "daily" }) : null;
   const element = el("section", {
     className: isDailyChallenge ? "game-screen daily-game-screen" : `game-screen solo-game-screen is-${runType}-run`,
     attrs: { "data-run": isDailyChallenge ? "daily" : runType, "data-mode": options.selectedGameMode },
     children: [
-      ...(focusBar ? [focusBar.element] : gameBar ? [gameBar.element] : []),
+      ...(focusBar ? [dailyHeader ? el("div", { className: "shell-game-top", children: [dailyHeader.element, focusBar.element] }) : focusBar.element] : gameBar ? [gameBar.element] : []),
       resultsHost,
       el("div", {
         className: "play-layout",
@@ -925,15 +956,18 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
           el("aside", {
             className: "answer-panel",
             children: [
+              roundCounter,
               el("div", { className: "panel-title has-freeplay-toggle", children: [panelHeading, freePlayToggle] }),
               form,
               feedback.element,
-              stats.element,
+              // On the Atlas play screen the run stats sit in the GameBar; the daily keeps them here.
+              ...(gameBar || focusBar ? [] : [stats.element]),
               hintPopover,
               mobileExtrasToggle,
               mobileExtrasPanel,
               // A run setting, not a play control: it sits under the tools.
               ...(flagPoolSelector ? [flagPoolSelector.element] : []),
+              keyHint,
             ],
           }),
         ],
@@ -963,6 +997,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       unsubscribeRanked?.();
       playTimer.destroy();
       gameBar?.destroy();
+      dailyHeader?.destroy();
       controller.abort();
     },
   };

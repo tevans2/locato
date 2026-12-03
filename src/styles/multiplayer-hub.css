@@ -914,3 +914,113 @@
 #multiplayer .mp-game .multiplayer-score-panel { background: var(--surface); }
 #multiplayer .mp-game :is(.multiplayer-round-panel,.multiplayer-score-panel) h2 { font-family: var(--font-display); }
 #multiplayer .mp-results { border-radius: 5px; }
+
+/* ---------- Atlas: sections with an ink rule, .row game list, the .room box for codes ---------- */
+:root #multiplayer .mp-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; padding: 40px 0 120px; align-items: start; }
+:root #multiplayer :is(.mp-home-main, .mp-home-side) { gap: 40px; }
+:root #multiplayer .mp-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+:root #multiplayer :is(.mp-card-head, .mp-start-head) { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0 0 12px; border-bottom: 1px solid var(--text); }
+:root #multiplayer :is(.mp-card-title, .mp-start-title) { margin: 0; font: 700 22px/1.1 var(--font-sans); font-stretch: 112%; letter-spacing: -0.015em; color: var(--text); }
+:root #multiplayer .mp-start-head .mp-muted { width: 100%; }
+:root #multiplayer .mp-kicker { width: 100%; order: -1; font: 800 15px/1.5 var(--font-sans); font-stretch: 125%; letter-spacing: 0.01em; text-transform: none; color: var(--accent-text); }
+:root #multiplayer .mp-live-dot { background: var(--accent-text); }
+:root #multiplayer .mp-muted { color: var(--muted); font-size: 14px; line-height: 1.5; }
+:root #multiplayer :is(.mp-field-label) { font: var(--atlas-cap); font-stretch: 90%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+:root #multiplayer .mp-field-hint { color: var(--mute); font-size: 13px; }
+/* Name: the quiz's underline field, smaller. */
+:root #multiplayer .mp-name-field { margin-top: 18px; }
+:root #multiplayer .mp-input:not(.mp-join-input) { min-height: 0; height: auto; padding: 6px 0; border: 0; border-bottom: 2px solid var(--text); border-radius: 0; background: none; box-shadow: none; font: 600 20px/1.4 var(--font-sans); font-stretch: 112%; color: var(--text); }
+:root #multiplayer .mp-input::placeholder { color: var(--border-strong); }
+/* Game kinds: .row */
+:root #multiplayer .mp-kinds { display: grid; gap: 0; margin-top: 18px; border-top: 1px solid var(--border); }
+:root #multiplayer .mp-kind {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto 24px;
+  gap: 18px;
+  align-items: center;
+  min-height: 0;
+  padding: 13px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+}
+:root #multiplayer .mp-kind::before { content: ""; position: absolute; left: -14px; top: 50%; width: 4px; height: 0; background: var(--accent-text); transition: height 0.2s, top 0.2s; }
+:root #multiplayer .mp-kind:is(:hover, :focus-visible)::before { height: 60%; top: 20%; }
+:root #multiplayer .mp-kind:hover { background: none; border-color: var(--border); box-shadow: none; transform: none; }
+:root #multiplayer .mp-kind-icon { width: auto; height: auto; border-radius: 0; background: none; color: var(--muted); }
+:root #multiplayer .mp-kind-icon svg { width: 17px; height: 17px; }
+:root #multiplayer .mp-kind:hover :is(.mp-kind-icon, .mp-kind-go) { color: var(--accent-text); }
+:root #multiplayer .mp-kind-copy { display: grid; gap: 2px; }
+:root #multiplayer .mp-kind-label { font: 650 17px/1.25 var(--font-sans); font-stretch: 112%; }
+:root #multiplayer .mp-kind-copy > span:not(.mp-kind-label) { color: var(--muted); font-size: 14px; }
+:root #multiplayer .mp-kind-go { color: var(--mute); }
+:root #multiplayer .mp-kind-go svg { width: 17px; height: 17px; }
+:root #multiplayer .mp-kind-status { color: var(--accent-text); font: 400 13px/1.5 var(--font-mono); }
+/* Join: the .room box, code typed into wide letter cells. */
+:root #multiplayer .mp-join { display: grid; gap: 14px; padding: 22px; border: 1px solid var(--border); background: var(--surface); }
+:root #multiplayer .mp-join .mp-card-title { font-size: 22px; }
+:root #multiplayer .mp-join-row { display: flex; gap: 8px; align-items: stretch; }
+:root #multiplayer .mp-join-input {
+  flex: 1;
+  min-width: 0;
+  height: 54px;
+  min-height: 0;
+  padding: 0 14px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: 800 24px/1 var(--font-sans);
+  font-stretch: 125%;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+:root #multiplayer .mp-join-input::placeholder { color: var(--border-strong); }
+:root #multiplayer .mp-join-input:focus { border-color: var(--text); outline: none; }
+:root #multiplayer .mp-join-button { height: 54px; min-height: 0; padding: 0 22px; border: 0; border-radius: 4px; background: var(--text); color: var(--bg); font: 600 15px/1 var(--font-sans); font-stretch: 105%; }
+:root #multiplayer .mp-join-button:hover:not(:disabled) { background: var(--accent-text); color: #fff; }
+/* Friends, ratings, steps: plain lists under the rule. */
+:root #multiplayer :is(.mp-online-body, .mp-ratings-body) { margin-top: 14px; }
+:root #multiplayer :is(.mp-online-row, .mp-rating-row) { display: grid; grid-template-columns: 30px 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; }
+:root #multiplayer .mp-online-row { grid-template-columns: 30px minmax(0, 1fr) auto; }
+:root #multiplayer .mp-rating-rank { color: var(--mute); font: 400 14px/1.5 var(--font-mono); }
+:root #multiplayer .mp-avatar { width: 26px; height: 26px; border-radius: 50%; background: #d9d6cf; color: #121212; font-size: 11px; font-weight: 700; }
+:root #multiplayer .mp-rating-score { font: 500 14px/1.5 var(--font-mono); }
+:root #multiplayer .mp-subtitle { margin: 8px 0 4px; font: var(--atlas-cap); font-stretch: 90%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+:root #multiplayer .mp-rating-kinds { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 0 0; padding: 0; border: 0; background: none; }
+:root #multiplayer .mp-rating-kind { display: inline-flex; align-items: baseline; gap: 6px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font: 500 15px/1.5 var(--font-sans); }
+:root #multiplayer .mp-rating-kind svg { display: none; }
+:root #multiplayer .mp-rating-kind:hover { color: var(--text); background: none; }
+:root #multiplayer .mp-rating-kind.is-active { color: var(--text); background: none; box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+:root #multiplayer .mp-rating-value { color: var(--mute); font: 400 12px/1.5 var(--font-mono); }
+:root #multiplayer :is(.mp-signin, .mp-invite) { height: 32px; min-height: 0; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--border-strong); color: var(--text); font: 600 13px/1 var(--font-sans); }
+:root #multiplayer :is(.mp-signin, .mp-invite):hover { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text); }
+:root #multiplayer .mp-signin { justify-self: start; margin-top: 12px; }
+:root #multiplayer .mp-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: 600 14px/1.5 var(--font-sans); text-decoration: none; }
+:root #multiplayer .mp-small { font-size: 13px; }
+:root #multiplayer .mp-steps-list { display: grid; margin-top: 4px; }
+:root #multiplayer .mp-steps-list li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+:root #multiplayer .mp-step-num { width: auto; height: auto; border-radius: 0; background: none; color: var(--mute); font: 400 14px/1.5 var(--font-mono); }
+:root #multiplayer .mp-step-copy { display: grid; gap: 2px; }
+:root #multiplayer .mp-step-copy strong { font-weight: 600; }
+:root #multiplayer .mp-step-copy span { color: var(--muted); font-size: 14px; }
+:root #multiplayer .mp-playing-as { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+@media (max-width: 900px) {
+  :root #multiplayer .mp-home { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 24px; }
+  :root #multiplayer .mp-home-side { grid-template-columns: minmax(0, 1fr); }
+}
+:root #multiplayer .shell-page-main { padding-top: 0; }
+:root #multiplayer .mp-heading { gap: 0; margin: 0; padding: 40px 0 28px; border-bottom: 1px solid var(--border); }
+:root #multiplayer .mp-title { font: 700 40px/1.1 var(--font-sans); font-stretch: 112%; letter-spacing: -0.015em; color: var(--text); }
+:root #multiplayer .mp-lede { margin-top: 12px; max-width: 52ch; color: var(--muted); font-size: 15px; }
+:root #multiplayer .mp-kind { grid-template-columns: 34px minmax(0, 1fr) auto 24px; grid-template-areas: "icon copy status go"; gap: 18px; min-height: 0; padding: 13px 0; background: none; }
+:root #multiplayer .mp-kind-icon { grid-area: icon; }
+:root #multiplayer .mp-kind:not(:disabled):hover { border-color: var(--border); box-shadow: none; transform: none; }
+:root #multiplayer .mp-kind:not(:disabled):hover .mp-kind-go { color: var(--accent-text); }
+@media (max-width: 900px) { :root #multiplayer .mp-heading { padding-top: 24px; } :root #multiplayer .mp-title { font-size: 32px; } }

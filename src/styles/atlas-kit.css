@@ -1,0 +1,127 @@
+/*
+ * Atlas kit: the prototype's building blocks (prototypes/redesign/e-atlas.html) as global
+ * classes for site pages. Rules sit under `:root #app` so they win over older page CSS that
+ * loads later with lazy screens.
+ */
+:root #app :is(.at-today, .at-sec, .at-duo, .at-page-h) { font-size: 15px; line-height: 1.5; }
+:root #app :is(.at-today, .at-sec, .at-duo, .at-page-h) :is(h1, h2, h3) { margin: 0; font-family: var(--font-sans); font-stretch: 112%; font-weight: 700; letter-spacing: -0.015em; line-height: 1.1; color: var(--text); }
+:root #app .at-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.93em; }
+:root #app .at-cap { font-stretch: 90%; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+:root #app .at-dim { color: var(--muted); }
+:root #app .at-no { font-stretch: 125%; font-weight: 800; font-size: 15px; color: var(--accent-text); letter-spacing: 0.01em; }
+
+/* .btn */
+:root #app .at-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  height: 40px;
+  min-height: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--text);
+  box-shadow: none;
+  color: var(--bg);
+  font: 600 15px/1 var(--font-sans);
+  font-stretch: 105%;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+:root #app .at-btn:hover:not(:disabled) { background: var(--accent-text); color: #fff; }
+:root #app .at-btn.blue { background: var(--accent-text); color: #fff; }
+:root #app .at-btn.blue:hover:not(:disabled) { background: var(--text); color: var(--bg); }
+:root #app .at-btn.line { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+:root #app .at-btn.line:hover:not(:disabled) { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text); }
+:root #app .at-btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+:root #app .at-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Page heading for site pages: kicker, 40px title, dim line. */
+:root #app .at-page-h { padding: 40px 0 28px; border-bottom: 1px solid var(--border); }
+:root #app .at-page-h h1 { font-size: 40px; margin: 10px 0 0; }
+:root #app .at-page-h p { margin: 12px 0 0; max-width: 52ch; color: var(--muted); }
+
+/* .today: copy left, plate right */
+:root #app .at-today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; padding: 40px 0 44px; border-bottom: 1px solid var(--border); align-items: center; }
+:root #app .at-today h1 { font-size: 40px; margin: 10px 0 12px; text-wrap: balance; }
+:root #app .at-today p { color: var(--muted); margin: 0 0 24px; max-width: 42ch; }
+:root #app .at-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+:root #app .at-meta { display: flex; gap: 28px; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border); }
+:root #app .at-meta b { display: block; margin-top: 2px; font-stretch: 112%; font-size: 20px; font-weight: 700; }
+:root #app .at-meta b.at-num { font-size: 18.6px; font-weight: 500; }
+:root #app .at-region { position: relative; margin: 0; background: var(--sea); border: 1px solid var(--border); aspect-ratio: 4 / 3; overflow: hidden; }
+:root #app .at-region img { display: block; width: 100%; height: 100%; object-fit: cover; }
+:root #app .at-region .at-cap { position: absolute; left: 12px; bottom: 10px; }
+
+/* .sec / .sec-h */
+:root #app .at-sec { padding: 40px 0 0; }
+:root #app .at-sec-h { display: flex; align-items: baseline; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--text); }
+:root #app .at-sec-h h2 { font-size: 22px; }
+:root #app .at-sec-h > .at-end { margin-left: auto; }
+:root #app .at-tabs { margin-left: auto; display: flex; gap: 18px; }
+:root #app .at-tabs button { padding: 0; border: 0; background: none; color: var(--muted); font: 500 15px/1.5 var(--font-sans); cursor: pointer; }
+:root #app .at-tabs button:hover { color: var(--text); background: none; }
+:root #app .at-tabs button:is([aria-pressed="true"], [aria-selected="true"], .is-active) { color: var(--text); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+:root #app .at-grp { padding: 22px 0 6px; }
+
+/* .row */
+:root #app .at-rows { display: grid; }
+:root #app .at-row { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 18px; align-items: center; width: 100%; padding: 13px 0; border-bottom: 1px solid var(--border); color: var(--text); text-align: left; }
+:root #app .at-row .at-ic { display: flex; color: var(--muted); }
+:root #app .at-row b { font-stretch: 112%; font-weight: 650; font-size: 17px; }
+:root #app .at-row .at-bl { color: var(--muted); font-size: 14px; }
+:root #app button.at-row, :root #app a.at-row { margin: 0; border-width: 0 0 1px; border-radius: 0; background: none; font: inherit; cursor: pointer; text-decoration: none; }
+:root #app :is(button, a).at-row::before { content: ""; position: absolute; left: -14px; top: 50%; width: 4px; height: 0; background: var(--accent-text); transition: height 0.2s, top 0.2s; }
+:root #app :is(button, a).at-row:is(:hover, :focus-visible)::before { height: 60%; top: 20%; }
+:root #app :is(button, a).at-row:hover { background: none; }
+:root #app :is(button, a).at-row:hover .at-ic { color: var(--accent-text); }
+
+/* .duo, .lb, .room, meters */
+:root #app .at-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; padding: 48px 0 120px; }
+:root #app .at-lb-r { display: grid; grid-template-columns: 30px 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+:root #app .at-lb-r .at-r { color: var(--mute); }
+:root #app .at-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #d9d6cf; color: #121212; font-weight: 700; font-size: 11px; }
+:root #app .at-lb-r.is-me { color: var(--accent-text); }
+:root #app .at-lb-r.is-me .at-av { background: var(--accent-text); color: #fff; }
+:root #app .at-room { margin-top: 18px; padding: 22px; background: var(--surface); border: 1px solid var(--border); display: grid; gap: 14px; }
+:root #app .at-text { margin: 14px 0 0; color: var(--muted); font-size: 14px; max-width: 60ch; }
+
+@media (max-width: 900px) {
+  :root #app :is(.at-today, .at-duo) { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  :root #app .at-today { padding-top: 24px; }
+  :root #app :is(.at-today, .at-page-h) h1 { font-size: 32px; }
+  :root #app .at-page-h { padding-top: 24px; }
+}
+@media (max-width: 560px) {
+  :root #app .at-sec-h { flex-wrap: wrap; }
+  :root #app .at-sec-h .at-tabs { margin-left: 0; width: 100%; }
+  :root #app .at-meta { gap: 20px; }
+}
+
+/* Site pages: the 1120px column and the shared heading band. */
+:root { --shell-content-max: 1064px; }
+:root #app .shell-heading { gap: 10px; padding: 40px 0 28px; border-bottom: 1px solid var(--border); }
+:root #app .shell-heading-title { font: 700 40px/1.1 var(--font-sans); font-stretch: 112%; letter-spacing: -0.015em; color: var(--text); }
+:root #app .shell-heading-sub { max-width: 52ch; color: var(--muted); font-size: 15px; line-height: 1.5; }
+:root #app .shell-back { min-height: 0; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--muted); font: 500 15px/1.5 var(--font-sans); }
+:root #app .shell-back:hover { color: var(--text); background: none; }
+@media (max-width: 900px) {
+  :root #app .shell-heading { padding-top: 24px; }
+  :root #app .shell-heading-title { font-size: 32px; }
+}
+
+/* Loading screen: quiet line and a 3px bar, not a headline. */
+:root #app .loading-screen h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root #app .loading-screen .loading-mark { width: 120px; height: 3px; border: 0; border-radius: 0; background: linear-gradient(90deg, var(--accent-text) 40%, var(--border) 40%) 0 0 / 200% 100%; animation: atlas-load 1.1s linear infinite; }
+:root #app .loading-screen p { color: var(--muted); font: 400 13px/1.5 var(--font-mono); }
+:root #app .loading-screen .ghost-action { min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.5 var(--font-sans); }
+@keyframes atlas-load { to { background-position: -200% 0; } }
+
+/* Confirm dialog: a paper sheet with a hairline, like the prototype's .room. */
+:root #shell-layer .shell-dialog { border: 1px solid var(--border); border-radius: 4px; background: var(--surface); box-shadow: 0 18px 50px rgba(0, 0, 0, .12); }
+:root #shell-layer .shell-dialog-title { font: 700 22px/1.2 var(--font-sans); font-stretch: 112%; letter-spacing: -.01em; }
+:root #shell-layer .shell-dialog-message { color: var(--muted); font-size: 15px; }
+:root #shell-layer .shell-dialog-actions .shell-btn { height: 40px; min-height: 0; padding: 0 18px; border-radius: 4px; font: 600 15px/1 var(--font-sans); }
