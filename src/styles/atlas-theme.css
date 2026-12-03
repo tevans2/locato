@@ -75,10 +75,11 @@
   --surface: #ffffff;
   --surface-soft: #f3f1ec;
   --border: #e6e3dc;
-  --border-strong: #d0ccc2;
+  --border-strong: #d6d2c9;
   --text: #121212;
-  --muted: #6b6963;
-  --subtle: #78756e;
+  --muted: #6f6d68;
+  --subtle: #8b8880;
+  --mute: #a19e97;
   --brand: #121212;
   --brand-hover: var(--atlas-blue);
   --on-brand: #ffffff;
@@ -94,7 +95,7 @@
   --sun: #f2c94c;
   --sea: #f3f1ec;
   --land: #dcd8ce;
-  --print-rule: #d0ccc2;
+  --print-rule: #d6d2c9;
 
   --radius-sm: 4px;
   --radius-md: 4px;
@@ -151,6 +152,7 @@
   --text: #f2f0eb;
   --muted: #aeaba4;
   --subtle: #9a978f;
+  --mute: #77746d;
   --brand: #f2f0eb;
   --brand-hover: var(--atlas-blue);
   --on-brand: #111111;
@@ -213,17 +215,18 @@ body:not(:has(.landing-screen-shell)) .primary-action:hover:not(:disabled),
 /* ---------- Shell: header ---------- */
 
 #app .shell-site-header { box-shadow: inset 0 -1px var(--border); }
-#app .shell-site-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 36px; }
-#app .shell-site-nav { gap: 24px; }
-#app .shell-nav-link { padding-inline: 0; color: var(--muted); font-size: .94rem; font-weight: 500; letter-spacing: 0; }
+#app .shell-site-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 28px; }
+#app .shell-site-nav { gap: 22px; }
+#app .shell-nav-link { min-height: 0; padding: 19px 0; color: var(--muted); font-size: 15px; font-weight: 500; letter-spacing: 0; border-bottom: 2px solid transparent; }
 #app .shell-nav-link:hover { color: var(--text); }
-#app .shell-nav-link[aria-current="page"] { color: var(--text); font-weight: 600; }
-#app .shell-nav-link[aria-current="page"]::after { inset-inline: 0; background: var(--text); }
+#app .shell-nav-link[aria-current="page"] { color: var(--text); font-weight: 500; border-bottom-color: var(--text); }
+#app .shell-nav-link[aria-current="page"]::after { display: none; }
 
 :is(#app, #shell-layer) .shell-brand { gap: 0; border-radius: var(--radius-sm); }
 :is(#app, #shell-layer) .shell-brand-logo { display: none; }
 :is(#app, #shell-layer) .shell-brand-name {
-  font: 800 1.2rem/1 var(--font-display);
+  font: 800 19px/1 var(--font-sans);
+  font-stretch: 125%;
   letter-spacing: -0.02em;
   text-transform: uppercase;
 }
@@ -262,7 +265,7 @@ body:not(:has(.landing-screen-shell)) .primary-action:hover:not(:disabled),
 #app .shell-progress-fill { background: var(--accent-text); }
 
 /* Game picker sheet, dialogs, results */
-#shell-layer .shell-sheet, #shell-layer .shell-dialog { border-radius: var(--radius-lg); }
+#shell-layer .shell-sheet, #shell-layer .shell-dialog { border-radius: 4px; }
 #shell-layer .shell-sheet-title, #shell-layer .shell-dialog-title { font-family: var(--font-display); font-weight: 750; letter-spacing: -0.02em; }
 #shell-layer .shell-picker-row { border-radius: 0; border-width: 0 0 1px; box-shadow: none; }
 #shell-layer .shell-picker-row:hover { box-shadow: none; border-color: var(--border-strong); }
@@ -275,15 +278,6 @@ body:not(:has(.landing-screen-shell)) .primary-action:hover:not(:disabled),
 #shell-layer .shell-picker-group-head h3 { font-family: var(--font-display); }
 
 /* ---------- Game surfaces ---------- */
-
-/* The clue sits on a plain sea-coloured plate; the answer column is a ruled column, not a card. */
-html .play-layout .flag-slot { background: var(--sea); border: 1px solid var(--border); border-radius: 0; box-shadow: none; }
-html .play-layout .flag-slot::after { display: none; }
-html .play-layout .flag-image { border: 0; border-radius: 0; box-shadow: 0 22px 44px rgba(18, 18, 18, 0.16); }
-:root:root .answer-panel { background: transparent; border: 0; border-top: 2px solid var(--text); border-radius: 0; box-shadow: none; padding-inline: 0; }
-html .play-layout .answer-panel .panel-title :is(h2, h3) { font-family: var(--font-display); font-weight: 750; letter-spacing: -0.02em; }
-html .play-layout :is(.stats-panel, .flag-pool-control) { border-color: var(--border); }
-html .play-layout .stats-panel :is(strong, dd, b) { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0; }
 
 /* A map in fullscreen keeps its floating panel readable. */
 :root:root .country-guess-screen.is-map-fullscreen .country-guess-panel { background: var(--surface); border: 1px solid var(--border-strong); padding-inline: 16px; }
@@ -312,6 +306,668 @@ html .play-layout .stats-panel :is(strong, dd, b) { font-family: var(--font-mono
 :root:root :is(.world-map-control-button, .puzzle-border-toggle) { border-color: var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: none; }
 :root:root .world-map-country-label { border-radius: var(--radius-sm); }
 
-@media (max-width: 760px) {
-  #app .shell-site-bar { gap: 16px; }
+
+
+/* ---------- Shared type helpers (prototype .cap / mono numbers) ---------- */
+:root { --atlas-cap: 600 12px/1.5 var(--font-sans); }
+
+/* ---------- Play screens: site header · play-top · ticks · two columns ---------- */
+
+/* The page column: 1120px wide with 28px gutters, the same as the site header. */
+:root #app > .game-screen[data-shell]:is(.solo-game-screen, .daily-game-screen, .country-guess-screen):not(.is-map-fullscreen) {
+  width: min(1120px, 100%);
+  height: auto;
+  min-height: 100dvh;
+  padding: 0 28px;
 }
+:root #app > :is(.solo-game-screen, .daily-game-screen)[data-shell] { overflow: visible; }
+
+/* The site header runs edge to edge above the play-top. */
+:root #app .shell-game-top { flex: none; margin-bottom: 0; }
+:root #app .shell-game-top > .shell-site-header { margin-inline: calc(50% - 50vw); }
+:root #app .shell-game-top > .shell-site-header .shell-tabbar { display: none; }
+:root .game-screen[data-shell] > .shell-game-top { flex: none; margin-bottom: 0; }
+
+/* play-top */
+:root #app :is(.shell-game-top, .game-screen) > .shell-gamebar {
+  position: relative;
+  min-height: 0;
+  gap: 18px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+:root #app .shell-gamebar .shell-gamebar-start { gap: 18px; }
+:root #app .shell-gamebar .shell-gamebar-back {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 15px/1.5 var(--font-sans);
+}
+:root #app .shell-gamebar .shell-gamebar-back:hover { color: var(--text); background: none; }
+:root #app .shell-gamebar .shell-switcher { min-height: 0; padding: 0; gap: 8px; border: 0; background: none; }
+:root #app .shell-gamebar .shell-switcher-icon { display: none; }
+:root #app .shell-gamebar .shell-switcher-copy { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 14px; }
+:root #app .shell-gamebar .shell-switcher-name { font: 700 17px/1.1 var(--font-sans); font-stretch: 112%; letter-spacing: -0.015em; color: var(--text); }
+:root #app .shell-gamebar .shell-switcher-group { font: 400 15px/1.5 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+:root #app .shell-gamebar .shell-switcher-caret { color: var(--mute); }
+
+/* Stats at the right of the play-top: cap label over a mono number. */
+:root #app .shell-gamebar-stats { margin-left: auto; }
+:root #app .shell-gamebar .stats-panel { display: flex; gap: 26px; margin: 0; padding: 0; border: 0; background: none; }
+:root #app .shell-gamebar .stats-panel .stat-card { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; text-align: right; display: block; }
+:root #app .shell-gamebar .stats-panel .stat-label { display: block; font: var(--atlas-cap); font-stretch: 90%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+:root #app .shell-gamebar .stats-panel .stat-value { display: block; font: 500 16px/1.5 var(--font-mono); letter-spacing: 0; color: var(--text); }
+/* The run's progress is the ticks line under the play-top. */
+:root #app .shell-gamebar .stats-panel .progress-card { display: block; position: absolute; left: 0; right: 0; bottom: -18px; height: 3px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; }
+:root #app .shell-gamebar .stats-panel .progress-copy { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root #app .shell-gamebar .stats-panel .progress-track { height: 3px; border-radius: 0; background: var(--border); overflow: hidden; }
+:root #app .shell-gamebar .stats-panel .progress-fill { height: 100%; border-radius: 0; background: var(--accent-text); transform-origin: left; }
+
+/* Run switch and menu stay small at the far end. */
+:root #app .shell-gamebar .shell-gamebar-end { gap: 10px; }
+:root #app .shell-gamebar .shell-run-pill.shell-run-switch { padding: 0; gap: 0; border: 0; background: none; box-shadow: none; }
+:root #app .shell-gamebar .shell-run-option { min-height: 0; padding: 4px 8px; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font: 500 13px/1.5 var(--font-sans); }
+:root #app .shell-gamebar .shell-run-option.is-active { color: var(--text); background: none; box-shadow: inset 0 -2px var(--text); }
+:root #app .shell-gamebar .shell-run-option.is-timed.is-active { color: var(--text); background: none; }
+:root #app .shell-gamebar .shell-run-option:not(.is-active):hover { color: var(--text); background: none; }
+:root #app .shell-gamebar .shell-gamebar-more { width: 32px; height: 32px; border: 0; color: var(--muted); }
+
+/* Daily: the focus bar as the play-top, with the round ticks under it. */
+:root #app .game-screen .shell-focusbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 18px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  box-shadow: none;
+}
+:root #app .game-screen .shell-focusbar-close { width: auto; height: auto; min-height: 0; padding: 0; gap: 6px; border: 0; background: none; color: var(--muted); display: inline-flex; align-items: center; font: 500 15px/1.5 var(--font-sans); }
+:root #app .game-screen .shell-focusbar-close::after { content: "Daily"; }
+:root #app .game-screen .shell-focusbar-close .shell-icon { width: 17px; height: 17px; }
+:root #app .game-screen .shell-focusbar-close:hover { color: var(--text); background: none; }
+:root #app .game-screen .shell-focusbar-title { display: block; margin: 0; font: 700 17px/1.1 var(--font-sans); font-stretch: 112%; letter-spacing: -0.015em; color: var(--text); }
+:root #app .game-screen .shell-focusbar-progress { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 26px; min-width: 0; }
+:root #app .game-screen .shell-focusbar-progress > .shell-progress { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root #app .game-screen .daily-focus-stats { display: flex; align-items: center; gap: 26px; }
+:root #app .game-screen .daily-focus-stats .daily-round-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root #app .game-screen .shell-focusbar .stats-panel { display: flex; gap: 26px; margin: 0; padding: 0; border: 0; background: none; }
+:root #app .game-screen .shell-focusbar .stats-panel :is(.stat-card, .progress-card) { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; text-align: right; display: block; }
+:root #app .game-screen .shell-focusbar .stats-panel .progress-card { display: none; }
+:root #app .game-screen .shell-focusbar .stats-panel .stat-label { display: block; font: var(--atlas-cap); font-stretch: 90%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+:root #app .game-screen .shell-focusbar .stats-panel .stat-value { display: block; font: 500 16px/1.5 var(--font-mono); letter-spacing: 0; color: var(--text); }
+:root #app .daily-game-screen .daily-ticks { position: absolute; left: 0; right: 0; bottom: -18px; display: flex; gap: 4px; }
+:root #app .daily-game-screen .daily-ticks i { flex: 1; height: 3px; background: var(--border); }
+:root #app .daily-game-screen .daily-ticks :is(.is-correct, .is-hint, .is-done) { background: var(--accent-text); }
+:root #app .daily-game-screen .daily-ticks .is-miss { background: var(--bad); }
+:root #app .daily-game-screen .daily-ticks .is-current { background: var(--text); }
+@media (max-width: 700px) {
+  :root #app .game-screen .shell-focusbar .stats-panel .stat-card:nth-child(n + 3) { display: none; }
+  :root #app .game-screen .shell-focusbar-title { display: none; }
+}
+
+/* ---------- Prompt games (Flags, outlines, codes, capitals) ---------- */
+
+:root #app :is(.solo-game-screen, .daily-game-screen) .play-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 56px;
+  height: auto;
+  min-height: 0;
+  padding: 61px 0 120px;
+  align-items: start;
+}
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-card { height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-card-top { display: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-slot {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  padding: 40px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-slot::after { display: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-slot .flag-image {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 14px 30px rgba(0, 0, 0, 0.08);
+  animation: atlas-slide 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes atlas-slide { from { opacity: 0; transform: translateY(10px); } }
+
+/* q-side */
+:root #app :is(.solo-game-screen, .daily-game-screen) .answer-panel { display: block; height: auto; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-round-counter { margin: 0; font: 400 13px/1.5 var(--font-mono); color: var(--muted); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 8px 0 26px; padding: 0; border: 0; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .panel-title h1 { margin: 0; font: 700 30px/1.1 var(--font-sans); font-stretch: 112%; letter-spacing: -0.015em; color: var(--text); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .guess-form { margin: 0; padding: 0; border: 0; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .guess-form > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid var(--text); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row:focus-within { border-bottom-color: var(--text); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--text);
+  font: 600 26px/1.5 var(--font-sans);
+  font-stretch: 112%;
+}
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row input::placeholder { color: var(--border-strong); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row input:focus-visible { outline: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row .guess-submit-action {
+  min-height: 0;
+  height: auto;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--mute);
+  font: 400 11px/1.5 var(--font-mono);
+}
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row .guess-submit-action::after { content: " ↵"; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row .guess-submit-action:hover:not(:disabled) { color: var(--text); background: none; }
+
+/* fb */
+:root #app :is(.solo-game-screen, .daily-game-screen) .answer-panel .feedback {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 400 14px/1.5 var(--font-sans);
+  color: var(--muted);
+}
+:root #app :is(.solo-game-screen, .daily-game-screen) .answer-panel .feedback.good { color: var(--good); background: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .answer-panel .feedback.bad { color: var(--bad); background: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .answer-panel .feedback .feedback-action { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Answer tools: .btn.line.sm */
+:root #app :is(.solo-game-screen, .daily-game-screen) .mobile-extras-panel { display: block; margin-top: 26px; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-action-grid { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-action-grid button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  min-height: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  color: var(--text);
+  font: 600 13px/1 var(--font-sans);
+  font-stretch: 105%;
+  width: auto;
+  flex: none;
+}
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-action-grid button:hover:not(:disabled) { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-action-grid .hint-action::before { display: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-quiet-actions { display: flex; gap: 18px; margin-top: 14px; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-quiet-actions button { min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.5 var(--font-sans); text-decoration: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-quiet-actions button:hover { color: var(--text); background: none; }
+
+/* Flag set: the prototype's text tabs. */
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-pool-control { display: flex; align-items: baseline; gap: 18px; margin-top: 26px; padding: 0; border: 0; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-pool-label { font: var(--atlas-cap); font-stretch: 90%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-pool-toggle { display: flex; gap: 18px; padding: 0; border: 0; background: none; box-shadow: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-pool-option { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font: 500 15px/1.5 var(--font-sans); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-pool-option:hover:not(:disabled) { color: var(--text); background: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-pool-option.is-active { color: var(--text); background: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+/* .hint */
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint { margin: 26px 0 0; font: 400 13px/1.5 var(--font-sans); color: var(--mute); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint kbd { font: 400 11px/1.5 var(--font-mono); padding: 1px 5px; border: 1px solid var(--border-strong); color: var(--muted); }
+
+/* ---------- Map games (name all, click, spot, puzzle): m-head over one map box ---------- */
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0 0 110px;
+}
+/* m-head */
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-panel {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 14px;
+  height: auto;
+  min-height: 0;
+  padding: 26px 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-panel > .panel-title { display: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-click-prompt {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-click-prompt[hidden] { display: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-click-prompt > p { display: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-click-target-label {
+  font: var(--atlas-cap);
+  font-stretch: 90%;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* "Find Jordan": the click target as the prototype's h3. */
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-click-prompt:not(.spot-country-prompt, .puzzle-prompt, .name-all-prompt) .country-click-target-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-click-target-name {
+  margin: 0;
+  font: 700 30px/1.1 var(--font-sans);
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+  color: var(--accent-text);
+}
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-click-prompt:not(.spot-country-prompt, .puzzle-prompt, .name-all-prompt) .country-click-target-name::before { content: "Find "; color: var(--text); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .puzzle-continent-locked { color: var(--text); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .spot-country-prompt { display: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .puzzle-continent-select {
+  min-height: 0;
+  height: auto;
+  padding: 0 22px 0 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font: 700 30px/1.1 var(--font-sans);
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+}
+/* The guess field, as the quiz's underline field, sized to the m-head. */
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form { flex: 0 1 420px; min-width: 240px; margin: 0; padding: 0; border: 0; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form[hidden] { display: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form .input-row { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid var(--text); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--text);
+  font: 600 24px/1.4 var(--font-sans);
+  font-stretch: 112%;
+}
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form input::placeholder { color: var(--border-strong); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form .guess-submit-action {
+  min-height: 0;
+  height: auto;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--mute);
+  font: 400 11px/1.5 var(--font-mono);
+}
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form .guess-submit-action::after { content: " ↵"; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-form .guess-submit-action:hover:not(:disabled) { color: var(--text); background: none; }
+/* fb, between the target and the tools */
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-panel > .feedback {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 400 14px/1.5 var(--font-sans);
+  color: var(--muted);
+}
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-panel > .feedback.good { color: var(--good); background: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-panel > .feedback.bad { color: var(--bad); background: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-panel > .game-show-results { flex: none; }
+/* .acts: map tools as .btn.line.sm, run links quiet. */
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-toggle { display: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 0 auto; padding: 0; border: 0; background: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .country-guess-detail-stats,
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .stats-panel { display: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .achievement-panel:not([hidden]) { position: fixed; right: 24px; bottom: 24px; z-index: 30; max-width: 320px; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .actions > button {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: 32px;
+  min-height: 0;
+  padding: 0 12px;
+  flex: none;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  color: var(--text);
+  font: 600 13px/1 var(--font-sans);
+  font-stretch: 105%;
+}
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .actions > button[hidden] { display: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .actions > button:hover:not(:disabled) { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .actions > button.puzzle-check-button { background: var(--text); color: var(--bg); box-shadow: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .actions > button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--text); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .solo-quiet-actions { display: flex; gap: 14px; margin: 0; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .solo-quiet-actions button { flex: none; width: auto; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.5 var(--font-sans); text-decoration: none; }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel > .solo-quiet-actions button:hover { color: var(--text); background: none; }
+
+/* m-box */
+:root #app .country-guess-screen:not(.is-map-fullscreen) :is(.world-map-panel, .world-globe-panel, .puzzle-map-panel) {
+  flex: none;
+  height: calc(100vh - 260px);
+  min-height: 420px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--sea);
+  box-shadow: none;
+}
+:root #app .country-guess-screen:not(.is-map-fullscreen) :is(.world-map-panel, .world-globe-panel, .puzzle-map-panel)[hidden] { display: none; }
+/* Puzzle: the board is the m-box, the tray a paper column beside it. */
+:root #app .country-guess-screen:not(.is-map-fullscreen) .puzzle-map-panel { border: 0; background: none; gap: 12px; }
+:root #app .country-guess-screen .puzzle-board-shell { border: 1px solid var(--border); border-radius: 0; background: var(--sea); box-shadow: none; }
+:root #app .country-guess-screen .puzzle-piece-tray { border: 1px solid var(--border); border-radius: 0; background: var(--surface); box-shadow: none; }
+:root #app .country-guess-screen .puzzle-continent-silhouette-country { fill: var(--land); }
+:root #app .country-guess-screen .puzzle-target-country { stroke: var(--muted); }
+:root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-panel > .feedback { flex-basis: 240px; }
+
+/* m-zoom: one paper group at the bottom-right, hairlines between. */
+:root #app .world-map-controls {
+  top: auto;
+  left: auto;
+  right: 12px;
+  bottom: 12px;
+  gap: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+:root #app .world-map-control-button {
+  min-width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 10px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  color: var(--text);
+  font: 500 15px/1 var(--font-sans);
+}
+:root #app .world-map-control-button:first-child { border-left: 0; }
+:root #app .world-map-control-button:last-child { width: 36px; padding: 0; font-size: 0; }
+:root #app .world-map-control-button:last-child::before { content: "↻"; font-size: 17px; }
+:root #app .world-map-control-button:hover { background: var(--surface-soft); border-color: var(--border); }
+
+/* ---------- Results (.res): score and actions left, the rounds list right ---------- */
+:root #app .game-screen[data-shell] > .game-results-host { padding: 0; }
+:root #app .shell-results.game-run-results {
+  width: 100%;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-rows: auto;
+  column-gap: 56px;
+  row-gap: 0;
+  align-content: start;
+  padding: 44px 0 120px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+:root #app .shell-results.game-run-results > * { grid-column: 1; }
+:root #app .shell-results.game-run-results > .shell-results-seal, :root #app .shell-results.game-run-results > .shell-results-kicker { display: none; }
+:root #app .shell-results.game-run-results > .shell-results-hero { margin: 0; }
+:root #app .shell-results.game-run-results .shell-results-hero .shell-results-stat { display: block; padding: 0; border: 0; }
+:root #app .shell-results.game-run-results .shell-results-hero dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:root #app .shell-results.game-run-results .shell-results-hero dd { display: block; margin: 0; }
+:root #app .shell-results.game-run-results .shell-results-hero strong {
+  display: block;
+  font: 800 72px/1 var(--font-sans);
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+  color: var(--accent-text);
+}
+:root #app .shell-results.game-run-results .shell-results-hero .shell-results-of { color: var(--mute); font-size: 0.5em; }
+:root #app .shell-results.game-run-results .shell-results-hero dd > span { display: block; margin-top: 6px; color: var(--muted); font: 400 13px/1.5 var(--font-mono); }
+:root #app .shell-results.game-run-results .shell-results-title { margin: 10px 0 0; font: 700 24px/1.1 var(--font-sans); font-stretch: 112%; letter-spacing: -0.015em; color: var(--text); }
+:root #app .shell-results.game-run-results .shell-results-sub { max-width: 46ch; margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+:root #app .shell-results.game-run-results .shell-results-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 22px 0 24px;
+  border-top: 1px solid var(--text);
+  border-bottom: 1px solid var(--border);
+}
+:root #app .shell-results.game-run-results .shell-results-stats .shell-results-stat { display: block; padding: 12px 0; border: 0; text-align: left; animation: none; }
+:root #app .shell-results.game-run-results .shell-results-stats .shell-results-stat + .shell-results-stat { border-left: 0; }
+:root #app .shell-results.game-run-results .shell-results-stats dt { font: var(--atlas-cap); font-stretch: 90%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+:root #app .shell-results.game-run-results .shell-results-stats dd { display: block; margin: 0; }
+:root #app .shell-results.game-run-results .shell-results-stats strong { display: block; font: 500 18px/1.5 var(--font-mono); letter-spacing: 0; color: var(--text); }
+:root #app .shell-results.game-run-results .shell-results-stats dd > span { display: block; color: var(--muted); font-size: 12px; }
+:root #app .shell-results.game-run-results > .shell-results-title + .shell-results-actions, :root #app .shell-results.game-run-results > .shell-results-sub + .shell-results-actions { margin-top: 24px; }
+:root #app .shell-results.game-run-results .shell-results-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-items: start; margin-top: 0; }
+:root #app .shell-results.game-run-results .shell-results-secondary { display: contents; }
+:root #app .shell-results.game-run-results .shell-results-actions .shell-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-width: 0;
+  height: 40px;
+  min-height: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  color: var(--text);
+  font: 600 15px/1 var(--font-sans);
+  font-stretch: 105%;
+  white-space: nowrap;
+}
+:root #app .shell-results.game-run-results .shell-results-actions .shell-btn:hover { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text); }
+:root #app .shell-results.game-run-results .shell-results-actions .shell-results-primary { background: var(--accent-text); color: #fff; box-shadow: none; }
+:root #app .shell-results.game-run-results .shell-results-actions .shell-results-primary:hover { background: var(--text); color: var(--bg); box-shadow: none; }
+:root #app .shell-results.game-run-results .shell-results-cross { justify-self: start; margin-top: 18px; padding: 0; color: var(--accent-text); font: 600 14px/1.5 var(--font-sans); text-decoration: none; }
+:root #app .shell-results.game-run-results .shell-results-cross:hover { color: var(--text); }
+:root #app .shell-results.game-run-results .shell-results-status { margin-top: 10px; font-size: 13px; }
+/* Right column: "Your rounds" as the .rl list. */
+:root #app .shell-results.game-run-results > .shell-results-missed { grid-column: 2; grid-row: 1 / span 12; margin: 0; align-self: start; }
+:root #app .shell-results.game-run-results .shell-results-missed h3 {
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--text);
+  font: 700 22px/1.1 var(--font-sans);
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  color: var(--text);
+}
+:root #app .shell-results.game-run-results .shell-results-missed ul { display: grid; gap: 0; margin: 0; padding: 0; counter-reset: rl; }
+:root #app .shell-results.game-run-results .shell-results-missed li { counter-increment: rl; }
+:root #app .shell-results.game-run-results .shell-results-missed .shell-chip {
+  display: grid;
+  grid-template-columns: 26px 36px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: 400 14px/1.5 var(--font-sans);
+  text-align: left;
+}
+:root #app .shell-results.game-run-results .shell-results-missed .shell-chip::before { content: counter(rl, decimal-leading-zero); grid-column: 1; color: var(--muted); font: 400 13px/1.5 var(--font-mono); }
+:root #app .shell-results.game-run-results .shell-results-missed .shell-chip-flag { grid-column: 2; width: 36px; height: 24px; object-fit: contain; border-radius: 0; box-shadow: none; }
+:root #app .shell-results.game-run-results .shell-results-missed .shell-chip > span { grid-column: 3; color: var(--bad); }
+:root #app .shell-results.game-run-results .shell-results-missed .shell-chip .shell-icon { grid-column: 4; color: var(--mute); }
+:root #app .shell-results.game-run-results .shell-results-missed .shell-chip:hover { background: none; border-color: var(--border); }
+:root #app .shell-results.game-run-results .shell-results-missed .shell-chip:hover > span, :root #app .shell-results.game-run-results .shell-results-missed .shell-chip:hover .shell-icon { color: var(--accent-text); }
+@media (max-width: 900px) {
+  :root #app .shell-results.game-run-results { grid-template-columns: minmax(0, 1fr); padding-top: 28px; }
+  :root #app .shell-results.game-run-results > .shell-results-missed { grid-column: 1; grid-row: auto; margin-top: 40px; }
+  :root #app .shell-results.game-run-results .shell-results-hero strong { font-size: 56px; }
+}
+
+/* ---------- Map modes with a side panel (Overland, Mystery, Worldsplit, MapTap, Street View):
+   the quiz's two columns, the map as the m-box and the panel as q-side ---------- */
+:root #app :is(.overland-layout, .mystery-layout, .worldsplit-layout, .maptap-layout, .streetview-layout) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 56px;
+  height: auto;
+  min-height: 0;
+  padding: 44px 0 110px;
+  align-items: start;
+}
+:root #app :is(.overland-map-shell, .mystery-map-shell, .worldsplit-map-shell, .maptap-map-panel, .streetview-stage) {
+  position: relative;
+  height: calc(100vh - 260px);
+  min-height: 420px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--sea);
+  box-shadow: none;
+  overflow: hidden;
+}
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) {
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) :is(h1, h2):not(.shell-results-title) { font-family: var(--font-sans); font-stretch: 112%; font-weight: 700; letter-spacing: -0.015em; line-height: 1.1; color: var(--text); }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) :is(input[type="text"], input[type="search"], input:not([type])) {
+  min-height: 0;
+  height: auto;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 2px solid var(--text);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--text);
+  font: 600 22px/1.4 var(--font-sans);
+  font-stretch: 112%;
+}
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) :is(input[type="text"], input[type="search"], input:not([type]))::placeholder { color: var(--border-strong); }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) :is(.primary-action, .shell-btn-primary) { height: 40px; min-height: 0; padding: 0 18px; border: 0; border-radius: 4px; background: var(--text); box-shadow: none; color: var(--bg); font: 600 15px/1 var(--font-sans); font-stretch: 105%; }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) :is(.primary-action, .shell-btn-primary):hover:not(:disabled) { background: var(--accent-text); color: #fff; }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) :is(.ghost-action, .secondary-action, .shell-btn-quiet) { height: 32px; min-height: 0; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--border-strong); color: var(--text); font: 600 13px/1 var(--font-sans); font-stretch: 105%; }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) :is(.ghost-action, .secondary-action, .shell-btn-quiet):hover:not(:disabled) { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text); }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) .stats-panel { gap: 0; margin: 0; padding: 0; border: 0; border-top: 1px solid var(--text); border-bottom: 1px solid var(--border); background: none; }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) .stat-card { min-height: 0; padding: 12px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) .stat-label { font: var(--atlas-cap); font-stretch: 90%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) .stat-value { font: 500 18px/1.5 var(--font-mono); letter-spacing: 0; color: var(--text); }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) .feedback { min-height: 24px; margin: 14px 0 0; padding: 0; border: 0; background: none; box-shadow: none; font: 400 14px/1.5 var(--font-sans); color: var(--muted); }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) .feedback.good { color: var(--good); background: none; }
+:root #app :is(.overland-panel, .mystery-panel, .worldsplit-side, .worldsplit-panel, .maptap-sidebar, .maptap-play-panel, .maptap-result-panel, .streetview-layout > .answer-panel) .feedback.bad { color: var(--bad); background: none; }
+@media (max-width: 900px) {
+  :root #app :is(.overland-layout, .mystery-layout, .worldsplit-layout, .maptap-layout, .streetview-layout) { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 24px; }
+  :root #app :is(.overland-map-shell, .mystery-map-shell, .worldsplit-map-shell, .maptap-map-panel, .streetview-stage) { height: 56vh; min-height: 320px; }
+}
+
+/* Phones keep the quiz's own answer tools: no second set of mobile buttons. */
+:root #app :is(.solo-game-screen, .daily-game-screen) .guess-form { grid-template-columns: minmax(0, 1fr); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row input { flex: 1 1 auto; min-width: 0; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .input-row .guess-submit-action { flex: none; width: auto; }
+:root #app :is(.solo-game-screen, .daily-game-screen) :is(.mobile-hint-action, .mobile-daily-actions, .mobile-extras-toggle) { display: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-quiet-actions { display: flex; align-items: center; gap: 14px; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-quiet-actions > * { width: auto; }
+@media (max-width: 700px) {
+  :root #app .country-guess-screen:not(.is-map-fullscreen) :is(.world-map-panel, .world-globe-panel, .puzzle-map-panel) { height: 56vh; min-height: 320px; }
+  :root #app .country-guess-screen:not(.is-map-fullscreen) .mobile-extras-panel { margin: 0; }
+}
+
+@media (max-width: 900px) {
+  :root { --shell-gutter: 18px; }
+  :root #app > .game-screen[data-shell]:is(.solo-game-screen, .daily-game-screen, .country-guess-screen):not(.is-map-fullscreen) { padding: 0 18px; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .play-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 41px; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .flag-slot { padding: 20px; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .panel-title h1 { font-size: 24px; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .panel-title { margin-bottom: 14px; }
+  :root #app .shell-gamebar .stats-panel { gap: 14px; }
+  :root #app .shell-site-nav { display: none; }
+  :root #app .shell-site-bar { grid-template-columns: 1fr auto; }
+}
+@media (max-width: 700px) {
+  :root #app .shell-gamebar .stats-panel .stat-card:nth-child(2),
+  :root #app .shell-gamebar .stats-panel .stat-card:nth-child(3) { display: none; }
+  :root #app .shell-game-top > .shell-gamebar { flex-wrap: nowrap; }
+  :root #app .shell-gamebar .shell-run-pill { display: none; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint { display: none; }
+}
+
+/* MapTap setup: categories as hairline rows, the title at the quiz's 30px. */
+:root #app .maptap-setup-heading :is(h1, h2) { font-size: 30px; }
+:root #app .maptap-category-grid { display: grid; grid-template-columns: 1fr; gap: 0; border-top: 1px solid var(--text); }
+:root #app .maptap-setup .maptap-category-option { min-height: 0; padding: 11px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
+:root #app .maptap-setup .maptap-category-option:hover { background: none; }
+:root #app .maptap-category-copy strong { font-weight: 600; font-size: 15px; }
+:root #app .maptap-category-copy :is(span, small) { color: var(--muted); font-size: 13px; }
+:root #app .maptap-category-count { min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--mute); font: 400 13px/1.5 var(--font-mono); }
+:root #app .maptap-category-option input[type="checkbox"] { accent-color: var(--accent-text); border-radius: 0; }

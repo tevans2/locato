@@ -1,3 +1,4 @@
+import { shellIcon } from "../shell/icons";
 import { el } from "../dom/createElement";
 import { createFocusBar, type FocusBarHandle } from "../shell/FocusBar";
 import { createGameBar, type GameBarHandle, type GameBarMenuItem } from "../shell/GameBar";
@@ -88,6 +89,7 @@ export function createDailyStageBar(root: HTMLElement, options: { readonly stage
     closeLabel: options.practice ? "Back to daily result" : DAILY_LEAVE_LABEL,
     title: `${options.title ?? "Daily challenge"} · ${options.stage}`,
     progressLabel: "Daily challenge progress",
+    closeIcon: shellIcon("arrow-left", 17, 1.8),
     trailing: count,
   });
   if (progress) bar.setProgress(Math.max(0, progress.round - 1) / Math.max(1, progress.total), count.textContent ?? "");

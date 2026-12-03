@@ -8,8 +8,8 @@
  */
 
 :root {
-  --shell-gutter: clamp(16px, 4vw, 48px);
-  --shell-max: 1180px;
+  --shell-gutter: 28px;
+  --shell-max: 1064px;
   /* One column for every site page, aligned with the header logo (pages used to sit 70px further in). */
   --shell-content-max: var(--shell-max);
   --shell-bar-h: 60px;
@@ -1255,7 +1255,7 @@
 #app .shell-heading-title { font: 750 clamp(2rem, 3.2vw, 2.6rem)/1.06 var(--font-display); letter-spacing: -.025em; }
 #app .shell-heading { border-bottom: 1px solid var(--text); margin-bottom: 28px; }
 #app .shell-site-header .shell-brand { justify-self: start; gap: 0; }
-#app .shell-site-header .shell-brand-name { font: 800 1.2rem/1 var(--font-display); letter-spacing: -.02em; text-transform: uppercase; }
+#app .shell-site-header .shell-brand-name { font: 800 19px/1 var(--font-sans); font-stretch: 125%; letter-spacing: -.02em; text-transform: uppercase; }
 #app .shell-site-header .shell-brand-dot { color: var(--accent-text); }
 #app .shell-site-header .shell-brand-logo { display: none; }
 #app .shell-site-end .auth-trigger:not(.is-authenticated) { color: var(--on-brand); background: var(--brand); border: 0; }

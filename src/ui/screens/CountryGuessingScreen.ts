@@ -1058,6 +1058,8 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     ? createGameBar(shell, {
         gameMode: playMode,
         run: runType,
+        withSiteHeader: true,
+        stats: statsPanel,
         ...(timed ? { clock: clockValue } : {}),
         // A cold timed link backs out to its own board rather than the first board.
         onBack: () => shell.goBack(timed ? () => shell.openLeaderboards(playMode, boardVariant() || undefined) : "play"),
@@ -1092,7 +1094,7 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
               nameAllPrompt,
               form,
               feedback.element,
-              statsPanel,
+              ...(gameBar ? [] : [statsPanel]),
               showResultsButton,
               mobileExtrasToggle,
               mobileExtrasPanel,

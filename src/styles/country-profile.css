@@ -786,6 +786,48 @@ svg.cp-feature-shape path { fill: var(--brand); stroke: var(--brand); stroke-wid
   #country-profile .cp-browse-name { font-size: 1.05rem; }
   #country-profile .cp-drill { width: 100%; }
 }
-#country-profile .cp-hero { padding: clamp(20px,3vw,42px); background: var(--surface-soft); border-radius: 5px; }
-#country-profile .cp-name { font-weight: 700; letter-spacing: -.025em; }
-#country-profile .cp-official, #country-profile .cp-native-name { font-family: var(--font-sans); font-style: normal; }
+/* Atlas: the profile reads like the prototype's .today hero and sec-h sections. */
+:root #country-profile .cp-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 56px; align-items: start; padding: 40px 0 48px; background: none; border-radius: 0; }
+:root #country-profile .cp-kicker,
+:root #country-profile :is(.cp-section-kicker, .cp-fact-label, .cp-plate-caption, .cp-native-lang, .cp-learn-kicker, .cp-subhead) { font: var(--atlas-cap); letter-spacing: 0; text-transform: none; color: var(--muted); }
+:root #country-profile .cp-kicker { color: var(--accent-text); font-stretch: 125%; text-transform: uppercase; letter-spacing: .04em; }
+:root #country-profile .cp-name { margin: 12px 0 8px; font-family: var(--font-sans); font-size: 72px; font-weight: 800; font-stretch: 125%; line-height: .95; letter-spacing: -.03em; }
+:root #country-profile :is(.cp-official, .cp-native-name) { font-family: var(--font-sans); font-style: normal; font-size: 15px; }
+:root #country-profile .cp-standfirst { max-width: 46ch; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 15px; color: var(--muted); }
+:root #country-profile .cp-badge { min-height: 28px; padding: 0 10px; border: 0; border-radius: 0; box-shadow: inset 0 0 0 1.5px var(--border-strong); background: none; font-size: 12px; }
+:root #country-profile .cp-badge .cp-icon { color: var(--accent-text); }
+:root #country-profile .cp-flag-stage { border: 1px solid var(--border); border-radius: 0; background: var(--sea); }
+:root #country-profile .cp-flag-stage::before, :root #country-profile .cp-flag-stage::after { display: none; }
+:root #country-profile .cp-flag { filter: drop-shadow(0 0 .6px rgba(0, 0, 0, .35)); }
+:root #country-profile .cp-plate-code { font-family: var(--font-mono); font-weight: 400; color: var(--mute); }
+:root #country-profile .cp-section { padding: 48px 0; border-top: 0; }
+:root #country-profile .cp-section-head { align-items: baseline; gap: 12px; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--text); }
+:root #country-profile .cp-section-head-row { margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--text); }
+:root #country-profile .cp-section-head-row .cp-section-head { padding-bottom: 0; border-bottom: 0; }
+:root #country-profile .cp-section-index { padding: 0; color: var(--mute); font: 400 13px/1 var(--font-mono); font-style: normal; }
+:root #country-profile .cp-section-kicker { display: none; }
+:root #country-profile .cp-section-title { font-family: var(--font-sans); font-size: 22px; font-weight: 700; font-stretch: 112%; letter-spacing: -.01em; line-height: 1.2; }
+:root #country-profile .cp-fact { border-top-color: var(--border); }
+:root #country-profile .cp-fact-icon { color: var(--accent-text); }
+:root #country-profile .cp-fact-value { font-family: var(--font-sans); font-size: 22px; font-weight: 700; font-stretch: 112%; letter-spacing: -.01em; }
+:root #country-profile .cp-chip { border: 0; border-radius: 0; box-shadow: inset 0 0 0 1.5px var(--border-strong); background: none; }
+:root #country-profile .cp-chip:hover { background: none; box-shadow: inset 0 0 0 1.5px var(--text); transform: none; }
+:root #country-profile .cp-chip-flag { border-radius: 0; }
+:root #country-profile .cp-learn { border: 1px solid var(--border); border-radius: 0; background: var(--surface); box-shadow: none; }
+:root #country-profile .cp-learn-mark { border-radius: 0; background: var(--accent-text); color: #fff; }
+:root #country-profile .cp-learn-title { font-family: var(--font-sans); font-size: 22px; font-weight: 700; font-stretch: 112%; }
+:root #country-profile .cp-learn-flag img { border-radius: 0; }
+:root #country-profile .cp-map-card { border-radius: 0; }
+:root #country-profile .cp-btn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 4px; font-size: 14px; font-weight: 600; }
+:root #country-profile .cp-btn-primary { background: var(--accent-text); color: #fff; }
+:root #country-profile .cp-btn-primary:hover { background: var(--accent-text); filter: brightness(1.08); }
+:root #country-profile .cp-btn-quiet { box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+:root #country-profile .cp-btn-quiet:hover { background: none; box-shadow: inset 0 0 0 1.5px var(--text); }
+:root #country-profile :is(.cp-memory-card, .cp-look-card, .cp-browse-link, .cp-memory-tab, .cp-shape-plate, .cp-look-visual) { border-radius: 0; box-shadow: none; }
+:root #country-profile :is(.cp-memory-card, .cp-look-card, .cp-browse-link) { border: 1px solid var(--border); background: var(--surface); }
+:root #country-profile .cp-browse-link:hover { border-color: var(--text); transform: none; }
+:root #country-profile .cp-funfact-num { color: var(--accent-text); font: 400 13px/1.9 var(--font-mono); font-style: normal; }
+@media (max-width: 900px) {
+  :root #country-profile .cp-hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px 0 32px; }
+  :root #country-profile .cp-name { font-size: 48px; }
+}

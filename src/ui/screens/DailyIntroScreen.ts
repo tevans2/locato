@@ -18,48 +18,57 @@ export function createDailyIntroScreen(options: {
     { label: "Map Tap", rounds: "9", icon: "globe" as const },
     { label: "Street View", rounds: "10", icon: "binoculars" as const },
   ];
+  const theme = challenge.theme;
+  const stat = (label: string, value: string, mono = false) => el("div", { children: [el("span", { className: "at-cap", text: label }), el("b", { className: mono ? "at-num" : "", text: value })] });
   return createSitePage(options.shell, {
     section: "daily", id: "daily-intro", className: "daily-intro-screen",
-    // Desktop: the pitch and start button on the left, today's round order and scoring beside it.
-    content: [el("section", { className: "daily-intro-panel is-split", children: [
-      el("div", { className: "daily-intro-lead", children: [
-        el("p", { className: "daily-result-kicker", text: `Daily challenge · ${formatDailyDate(challenge.date)}` }),
-        el("h1", { className: "daily-theme-title", text: challenge.theme?.title ?? "Today's world tour" }),
-        el("p", { className: "daily-intro-description", text: challenge.theme?.description ?? "Ten geography questions, the same for everyone today." }),
-        el("div", { className: "daily-intro-meta", children: [
-          el("span", { text: "10 rounds" }), el("span", { text: "100 points" }), el("span", { text: "One scored attempt today" }),
+    content: [
+      // .today: the theme and start button, with today's region beside it.
+      el("section", { className: "at-today daily-intro-panel", children: [
+        el("div", { className: "daily-intro-lead", children: [
+          el("div", { className: "at-no", text: `Daily · ${formatDailyDate(challenge.date)}` }),
+          el("h1", { className: "daily-theme-title", text: theme?.title ?? "Today's world tour" }),
+          el("p", { text: theme?.description ?? "Ten geography questions, the same for everyone today." }),
+          ...(roundsPlayed > 0 ? [el("p", { className: "daily-resume-note at-dim", text: `${roundsPlayed} of 10 rounds completed. Continue where you left off.` })] : []),
+          el("div", { className: "at-actions", children: [
+            el("button", { className: "at-btn blue daily-start-button", attrs: { type: "button", "data-action": "start-daily" }, children: [
+              el("span", { text: roundsPlayed > 0 ? "Resume today's challenge" : "Start today's challenge" }), shellIcon("arrow-right", 17, 1.8),
+            ], on: { click: options.onStart } }),
+          ] }),
+          el("div", { className: "at-meta", children: [stat("Rounds", "10", true), stat("Points", "100", true), stat("Attempts", "One scored")] }),
         ] }),
-        ...(roundsPlayed > 0 ? [el("p", { className: "daily-resume-note", text: `${roundsPlayed} of 10 rounds completed. Continue where you left off.` })] : []),
-        el("button", { className: "shell-btn shell-btn-primary daily-start-button", attrs: { type: "button", "data-action": "start-daily" }, children: [
-          el("span", { text: roundsPlayed > 0 ? "Resume today's challenge" : "Start today's challenge" }), shellIcon("play", 16, 2),
-        ], on: { click: options.onStart } }),
-        ...(challenge.theme ? [el("img", { className: "daily-intro-map", attrs: { src: `/assets/field-maps/${challenge.theme.id}.svg`, alt: `Featured countries in ${challenge.theme.title}`, width: "530", height: "340" } })] : []),
-        el("p", { className: "daily-intro-balance", text: challenge.themeScoped
-          ? "Start with familiar flags, then build through country questions and two final rounds. All ten rounds follow today's theme."
-          : "Your saved challenge continues with its original questions and order." }),
+        el("figure", { className: "at-region", children: theme
+          ? [el("img", { attrs: { src: `/assets/field-maps/${theme.id}.svg`, alt: `Featured countries in ${theme.title}`, width: "530", height: "340" } }),
+            el("figcaption", { className: "at-cap", text: `${theme.countryCodes.length} countries in today's region` })]
+          : [] }),
       ] }),
-      el("div", { className: "daily-intro-side", children: [
-        el("h2", { className: "daily-itinerary-title", text: "Today’s rounds" }),
-        el("section", { className: "daily-format", attrs: { "aria-label": "Today's round order" }, children: format.map((stage) => el("article", { children: [
-          shellIcon(stage.icon, 21, 1.7), el("span", { text: `Round${stage.rounds.includes("–") ? "s" : ""} ${stage.rounds}` }), el("strong", { text: stage.label }),
-        ] })) }),
+      el("div", { className: "at-duo", children: [
+        el("section", { children: [
+          el("div", { className: "at-sec-h", children: [el("h2", { className: "daily-itinerary-title", text: "Today’s rounds" }), el("span", { className: "at-dim", text: `${format.length} stages` })] }),
+          el("section", { className: "daily-format at-rows", attrs: { "aria-label": "Today's round order" }, children: format.map((stage) => el("article", { className: "at-row", children: [
+            el("span", { className: "at-ic", children: [shellIcon(stage.icon, 17, 1.8)] }), el("strong", { text: stage.label }), el("span", { className: "at-num at-dim", text: stage.rounds }),
+          ] })) }),
+        ] }),
         el("section", { className: "daily-scoring", children: [
-          el("h2", { text: "How scoring works" }),
-          el("p", { text: `Each round is worth 10 points. A hint costs ${DAILY_HINT_PENALTY} points and a wrong guess costs ${DAILY_WRONG_GUESS_PENALTY} points. Passing or revealing an answer earns 0. Map Tap awards points for how close you pin the location.${challenge.overlandRoute ? ` In Overland, every guess beyond the shortest route's length counts as a wrong guess.` : ""}` }),
-          el("p", { className: "muted", text: "Score comes first on the leaderboard; time breaks ties. Your progress saves as you play." }),
+          el("div", { className: "at-sec-h", children: [el("h2", { text: "How scoring works" })] }),
+          el("p", { className: "at-text", text: `Each round is worth 10 points. A hint costs ${DAILY_HINT_PENALTY} points and a wrong guess costs ${DAILY_WRONG_GUESS_PENALTY} points. Passing or revealing an answer earns 0. Map Tap awards points for how close you pin the location.${challenge.overlandRoute ? ` In Overland, every guess beyond the shortest route's length counts as a wrong guess.` : ""}` }),
+          el("p", { className: "at-text", text: challenge.themeScoped
+            ? "Start with familiar flags, then build through country questions and two final rounds. All ten rounds follow today's theme."
+            : "Your saved challenge continues with its original questions and order." }),
+          el("p", { className: "at-text", text: "Score comes first on the leaderboard; time breaks ties. Your progress saves as you play." }),
         ] }),
       ] }),
-    ] })],
+    ],
   });
 }
 
 export function createDailyPracticeCompleteScreen(shell: ShellContext, count: number, onBack: () => void): Screen {
   return createSitePage(shell, { section: "daily", id: "daily-practice-result", content: [
-    el("section", { className: "daily-intro-panel", children: [
-      el("p", { className: "daily-result-kicker", text: "Daily practice" }),
+    el("section", { className: "at-page-h daily-intro-panel", children: [
+      el("div", { className: "at-no", text: "Daily practice" }),
       el("h1", { className: "daily-theme-title", text: "Another step forward" }),
-      el("p", { className: "daily-intro-description", text: `You revisited ${count} question${count === 1 ? "" : "s"} from your daily challenge. Your scored daily result stays the same.` }),
-      el("button", { className: "shell-btn shell-btn-primary", text: "Back to daily result", attrs: { type: "button" }, on: { click: onBack } }),
+      el("p", { text: `You revisited ${count} question${count === 1 ? "" : "s"} from your daily challenge. Your scored daily result stays the same.` }),
+      el("div", { className: "at-actions", attrs: { style: "margin-top:24px" }, children: [el("button", { className: "at-btn blue", text: "Back to daily result", attrs: { type: "button" }, on: { click: onBack } })] }),
     ] }),
   ] });
 }

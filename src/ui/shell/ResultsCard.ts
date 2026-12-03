@@ -109,18 +109,29 @@ export function createResultsCard(ctx: ShellContext, options: ResultsCardOptions
   trackRunComplete();
   const heading = el("h2", { className: "shell-results-title", text: options.title, attrs: { tabindex: "-1" } });
 
+  const statItem = (stat: ResultsStat, index: number): HTMLElement => {
+    // "8/10" draws its total smaller; the text stays "8/10" for readers.
+    const split = index === 0 ? /^([^/\s]+)(\/\S+)$/.exec(stat.value) : null;
+    return el("div", {
+      className: `shell-results-stat${index === 0 ? " is-hero" : ""}`,
+      attrs: { style: `--shell-i:${index}` },
+      children: [
+        el("dt", { text: stat.label }),
+        el("dd", {
+          children: [
+            split ? el("strong", { children: [document.createTextNode(split[1]!), el("span", { className: "shell-results-of", text: split[2]! })] }) : el("strong", { text: stat.value }),
+            ...(stat.note ? [el("span", { text: stat.note })] : []),
+          ],
+        }),
+      ],
+    });
+  };
+  const [heroStat, ...restStats] = options.stats;
+  // The hero number sits above the title; the rest form the key-value row under it.
+  const hero = heroStat ? el("dl", { className: "shell-results-hero", children: [statItem(heroStat, 0)] }) : null;
   const stats = el("dl", {
-    className: `shell-results-stats is-${Math.min(options.stats.length, 4)}`,
-    children: options.stats.map((stat, index) =>
-      el("div", {
-        className: `shell-results-stat${index === 0 ? " is-hero" : ""}`,
-        attrs: { style: `--shell-i:${index}` },
-        children: [
-          el("dt", { text: stat.label }),
-          el("dd", { children: [el("strong", { text: stat.value }), ...(stat.note ? [el("span", { text: stat.note })] : [])] }),
-        ],
-      }),
-    ),
+    className: `shell-results-stats is-${Math.min(restStats.length, 4)}`,
+    children: restStats.map((stat, index) => statItem(stat, index + 1)),
   });
 
   const sections: HTMLElement[] = [];
@@ -175,9 +186,10 @@ export function createResultsCard(ctx: ShellContext, options: ResultsCardOptions
     children: [
       ...(tone === "celebrate" ? [el("div", { className: "shell-results-seal", attrs: { "aria-hidden": "true" }, children: [shellIcon("check", 26, 2.6)] })] : []),
       ...(options.kicker ? [el("p", { className: "shell-results-kicker", text: options.kicker })] : []),
+      ...(hero ? [hero] : []),
       heading,
       ...(options.subtitle ? [el("p", { className: "shell-results-sub", text: options.subtitle })] : []),
-      stats,
+      ...(restStats.length ? [stats] : []),
       ...sections,
       el("div", {
         className: "shell-results-actions",

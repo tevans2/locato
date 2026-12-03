@@ -8,13 +8,14 @@
 /* ---------- Screen frame: the app root drops its padding for shell screens ---------- */
 
 #app > .gb-screen[data-shell] {
-  width: min(1560px, 100%);
+  width: min(1120px, 100%);
   min-height: 100dvh;
   margin-inline: auto;
-  padding: 0 var(--shell-gutter) clamp(12px, 2dvh, 20px);
+  padding: 0 28px clamp(12px, 2dvh, 20px);
 }
+#app > .gb-screen.geoguessr-screen[data-shell], #app > .gb-screen.flyover-screen[data-shell] { width: min(1560px, 100%); }
 
-#app > .gb-screen[data-shell] > :is(.shell-gamebar, .shell-focusbar) {
+#app > .gb-screen[data-shell] > :is(.shell-gamebar, .shell-focusbar, .shell-game-top) {
   flex: none;
   margin-bottom: clamp(10px, 1.6dvh, 16px);
 }
