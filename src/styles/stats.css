@@ -46,7 +46,7 @@
   display: grid;
   gap: 5px;
   padding: 16px;
-  border: 1px solid rgba(184, 227, 109, 0.16);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 16%, transparent);
   border-radius: var(--radius-md);
   background:
     var(--panel-grid),
@@ -56,10 +56,10 @@
 }
 
 .stats-hero-card.is-highlight {
-  border-color: rgba(184, 227, 109, 0.4);
+  border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
   background:
     var(--panel-grid),
-    linear-gradient(180deg, rgba(134, 200, 63, 0.12), rgba(255, 255, 255, 0.018)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 12%, transparent), rgba(255, 255, 255, 0.018)),
     rgba(13, 18, 13, 0.86);
 }
 
@@ -96,7 +96,7 @@
 
 .stats-card {
   padding: 16px 18px;
-  border: 1px solid rgba(184, 227, 109, 0.15);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 15%, transparent);
   border-radius: var(--radius-md);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.016)),
@@ -184,8 +184,8 @@
   background: rgba(255, 255, 255, 0.032);
 }
 .recent-game-row.is-win {
-  border-color: rgba(184, 227, 109, 0.34);
-  background: rgba(184, 227, 109, 0.07);
+  border-color: color-mix(in srgb, var(--accent-text) 34%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 7%, transparent);
 }
 
 .game-row-mode { font-weight: 760; color: var(--muted); }

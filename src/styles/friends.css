@@ -21,7 +21,7 @@
     var(--panel-grid),
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.018)),
     rgba(13, 18, 13, 0.78);
-  border: 1px solid rgba(184, 227, 109, 0.16);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 16%, transparent);
   border-radius: var(--radius-md);
   padding: 14px 16px;
   box-shadow: var(--shadow-panel);
@@ -92,7 +92,7 @@
   height: 30px;
   border-radius: 50%;
   background:
-    linear-gradient(135deg, rgba(134, 200, 63, 0.22), rgba(104, 217, 189, 0.16));
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 22%, transparent), color-mix(in srgb, var(--accent-text) 16%, transparent));
   font-size: 1rem;
   flex: none;
 }
@@ -116,7 +116,7 @@
 
 .friend-status.is-online {
   background: var(--good);
-  box-shadow: 0 0 0 3px rgba(152, 223, 116, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 18%, transparent);
 }
 
 .friend-actions {
@@ -166,7 +166,7 @@
   background:
     var(--panel-grid),
     linear-gradient(180deg, rgba(18, 25, 18, 0.96), rgba(8, 12, 8, 0.96));
-  border: 1px solid rgba(184, 227, 109, 0.2);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 20%, transparent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
   padding: 10px 14px;
@@ -206,7 +206,7 @@
     var(--panel-grid),
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.018)),
     rgba(13, 18, 13, 0.78);
-  border: 1px solid rgba(184, 227, 109, 0.18);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 18%, transparent);
   border-radius: var(--radius-md);
   padding: 14px 16px;
   box-shadow: var(--shadow-panel);

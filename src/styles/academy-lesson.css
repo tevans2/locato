@@ -11,10 +11,10 @@
 }
 
 #app .lx {
-  --lx-good: #4d8f1f;
-  --lx-good-shade: #356614;
-  --lx-good-soft: #e5f1d3;
-  --lx-good-edge: #a6cd78;
+  --lx-good: var(--accent-text);
+  --lx-good-shade: var(--accent-text);
+  --lx-good-soft: var(--accent-soft);
+  --lx-good-edge: var(--accent-text);
   --lx-good-ink: #2c5510;
   --lx-warm: #c8741f;
   --lx-warm-shade: #97520f;
@@ -31,9 +31,9 @@
   --lx-ocean: #cfe3e0;
   --lx-ocean-deep: #bcd7d3;
   --lx-land: #fbfaf2;
-  --lx-land-hover: #eef2df;
+  --lx-land-hover: var(--accent-soft);
   --lx-border-line: #93a69d;
-  --lx-ink-shape: #2f5b4c;
+  --lx-ink-shape: var(--accent-text);
   --lx-card-glow: radial-gradient(ellipse at 50% 30%, #ffffff 0%, transparent 70%);
   --lx-controls-width: var(--floating-controls-clearance);
 
@@ -52,11 +52,11 @@
 }
 
 :root[data-theme="dark"] #app .lx {
-  --lx-good: #8fcc4f;
-  --lx-good-shade: #5f8f2c;
+  --lx-good: var(--accent-text);
+  --lx-good-shade: var(--accent-text);
   --lx-good-soft: #203219;
-  --lx-good-edge: #4b7a2a;
-  --lx-good-ink: #cdeaa6;
+  --lx-good-edge: var(--accent-text);
+  --lx-good-ink: var(--accent-text);
   --lx-warm: #eea45a;
   --lx-warm-shade: #a86a2c;
   --lx-warm-soft: #36291a;
@@ -74,7 +74,7 @@
   --lx-land: #2a3a2f;
   --lx-land-hover: #37503c;
   --lx-border-line: #5d7266;
-  --lx-ink-shape: #b9d18f;
+  --lx-ink-shape: var(--accent-text);
   --lx-card-glow: radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, 0.05) 0%, transparent 70%);
 }
 

@@ -17,7 +17,7 @@
   --lb-live-hover: #8c4526;
   --lb-live-ink: #fffaf3;
   --lb-live-soft: var(--route-soft);
-  --lb-online: #4d8a1f;
+  --lb-online: var(--accent-text);
 }
 
 :root[data-theme="dark"] {
@@ -32,7 +32,7 @@
   --lb-live-hover: #f59274;
   --lb-live-ink: #24120b;
   --lb-live-soft: #3e2b22;
-  --lb-online: #9bd45b;
+  --lb-online: var(--accent-text);
 }
 
 /* ---------- Resets ---------- */

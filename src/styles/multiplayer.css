@@ -55,9 +55,9 @@
 }
 
 .score-row.is-local {
-  border-color: rgba(184, 227, 109, 0.44);
+  border-color: color-mix(in srgb, var(--accent-text) 44%, transparent);
   background:
-    linear-gradient(180deg, rgba(134, 200, 63, 0.12), rgba(255, 255, 255, 0.018)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 12%, transparent), rgba(255, 255, 255, 0.018)),
     rgba(8, 12, 8, 0.62);
 }
 
@@ -287,12 +287,12 @@
 .multiplayer-feedback {
   min-height: 42px;
   margin: 0 0 10px;
-  border: 1px solid rgba(184, 227, 109, 0.22);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 22%, transparent);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   color: var(--text);
   background:
-    linear-gradient(180deg, rgba(134, 200, 63, 0.08), rgba(255, 255, 255, 0.016)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 8%, transparent), rgba(255, 255, 255, 0.016)),
     rgba(8, 12, 8, 0.58);
 }
 
@@ -316,7 +316,7 @@
 
 .result-row.good,
 .result-row.reveal {
-  border-color: rgba(152, 223, 116, 0.4);
+  border-color: color-mix(in srgb, var(--accent-text) 40%, transparent);
   color: var(--good);
 }
 
@@ -377,7 +377,7 @@
   grid-template-rows: auto minmax(86px, 1fr) auto;
   align-items: stretch;
   gap: 8px;
-  border: 1px solid rgba(184, 227, 109, 0.2);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 20%, transparent);
   border-radius: var(--radius-md);
   padding: 10px;
   background:
@@ -420,8 +420,8 @@
 }
 
 .multiplayer-chat-message.is-local {
-  border-color: rgba(184, 227, 109, 0.28);
-  background: rgba(184, 227, 109, 0.075);
+  border-color: color-mix(in srgb, var(--accent-text) 28%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 7.5%, transparent);
 }
 
 .multiplayer-chat-author {
@@ -466,11 +466,11 @@
   height: 50px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(184, 227, 109, 0.32);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 32%, transparent);
   border-radius: 999px;
   color: var(--accent-text);
   background:
-    linear-gradient(135deg, rgba(184, 227, 109, 0.18), rgba(255, 255, 255, 0.035)),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 18%, transparent), rgba(255, 255, 255, 0.035)),
     rgba(10, 14, 10, 0.94);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
   cursor: pointer;
@@ -478,7 +478,7 @@
 
 .multiplayer-chat-toggle:hover,
 .multiplayer-chat-toggle:focus-visible {
-  border-color: rgba(184, 227, 109, 0.58);
+  border-color: color-mix(in srgb, var(--accent-text) 58%, transparent);
   color: var(--text);
   outline: none;
 }

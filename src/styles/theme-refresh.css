@@ -119,7 +119,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 
 .category-option:hover,
 .category-option:has(input:checked) {
-  border-color: #7bad37;
+  border-color: var(--accent-text);
   background: var(--accent-soft);
 }
 
@@ -196,7 +196,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 .puzzle-continent-select { border-color: var(--border-strong); background-color: var(--surface); }
 
 .feedback.good,
-.achievement-panel { border-color: #9fca67; color: #49771f; background: #eef7e3; }
+.achievement-panel { border-color: var(--accent-text); color: var(--accent-text); background: var(--accent-soft); }
 .feedback.bad,
 .map-review-panel { border-color: #df9b8c; color: #a13b28; background: #fff0eb; }
 
@@ -235,12 +235,12 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 .world-map-country-unplayable { fill: rgba(247,245,235,.5); stroke: rgba(80,106,99,.3); }
 .world-map-country.is-guessed,
 .puzzle-country-piece.is-placed,
-.puzzle-country-piece.is-accuracy-close { fill: var(--accent); stroke: #4b6d2a; filter: none; }
+.puzzle-country-piece.is-accuracy-close { fill: var(--accent); stroke: var(--accent-text); filter: none; }
 .world-map-country.is-target,
 .world-map-country.is-review-missed,
 .world-map-country.is-review-active,
 .puzzle-country-piece.is-accuracy-far { fill: var(--route); stroke: #923d28; filter: none; }
-.world-map-panel.is-click-country-mode .world-map-country[data-country-id]:hover { fill: var(--accent-soft); stroke: #5d7f39; }
+.world-map-panel.is-click-country-mode .world-map-country[data-country-id]:hover { fill: var(--accent-soft); stroke: var(--accent-text); }
 
 .world-map-control-button,
 .puzzle-border-toggle,
@@ -267,11 +267,11 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 .puzzle-piece-card.is-in-play,
 .map-review-country.is-active,
 .score-row.is-local {
-  border-color: #8fbb52;
+  border-color: var(--accent-text);
   background: var(--accent-soft);
 }
 
-.puzzle-piece-card-path { fill: #70a632; }
+.puzzle-piece-card-path { fill: var(--accent-text); }
 
 .maptap-sidebar .panel-title {
   border-color: var(--border);
@@ -296,11 +296,11 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 
 .stats-hero-card,
 .stats-card { background: var(--surface); }
-.stats-hero-card.is-highlight { border-color: #93bd5c; background: var(--accent-soft); }
-.stats-hero-card.is-highlight .stats-hero-value { color: #4f7f22; }
+.stats-hero-card.is-highlight { border-color: var(--accent-text); background: var(--accent-soft); }
+.stats-hero-card.is-highlight .stats-hero-value { color: var(--accent-text); }
 .cat-bar-track { background: #e1e6e1; }
 .recent-game-row:hover { border-color: var(--border); background: var(--bg-elevated); }
-.recent-game-row.is-win { border-color: #9ac667; background: var(--accent-soft); }
+.recent-game-row.is-win { border-color: var(--accent-text); background: var(--accent-soft); }
 
 .friend-section,
 .friend-profile-panel { background: var(--surface); }
@@ -312,7 +312,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 .atlas-overlay { background: rgba(25,35,31,.36); }
 .atlas-drawer { border-left-color: var(--border-strong); color: var(--text); background: var(--surface); box-shadow: -24px 0 60px rgba(25,35,31,.18); }
 .atlas-header,.atlas-section { border-bottom-color: var(--border); }
-.atlas-chip { border-color: #a2ca70; color: var(--text); background: var(--accent-soft); }
+.atlas-chip { border-color: var(--accent-text); color: var(--text); background: var(--accent-soft); }
 
 @media (max-width: 700px) {
   .auth-trigger { border-radius: var(--radius-sm); }
