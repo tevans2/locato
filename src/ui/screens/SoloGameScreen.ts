@@ -33,6 +33,12 @@ import "../../styles/game-screens.css";
 import { createGameBar, type GameBarHandle } from "../shell/GameBar";
 import { markShellScreen } from "../shell/types";
 import { createRunResults, formatRunTime, formatTimeSpent, hideResultsIn, showResultsIn, type TimedPostOutcome } from "./gameResults";
+import { installHintFacts } from "../../core/game/hints";
+import { HINT_FACTS } from "../../core/countries/hintFacts.data";
+
+// Every prompt game (solo, daily, review) plays through this screen, so its hints get the full
+// profile facts here rather than in the main bundle.
+installHintFacts(HINT_FACTS);
 
 /** Answered prompts after which Restart asks before wiping the run. */
 export const RESTART_CONFIRM_THRESHOLD = 5;
@@ -175,11 +181,13 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   const mobileExtrasPanel = el("div", { className: "mobile-extras-panel" });
   const hintPopoverTitle = el("strong", { className: "hint-popover-title" });
   const hintPopoverMessage = el("span", { className: "hint-popover-message" });
+  // Each hint builds on the ones before it, so the round's earlier hints stay listed underneath.
+  const hintPopoverEarlier = el("ol", { className: "hint-popover-earlier", attrs: { "aria-label": "Earlier hints", hidden: "true" } });
   const hintPopoverClose = el("button", { className: "hint-popover-close", text: "×", attrs: { type: "button", "aria-label": "Dismiss hint" } });
   const hintPopover = el("aside", {
     className: "hint-popover",
     attrs: { hidden: "true", "aria-live": "polite", "aria-label": "Hint" },
-    children: [el("div", { className: "hint-popover-copy", children: [hintPopoverTitle, hintPopoverMessage] }), hintPopoverClose],
+    children: [el("div", { className: "hint-popover-copy", children: [hintPopoverTitle, hintPopoverMessage, hintPopoverEarlier] }), hintPopoverClose],
   });
   // Timed runs: the live clock sits in the GameBar pill; the panel keeps previous / best.
   const clockValue = el("span", { className: "game-run-clock-value", text: formatElapsedTime(0), attrs: { "aria-label": "Elapsed time" } });
@@ -261,9 +269,13 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     hintPopover.hidden = true;
   }
 
-  function showHintPopover(title: string, message: string): void {
+  let roundHints: { readonly countryId: CountryId; readonly hints: { readonly title: string; readonly message: string }[] } | null = null;
+
+  function showHintPopover(title: string, message: string, earlier: readonly { readonly title: string; readonly message: string }[] = []): void {
     hintPopoverTitle.textContent = title;
     hintPopoverMessage.textContent = message;
+    hintPopoverEarlier.replaceChildren(...earlier.map((hint) => el("li", { children: [el("strong", { text: `${hint.title}: ` }), document.createTextNode(hint.message)] })));
+    hintPopoverEarlier.hidden = earlier.length === 0;
     hintPopover.hidden = false;
   }
 
@@ -329,7 +341,9 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       if (event.type === "HINT_REVEALED") {
         revealAnswerArmed = false;
         if (!isDailyChallenge) soloHintsUsed += 1;
-        showHintPopover(event.hint.title, event.hint.message);
+        if (roundHints?.countryId !== event.countryId) roundHints = { countryId: event.countryId, hints: [] };
+        showHintPopover(event.hint.title, event.hint.message, roundHints.hints);
+        roundHints.hints.push(event.hint);
         showFeedback(views.feedback, isDailyChallenge ? `Hint ready. This round is now worth up to ${scoreDailyRound(dailyRoundHintsUsed, false, dailyRoundWrongGuesses)} points.` : "Hint ready.", "neutral");
         continue;
       }

@@ -49,6 +49,11 @@ export interface CreateGameEngineInput {
   // "fame-ramp" front-loads famous countries for solo play; daily/multiplayer keep the
   // default seeded shuffle.
   readonly poolOrdering?: "shuffle" | "fame-ramp" | "fixed";
+  /**
+   * Countries the player knows the answer comes from, when that's wider than the pool — a daily's
+   * theme, say, which plays only a few of its countries. Hints skip facts these mostly share.
+   */
+  readonly hintScopeCountryIds?: readonly CountryId[];
   /** Explicit category assignments and order for curated daily/review decks. */
   readonly promptSlots?: readonly PromptSlot[];
   readonly initialState?: GameState;

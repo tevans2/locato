@@ -1,6 +1,7 @@
 import { type CountryId, type CountryIndex } from "../core/countries";
 import { createGameEngine, createRandomSeed, type GameEngine, type GameState } from "../core/game";
 import { createDailyChallenge, createDailyChallengeWithoutOverland, dailyRoundMark, getLocalDailyDate, scoreDailyOverlandRound, createLegacyDailyChallenge, createMixedThemeDailyChallenge, createDailyShareText, DAILY_COUNTRY_COUNT, DAILY_MAX_SCORE, DAILY_POINTS_PER_ROUND, scoreDailyMapTapRound, scoreDailyRound, type DailyRoundMark, type DailyRoundResult } from "../core/dailyChallenge";
+import { dailyThemeForDate, type DailyTheme } from "../core/dailyThemes";
 import { streetViewRoundForReplay, streetViewRoundId } from "../core/streetview";
 import { DEFAULT_CATEGORY_IDS, resolveCategoryIds } from "../core/categories";
 import { createPromptCountryIndex, DEFAULT_FLAG_POOL, isFlagPool, normalizeFlagPool, type FlagPool } from "../core/flagPools";
@@ -50,6 +51,12 @@ function createEngine(countryIndex: CountryIndex, categoryIds: readonly string[]
     ...(poolCountryIds ? { poolCountryIds } : {}),
     ...(initialState ? { initialState } : {}),
   });
+}
+
+/** A daily's theme countries, so hints skip what the theme already gives away. */
+function themeHintScope(countryIndex: CountryIndex, theme: DailyTheme | undefined, countryCode?: string): { readonly hintScopeCountryIds?: readonly CountryId[] } {
+  if (!theme || (countryCode !== undefined && !theme.countryCodes.includes(countryCode))) return {};
+  return { hintScopeCountryIds: theme.countryCodes.flatMap((code) => countryIndex.byCode.get(code)?.id ?? []) };
 }
 
 function createDefaultOnlineTransport(): MultiplayerTransport {
@@ -743,6 +750,7 @@ export function createApp(options: AppOptions): App {
       categoryIds: challenge.categoryIds,
       seed: challenge.seed,
       poolCountryIds: challenge.countryIds,
+      ...(challenge.themeScoped ? themeHintScope(options.countryIndex, challenge.theme) : {}),
       poolOrdering: challenge.promptSlots ? "fixed" : "fame-ramp",
       ...(challenge.promptSlots ? { promptSlots: challenge.promptSlots } : {}),
       now: dailyStartedAt,
@@ -848,7 +856,8 @@ export function createApp(options: AppOptions): App {
       } else {
         const country = options.countryIndex.byCode.get(round.countryCode!)!;
         const promptSlots = [{ countryId: country.id, categoryId: round.categoryId }];
-        const engine = createGameEngine({ countryIndex: options.countryIndex, categoryIds: [round.categoryId], seed: `daily-review:${date}:${position}`, promptSlots, poolOrdering: "fixed" });
+        const engine = createGameEngine({ countryIndex: options.countryIndex, categoryIds: [round.categoryId], seed: `daily-review:${date}:${position}`, promptSlots, poolOrdering: "fixed",
+          ...themeHintScope(options.countryIndex, dailyThemeForDate(date), country.code) });
         mount(createSoloGameScreen({ ...nav, countryIndex: options.countryIndex, engine, selectedGameMode: "flags", storage: options.storage,
           worldCountryFeatures: features, onReset: () => undefined, onStateChange: () => undefined, onExitDailyChallenge: backToResult,
           getAuthUser: () => authControls.getUser(), dailyChallenge: { date, title, practice: true, promptSlots, totalRounds: rounds.length, roundOffset: position, onComplete } }));

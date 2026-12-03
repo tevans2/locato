@@ -6,6 +6,8 @@ import { detectCountryGuess, submitCountryGuess } from "../../src/core/map/count
 import { createPromptCountryIndex } from "../../src/core/flagPools";
 import { createSeededRandom, shuffle } from "../../src/core/game";
 import { createHint } from "../../src/core/game/GameEngine";
+import { installHintFacts } from "../../src/core/game/hints";
+import { HINT_FACTS } from "../../src/core/countries/hintFacts.data";
 import { leaderboardConfig, streetViewCountryPoints } from "../../src/core/leaderboards";
 import { buildFlyoverCountries, countryContainsPoint, type FlyoverCountry } from "../../src/core/flyover";
 import { MAP_TAP_LOCATIONS } from "../../src/core/maptap/locations";
@@ -24,6 +26,9 @@ import { AuthoritativeFlight, parsePlaneInput } from "./AuthoritativeFlight";
 import { gameArtwork, FlagReveal, rankedWorld } from "./assets";
 import { streetImage } from "./GameAssets";
 import { createServerDailyChallenge, createDailyShareText, scoreDailyRound, type DailyRoundResult } from "../../src/core/dailyChallenge";
+
+// Ranked prompt hints are worked out here, so the server needs the profile facts they draw on.
+installHintFacts(HINT_FACTS);
 
 const id = () => randomBytes(24).toString("hex");
 const LIFETIME_MS = 2 * 60 * 60 * 1000;
@@ -267,7 +272,8 @@ export class RankedGames {
     if (!daily && leaderboardConfig(run.mode)?.metric === "time" && getCategory(current.mode) && current.country) {
       if (action.type === "hint") {
         if (run.hints >= 3) return no("No hints left. Use Reveal answer to continue.");
-        const hint = createHint(current.country, run.hints++, current.mode);
+        // A timed run queues every country the mode can ask, so the queue is the hint scope.
+        const hint = createHint(current.country, run.hints++, current.mode, { scope: run.queue.flatMap((entry) => entry.country ?? []) });
         detail("hint", { hint }); run.feedback = `${hint.title}: ${hint.message}`;
         return { advance: false, points: 0 };
       }
