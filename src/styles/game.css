@@ -1042,6 +1042,26 @@
   line-height: 1.35;
 }
 
+.hint-popover-earlier {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid rgba(232, 226, 211, 0.12);
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.hint-popover-earlier[hidden] {
+  display: none;
+}
+
+.hint-popover-earlier strong {
+  font-weight: 650;
+}
+
 .hint-popover-close {
   width: 32px;
   min-width: 32px;
