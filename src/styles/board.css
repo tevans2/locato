@@ -57,7 +57,7 @@
   align-items: flex-start;
   gap: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid rgba(184, 227, 109, 0.16);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-text) 16%, transparent);
 }
 
 .atlas-header h2 {
@@ -145,11 +145,11 @@
 }
 
 .atlas-chip {
-  border: 1px solid rgba(184, 227, 109, 0.18);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 18%, transparent);
   border-radius: var(--radius-sm);
   padding: 5px 8px;
   background:
-    linear-gradient(180deg, rgba(134, 200, 63, 0.1), rgba(255, 255, 255, 0.018)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 10%, transparent), rgba(255, 255, 255, 0.018)),
     rgba(8, 12, 8, 0.56);
   color: var(--text);
   font-size: 0.88rem;

@@ -9,10 +9,10 @@
 
 :root {
   --shell-gutter: clamp(16px, 4vw, 48px);
-  --shell-max: 1248px;
+  --shell-max: 1180px;
   /* One column for every site page, aligned with the header logo (pages used to sit 70px further in). */
   --shell-content-max: var(--shell-max);
-  --shell-bar-h: 72px;
+  --shell-bar-h: 60px;
   /* Height of the sticky site header: the bar, plus the tab row where tabs sit on top (phones). */
   --shell-header-h: calc(var(--shell-bar-h) + env(safe-area-inset-top));
   --shell-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -340,7 +340,7 @@
 @media (max-width: 820px) and (min-width: 701px) {
   #app .shell-site-bar { grid-template-columns: auto 1fr auto; }
   #app .shell-site-nav { justify-content: center; }
-  #app .shell-brand-name { font-size: 1.9rem; }
+  #app .shell-brand-name { font-size: 1.1rem; }
 }
 
 @media (max-width: 700px) {
@@ -354,7 +354,7 @@
 
   #app .shell-site-bar { grid-template-columns: 1fr auto; gap: 12px; }
   #app .shell-site-nav { display: none; }
-  #app .shell-brand-name { font-size: 1.9rem; }
+  #app .shell-brand-name { font-size: 1.1rem; }
   #app .shell-brand-logo { width: 25px; height: 25px; }
 
   #app .shell-tabbar {
@@ -1252,22 +1252,20 @@
 }
 
 /* Section navigation. The mobile bar shares the same route links and leave guards. */
-#app .shell-brand-dot { color: #d3953e; }
-#app .shell-heading-title { font: 520 clamp(2.5rem, 4.5vw, 4.1rem)/1.04 var(--font-display); letter-spacing: -.055em; }
-#app .shell-heading { border-bottom: 1px solid var(--print-rule); margin-bottom: 25px; }
-#app .shell-site-header .shell-brand { justify-self: start; gap: 5px; }
-#app .shell-site-header .shell-brand-name { font: italic 660 clamp(1.95rem, 3vw, 2.45rem)/1 var(--library-serif); letter-spacing: -.065em; }
-#app .shell-site-header .shell-brand-dot { color: #bf593d; }
-#app .shell-site-header .shell-brand-logo { width: 24px; height: 24px; filter: invert(34%) sepia(54%) saturate(1052%) hue-rotate(328deg) brightness(95%); }
-:root[data-theme="dark"] #app .shell-site-header .shell-brand-logo { filter: brightness(0) invert(78%) sepia(29%) saturate(683%) hue-rotate(324deg); }
-#app .shell-site-end .auth-trigger:not(.is-authenticated) { color: var(--text); background: transparent; border: 1px solid var(--border-strong); }
-#app .shell-site-end .auth-trigger:not(.is-authenticated):hover { background: var(--surface-soft); border-color: var(--muted); }
+#app .shell-heading-title { font: 750 clamp(2rem, 3.2vw, 2.6rem)/1.06 var(--font-display); letter-spacing: -.025em; }
+#app .shell-heading { border-bottom: 1px solid var(--text); margin-bottom: 28px; }
+#app .shell-site-header .shell-brand { justify-self: start; gap: 0; }
+#app .shell-site-header .shell-brand-name { font: 800 1.2rem/1 var(--font-display); letter-spacing: -.02em; text-transform: uppercase; }
+#app .shell-site-header .shell-brand-dot { color: var(--accent-text); }
+#app .shell-site-header .shell-brand-logo { display: none; }
+#app .shell-site-end .auth-trigger:not(.is-authenticated) { color: var(--on-brand); background: var(--brand); border: 0; }
+#app .shell-site-end .auth-trigger:not(.is-authenticated):hover { color: #fff; background: var(--brand-hover); }
 :root body:has(.shell-site-header) .auth-panel { top: calc(var(--shell-header-h) + 6px); max-height: calc(100dvh - var(--shell-header-h) - 18px); }
 
 /* The game bar gives the playing surface a single, consistent edge. */
 #app .shell-gamebar:not(.geo-gamebar), #app .shell-focusbar { border-bottom: 1px solid var(--print-rule); }
 #app .shell-gamebar .shell-switcher { border: 0; box-shadow: none; }
-#app .shell-gamebar .shell-switcher-group { font: .65rem/1.2 var(--font-mono); letter-spacing: .055em; }
+#app .shell-gamebar .shell-switcher-group { font: 600 .68rem/1.2 var(--font-sans); letter-spacing: .06em; text-transform: uppercase; }
 #app .shell-gamebar .shell-switcher-icon { border-radius: 4px; }
 #app .shell-results-stat strong { font-family: var(--font-display); }
 #shell-layer .shell-sheet-title { font-family: var(--font-display); font-weight: 700; letter-spacing: -.025em; }

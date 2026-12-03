@@ -9,7 +9,7 @@
   --mp-live-hover: #8c4526;
   --mp-live-ink: #fffaf3;
   --mp-live-soft: var(--route-soft);
-  --mp-online: #4d8a1f;
+  --mp-online: var(--accent-text);
   --mp-gold: #c79a2c;
   --mp-gold-soft: #f6ecd0;
   --mp-silver: #8c969a;
@@ -17,7 +17,7 @@
   --mp-you: color-mix(in srgb, var(--accent) 30%, var(--surface));
   --mp-kind-quiz: #2f6f8f;
   --mp-kind-map-tap: #a4532f;
-  --mp-kind-geoguessr: #31583f;
+  --mp-kind-geoguessr: var(--accent-text);
   --mp-kind-flyover: #6a4c9c;
 }
 
@@ -26,7 +26,7 @@
   --mp-live-hover: #f59274;
   --mp-live-ink: #24120b;
   --mp-live-soft: #3e2b22;
-  --mp-online: #9bd45b;
+  --mp-online: var(--accent-text);
   --mp-gold: #e7c267;
   --mp-gold-soft: #3b3421;
   --mp-silver: #c3cbc6;
@@ -34,7 +34,7 @@
   --mp-you: color-mix(in srgb, var(--accent) 18%, var(--surface));
   --mp-kind-quiz: #7cc3e4;
   --mp-kind-map-tap: #f0956f;
-  --mp-kind-geoguessr: #b6d48f;
+  --mp-kind-geoguessr: var(--accent-text);
   --mp-kind-flyover: #c2a6ef;
 }
 

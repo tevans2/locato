@@ -90,7 +90,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
   align-items: center;
   padding: 7px 12px 7px 15px;
   border: 0;
-  border-left: 3px solid #75b52f;
+  border-left: 3px solid var(--accent-text);
   border-radius: 0;
   background: var(--surface-soft);
   box-shadow: none;
@@ -173,7 +173,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
-  accent-color: #6ca82b;
+  accent-color: var(--accent-text);
 }
 
 .game-mode-option-label {
@@ -610,9 +610,9 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 
 :root[data-theme="dark"] body:not(:has(.landing-screen-shell)) .primary-action:hover:not(:disabled),
 :root[data-theme="dark"] body:not(:has(.landing-screen-shell)) .input-row .guess-submit-action:hover:not(:disabled) {
-  border-color: #b3e875;
+  border-color: var(--accent-text);
   color: #172116;
-  background: #a7e161;
+  background: var(--accent-text);
 }
 
 :root[data-theme="dark"] body:not(:has(.landing-screen-shell)) .auth-trigger,
@@ -624,8 +624,8 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 :root[data-theme="dark"] .flag-slot {
   border-color: var(--border-strong);
   background:
-    linear-gradient(rgba(232,240,231,.035) 1px, transparent 1px) 0 0 / 44px 44px,
-    linear-gradient(90deg, rgba(232,240,231,.028) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(color-mix(in srgb, var(--accent-text) 3.5%, transparent) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, color-mix(in srgb, var(--accent-text) 2.8%, transparent) 1px, transparent 1px) 0 0 / 44px 44px,
     var(--bg-elevated);
 }
 
@@ -636,8 +636,8 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 :root[data-theme="dark"] .maptap-map-panel,
 :root[data-theme="dark"] .maptap-globe {
   background:
-    linear-gradient(rgba(232,240,231,.04) 1px, transparent 1px) 0 0 / 64px 64px,
-    linear-gradient(90deg, rgba(232,240,231,.032) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(color-mix(in srgb, var(--accent-text) 4%, transparent) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(90deg, color-mix(in srgb, var(--accent-text) 3.2%, transparent) 1px, transparent 1px) 0 0 / 64px 64px,
     var(--sea);
 }
 
@@ -658,7 +658,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 :root[data-theme="dark"] .feedback.good,
 :root[data-theme="dark"] .achievement-panel {
   color: var(--good);
-  background: rgba(139, 210, 63, .08);
+  background: color-mix(in srgb, var(--accent-text) 8%, transparent);
 }
 
 :root[data-theme="dark"] .feedback.bad,

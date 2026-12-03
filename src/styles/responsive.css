@@ -559,8 +559,8 @@
 
   .mobile-hint-action {
     color: var(--accent-text);
-    border-color: rgba(184, 227, 109, 0.38);
-    background: rgba(184, 227, 109, 0.1);
+    border-color: color-mix(in srgb, var(--accent-text) 38%, transparent);
+    background: color-mix(in srgb, var(--accent-text) 10%, transparent);
   }
 
   .mobile-hint-action.is-reveal-armed {

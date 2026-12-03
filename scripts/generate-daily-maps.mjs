@@ -36,7 +36,7 @@ for (const theme of DAILY_THEMES) {
   const path = geoPath(projection).digits(1);
   const land = features.map(f => {
     const d = path(f.geometry);
-    return d ? '<path fill="' + (theme.countryCodes.includes(f.code) ? '#244c3c' : '#e4c477') + '" d="' + d + '"/>' : '';
+    return d ? '<path fill="' + (theme.countryCodes.includes(f.code) ? '#2b35ff' : '#dcd8ce') + '" d="' + d + '"/>' : '';
   }).join('');
   const boxes = [];
   const labels = selected.flatMap(place => {
@@ -48,6 +48,6 @@ for (const theme of DAILY_THEMES) {
     return '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '">' + xml(place.name.toUpperCase()) + '</text>';
   }).join('');
   const grid = path(geoGraticule().step(scale > 560 ? [5, 5] : [15, 15])());
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 340"><defs><pattern id="sea" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#826831" opacity=".38"/></pattern></defs><rect width="530" height="340" fill="#f3ce76"/><rect width="530" height="340" fill="url(#sea)"/><g stroke="#a98b53" stroke-width=".8" stroke-linejoin="round">' + land + '</g><path d="' + grid + '" fill="none" stroke="#927a48" stroke-width=".65" opacity=".58"/><g text-anchor="middle" fill="#fff4d1" stroke="#244c3c" stroke-width="3" stroke-linejoin="round" paint-order="stroke" font-family="Arial, sans-serif" font-size="9" font-weight="bold" letter-spacing="1.2">' + labels + '</g></svg>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 340"><rect width="530" height="340" fill="#f3f1ec"/><path d="' + grid + '" fill="none" stroke="#e2dfd8" stroke-width=".6"/><g stroke="#f3f1ec" stroke-width=".7" stroke-linejoin="round">' + land + '</g><g text-anchor="middle" fill="#ffffff" stroke="#2b35ff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" font-family="Arial, sans-serif" font-size="8.5" font-weight="bold" letter-spacing="1">' + labels + '</g></svg>';
   writeFileSync(directory + '/' + theme.id + '.svg', svg);
 }

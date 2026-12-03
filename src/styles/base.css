@@ -24,10 +24,10 @@ body::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  border-top: 1px solid rgba(184, 227, 109, 0.16);
+  border-top: 1px solid color-mix(in srgb, var(--accent-text) 16%, transparent);
   background:
-    linear-gradient(90deg, transparent, rgba(184, 227, 109, 0.08), transparent) 50% 0 / min(860px, 100%) 1px no-repeat,
-    linear-gradient(to bottom, rgba(184, 227, 109, 0.055), transparent 38%);
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-text) 8%, transparent), transparent) 50% 0 / min(860px, 100%) 1px no-repeat,
+    linear-gradient(to bottom, color-mix(in srgb, var(--accent-text) 5.5%, transparent), transparent 38%);
   pointer-events: none;
 }
 
@@ -55,9 +55,9 @@ body:not(:has(.landing-screen-shell)) button {
 body:not(:has(.landing-screen-shell)) button:hover:not(:disabled) {
   border-color: var(--panel-border-strong);
   background:
-    linear-gradient(180deg, rgba(134, 200, 63, 0.14), rgba(255, 255, 255, 0.03)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 14%, transparent), rgba(255, 255, 255, 0.03)),
     rgba(18, 25, 18, 0.92);
-  box-shadow: 0 0 0 1px rgba(184, 227, 109, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-text) 8%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 body:not(:has(.landing-screen-shell)) button:active:not(:disabled) { transform: translateY(1px); }
 body:not(:has(.landing-screen-shell)) button:disabled { cursor: not-allowed; opacity: 0.45; }
@@ -88,7 +88,7 @@ select {
 }
 
 select:hover {
-  border-color: rgba(184, 227, 109, 0.38);
+  border-color: color-mix(in srgb, var(--accent-text) 38%, transparent);
   background-color: rgba(255, 255, 255, 0.06);
 }
 
@@ -103,16 +103,16 @@ p { line-height: 1.5; }
 .primary-action {
   border-radius: 999px;
   background:
-    linear-gradient(180deg, #a4df59, var(--accent));
+    linear-gradient(180deg, var(--accent-text), var(--accent));
   color: #0e150f;
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px rgba(134, 200, 63, 0.18), 0 12px 30px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-text) 18%, transparent), 0 12px 30px rgba(0, 0, 0, 0.22);
 }
 
 .primary-action:hover:not(:disabled) {
-  background: #9ad94f;
+  background: var(--accent-text);
   color: #0e150f;
-  border-color: #9ad94f;
+  border-color: var(--accent-text);
 }
 
 .secondary-action, .ghost-action {

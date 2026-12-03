@@ -1,5 +1,5 @@
 import { createRoot, type Root } from "react-dom/client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, Compass, GraduationCap, RotateCcw, Route, Share2, Users } from "lucide-react";
 import type { ShellContext } from "../shell/types";
 import { SiteHeaderMount } from "../shell/react";
@@ -15,10 +15,10 @@ import { mysteryDailyNumber } from "../../core/mystery/round";
 import { shareLink } from "../../core/shareLink";
 import { shareResult } from "../shell/ResultsCard";
 import { dailyThemeForDate } from "../../core/dailyThemes";
-import { GAME_MODE_GROUPS, gameModeCatalogueEntry, isPromptGameModeId, type GameModeGroup, type GameModeId } from "../../core/gameModes";
+import { GAME_MODE_GROUPS, gameModeCatalogueEntry, isPromptGameModeId, type GameModeGroup, type GameModeIcon, type GameModeId } from "../../core/gameModes";
 import type { Screen } from "../../app/router";
 import type { CountryIndex } from "../../core/countries";
-import { GameCover } from "../components/landing/GameCover";
+import { shellIcon, type ShellIconName } from "../shell/icons";
 import { LandingGlobe } from "../components/landing/LandingGlobe";
 
 /** The library opens practice runs. The daily column shares the current challenge and saved progress. */
@@ -193,6 +193,13 @@ function LandingDaily({ shell, storage, now }: LandingScreenOptions) {
   </section>;
 }
 
+/** A mode's line icon, drawn by the shell icon set so the home rows match the game picker. */
+function ModeIcon({ name }: { readonly name: GameModeIcon }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => { ref.current?.replaceChildren(shellIcon(name as ShellIconName, 20, 1.7)); }, [name]);
+  return <span className="mode-picker-icon" aria-hidden="true" ref={ref} />;
+}
+
 function LandingGamePicker({ shell, storage }: LandingScreenOptions) {
   const [group, setGroup] = useState<GameModeGroup>(GAME_MODE_GROUPS[0]!);
   const latest = latestResume(storage);
@@ -201,6 +208,7 @@ function LandingGamePicker({ shell, storage }: LandingScreenOptions) {
   return <section className="landing-hero game-picker" id="games" aria-labelledby="landing-title">
     <header className="mode-picker-heading">
       <h1 id="landing-title" className="library-title">Geography games</h1>
+      <p className="mode-picker-sub">Pick a game and play at your own pace, or switch to timed in game for the leaderboards.</p>
       {latest ? <div className="mode-picker-shortcuts">
         <button type="button" data-testid="button-resume-latest" onClick={() => play(latest.mode)} aria-label={`Resume ${latest.label}`}><RotateCcw size={15} /> Resume {latest.label}</button>
       </div> : null}
@@ -214,11 +222,10 @@ function LandingGamePicker({ shell, storage }: LandingScreenOptions) {
       {group.modes.map((item) => {
         const saved = modeResumeProgress(storage, item.id);
         return <button type="button" className="mode-picker-option" data-mode={item.id} key={item.id} data-testid={`picker-mode-${item.id}`} onClick={() => play(item.id)}>
-          <span className="mode-picker-icon" aria-hidden="true"><GameCover mode={item.id} /></span>
-          <span className="mode-picker-copy">
-            <strong>{item.label}</strong><span>{item.blurb}</span>
-            {saved && <small className="mode-picker-saved">Saved · {saved}</small>}
-          </span><ArrowRight className="mode-go" size={16} aria-hidden="true" />
+          <ModeIcon name={item.icon} />
+          <span className="mode-picker-copy"><strong>{item.label}</strong><span>{item.blurb}</span></span>
+          <small className="mode-picker-saved">{saved ? `Saved · ${saved}` : null}</small>
+          <ArrowRight className="mode-go" size={17} aria-hidden="true" />
         </button>;
       })}
     </div>
