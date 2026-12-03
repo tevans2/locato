@@ -443,6 +443,14 @@ body:not(:has(.landing-screen-shell)) .primary-action:hover:not(:disabled),
   box-shadow: none;
 }
 :root #app :is(.solo-game-screen, .daily-game-screen) .flag-slot::after { display: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-slot { container-type: inline-size; }
+/* Word prompts scale with the card and their length, so "Ouagadougou" fits as well as "Lima". */
+:root #app :is(.solo-game-screen, .daily-game-screen) .flag-slot .prompt-text {
+  max-width: 100%;
+  font-size: min(112px, calc(130cqi / var(--prompt-len, 6)));
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 :root #app :is(.solo-game-screen, .daily-game-screen) .flag-slot .flag-image {
   width: auto;
   height: auto;
@@ -549,6 +557,22 @@ body:not(:has(.landing-screen-shell)) .primary-action:hover:not(:disabled),
 /* .hint */
 :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint { margin: 26px 0 0; font: 400 13px/1.5 var(--font-sans); color: var(--mute); }
 :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint kbd { font: 400 11px/1.5 var(--font-mono); padding: 1px 5px; border: 1px solid var(--border-strong); color: var(--muted); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint { display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint > span + span::before { content: "·"; margin: 0 7px 0 2px; color: var(--mute); }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint > span:has(> button[hidden]) { display: none; }
+/* Hint and Pass: words in the line, not boxes. */
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-tool > button {
+  display: inline; width: auto; height: auto; min-height: 0; padding: 0; margin: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--text); font: 600 13px/1.5 var(--font-sans); letter-spacing: 0; text-transform: none;
+  cursor: pointer;
+}
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-tool > button::before,
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-tool > button::after { content: none; display: none; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-tool > button:hover:not(:disabled) { background: none; box-shadow: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-tool > button:disabled { color: var(--mute); cursor: default; }
+:root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-tool > button.is-reveal-armed { color: var(--bad); }
 
 /* ---------- Map games (name all, click, spot, puzzle): m-head over one map box ---------- */
 :root #app .country-guess-screen:not(.is-map-fullscreen) .country-guess-layout {
@@ -959,7 +983,12 @@ body:not(:has(.landing-screen-shell)) .primary-action:hover:not(:disabled),
   :root #app .shell-gamebar .stats-panel .stat-card:nth-child(3) { display: none; }
   :root #app .shell-game-top > .shell-gamebar { flex-wrap: nowrap; }
   :root #app .shell-gamebar .shell-run-pill { display: none; }
-  :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint { display: none; }
+  /* Phones have no keyboard: keep the Hint and Pass words, drop the shortcuts. */
+  :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint { margin-top: 18px; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint :is(kbd, .solo-key-only) { display: none; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint > span + span::before { content: none; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-hint > .solo-key-tool + .solo-key-tool::before { content: "·"; margin: 0 12px 0 7px; }
+  :root #app :is(.solo-game-screen, .daily-game-screen) .solo-key-tool > button { font-size: 15px; padding: 6px 0; }
 }
 
 /* MapTap setup: categories as hairline rows, the title at the quiz's 30px. */

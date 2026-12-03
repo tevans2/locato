@@ -166,19 +166,20 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   const roundCounter = el("p", { className: "solo-round-counter" });
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const mod = isMac ? "⌘" : "Ctrl";
-  const keyHint = el("p", {
-    className: "solo-key-hint",
-    attrs: { "aria-hidden": "true" },
-    children: [
-      el("kbd", { text: "Enter" }), document.createTextNode(" answer · "),
-      el("kbd", { text: `${mod} H` }), document.createTextNode(" hint · "),
-      el("kbd", { text: `${mod} →` }), document.createTextNode(" pass · "),
-      el("kbd", { text: "Esc" }), document.createTextNode(" clear"),
-    ],
-  });
   const submitButton = el("button", { className: "primary-action guess-submit-action", text: "Guess", attrs: { type: "submit" } });
   const hintButton = el("button", { className: "secondary-action hint-action", text: "Hint", attrs: { type: "button", "aria-label": "Get a hint" } });
   const skipButton = el("button", { className: "secondary-action", text: "Pass", attrs: { type: "button", "aria-label": "Reveal this answer" } });
+  const keyName = (text: string) => el("kbd", { text, attrs: { "aria-hidden": "true" } });
+  // The prototype's shortcut line doubles as the answer tools: Hint and Pass are the words in it.
+  const keyHint = el("p", {
+    className: "solo-key-hint",
+    children: [
+      el("span", { className: "solo-key-only", attrs: { "aria-hidden": "true" }, children: [keyName("Enter"), document.createTextNode(" answer")] }),
+      el("span", { className: "solo-key-tool", children: [keyName(`${mod} H`), hintButton] }),
+      el("span", { className: "solo-key-tool", children: [keyName(`${mod} →`), skipButton] }),
+      el("span", { className: "solo-key-only", attrs: { "aria-hidden": "true" }, children: [keyName("Esc"), document.createTextNode(" clear")] }),
+    ],
+  });
   const resetButton = el("button", { className: "ghost-action", text: "Restart", attrs: { type: "button" } });
   const freePlayToggle = el("button", {
     className: "freeplay-toggle",
@@ -881,7 +882,6 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   mobileExtrasPanel.replaceChildren(
     ...(timerPanel ? [timerPanel] : []),
     achievementPanel,
-    el("div", { className: "actions solo-action-grid", children: [hintButton, skipButton] }),
     // Run-level tools are quiet links, apart from the answer tools; the daily has neither.
     ...(isDailyChallenge ? [] : [el("div", { className: "solo-quiet-actions", children: [atlas.element, resetButton] })]),
   );
