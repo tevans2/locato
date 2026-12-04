@@ -82,6 +82,8 @@ export const DAILY_LEAVE_LABEL = "Leave daily challenge — your progress is sav
  */
 export function createDailyStageBar(root: HTMLElement, options: { readonly stage: string; readonly title?: string; readonly practice?: boolean; readonly progress?: DailyStageProgress; readonly onLeave: () => void }): FocusBarHandle {
   markShellScreen(root, "focus");
+  // Daily map stages stack the question over one wide map (atlas-theme.css).
+  root.classList.add("is-daily-stage");
   const progress = options.progress;
   const count = el("span", { className: "gb-daily-count", text: progress ? `${options.practice ? "Review" : "Round"} ${progress.round} of ${progress.total}` : "Daily challenge" });
   const bar = createFocusBar({

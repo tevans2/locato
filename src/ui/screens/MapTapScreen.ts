@@ -604,7 +604,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     className: "maptap-play-panel",
     attrs: isDailyChallenge || ranked ? {} : { hidden: "true" },
     children: [
-      el("div", { className: "panel-title", children: [el("span", { className: "eyebrow", text: isDailyChallenge ? `${options.dailyChallenge?.practice ? "Daily practice" : "Daily challenge"} · MapTap` : ranked ? "MapTap · Ranked attempt" : "MapTap" }), el("h1", { text: "Click on:" }), promptTarget, promptMeta] }),
+      el("div", { className: "panel-title", children: [el("span", { className: "eyebrow", text: isDailyChallenge ? `${options.dailyChallenge?.practice ? "Daily practice" : "Daily challenge"} · MapTap` : ranked ? "MapTap · Ranked attempt" : "MapTap" }), el("h1", { text: isDailyChallenge ? "Find" : "Click on:" }), promptTarget, promptMeta] }),
       runProgress,
       statusText,
       el("div", { className: "maptap-current-selection", attrs: isDailyChallenge ? { hidden: "true" } : {}, children: [el("span", { className: "stat-label", text: "Playing" }), activeCategoriesLabel] }),

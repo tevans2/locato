@@ -566,6 +566,12 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     const content = options.ranked ? options.ranked.prompt() : current && category ? category.prompt(current) : null;
     const isCapitalRecallMode = options.selectedGameMode === "capital-recall";
     if (dailyMap) dailyMap.element.classList.toggle("is-click-country-mode", content?.kind === "map-click" && state.status === "playing");
+    // Map rounds lay out like Click the country: the question over one wide map (atlas-theme.css).
+    prompt.element.classList.toggle("is-map-round", Boolean(dailyMap) && !isCapitalRecallMode && (content?.kind === "map-click" || content?.kind === "map-highlight"));
+    // "Find Sweden" is answered by clicking the map only: no text field.
+    const isClickRound = Boolean(dailyMap) && !isCapitalRecallMode && content?.kind === "map-click";
+    form.hidden = isClickRound;
+    keyHint.classList.toggle("is-click-round", isClickRound);
     freePlayToggle.hidden = capitalRecallMap === null || timed;
     guessLabel.textContent = isCapitalRecallMode ? "Capital" : "Your guess";
     input.placeholder = isCapitalRecallMode ? "Type a capital…" : "Type a country…";
@@ -607,8 +613,9 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     } else if ((content?.kind === "map-click" || content?.kind === "map-highlight") && dailyMap) {
       activeFlagColorTarget = null;
       if (content.kind === "map-click") {
-        guessLabel.textContent = "Or enter its country code";
-        input.placeholder = "Two-letter code…";
+        panelHeading.replaceChildren(document.createTextNode("Find "), el("span", { className: "map-round-target", text: content.value }));
+      } else {
+        panelHeading.textContent = "Which country is this?";
       }
       prompt.status.textContent = `Round ${displayRound}`;
       prompt.kicker.textContent = category?.label ?? "Map";
