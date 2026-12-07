@@ -24,6 +24,13 @@ const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
 };
 
 const project = (p: LatLng): [number, number] => projectMiller(p.lat, p.lng);
+export interface Insets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
 const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /**
@@ -55,6 +62,8 @@ export class FlightMap {
   private showRange = true;
   private labelTimer = 0;
   private resizeObserver: ResizeObserver;
+  /** Screen space covered by overlays (question bar, tools), so framing keeps the route clear of it. */
+  private insets: () => Insets = () => ({ top: 0, right: 0, bottom: 0, left: 0 });
 
   /** Unwrapped (continuous-longitude) positions: start, then the landing of each flight. */
   private track: LatLng[][] = [];
@@ -114,6 +123,10 @@ export class FlightMap {
 
   // ---- public API -------------------------------------------------------------------------------------
 
+  setInsets(fn: () => Insets): void {
+    this.insets = fn;
+  }
+
   setShowRange(show: boolean): void {
     this.showRange = show;
     this.drawRange();
@@ -143,6 +156,7 @@ export class FlightMap {
   async fly(flight: Flight, durationMs: number): Promise<void> {
     this.auto = true;
     const from = this.current;
+    if (flight.kind === "hold") return this.circle(durationMs);
     const arc = arcPoints(from, flight.to);
     const end = arc[arc.length - 1]!;
     if (durationMs <= 0) return;
@@ -185,6 +199,46 @@ export class FlightMap {
     this.rangeRing.style.opacity = "";
   }
 
+  /** A holding pattern: one loop around the current position, ending where it started. */
+  private async circle(durationMs: number): Promise<void> {
+    if (durationMs <= 0) return;
+    const [x0, y0] = project(this.current);
+    const k = this.unit();
+    const r = 9 * k;
+    const heading = this.lastHeading();
+    // Loop to the plane's right: the centre sits perpendicular to its heading.
+    const h = (heading * Math.PI) / 180;
+    const cx = x0 + Math.cos(h) * r;
+    const cy = y0 + Math.sin(h) * r;
+    const a0 = Math.atan2(y0 - cy, x0 - cx);
+    this.plane.classList.remove("parked");
+    await new Promise<void>((resolve) => {
+      const t0 = performance.now();
+      const step = (now: number): void => {
+        const t = Math.min(1, (now - t0) / durationMs);
+        const a = a0 + ease(t) * Math.PI * 2;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        const angle = (a * 180) / Math.PI + 180;
+        this.plane.setAttribute("transform", `translate(${x} ${y}) rotate(${angle}) scale(${k * 0.9})`);
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  /** The heading of the last real (non-hold) flight, or a default for the start. */
+  private lastHeading(): number {
+    for (let i = this.track.length - 1; i >= 0; i--) {
+      const arc = this.track[i]!;
+      if (arc.length > 1 && (arc[0]!.lat !== arc[arc.length - 1]!.lat || arc[0]!.lng !== arc[arc.length - 1]!.lng)) {
+        return this.headingBetween(arc[arc.length - 2]!, arc[arc.length - 1]!);
+      }
+    }
+    return 70;
+  }
+
   /** Re-fit the camera to the current position and destination. */
   recenter(animated = true): void {
     this.auto = true;
@@ -220,6 +274,7 @@ export class FlightMap {
     this.routes.replaceChildren();
     this.track.forEach((arc, i) => {
       const flight = state.flights[i];
+      if (flight?.kind === "hold") return;
       el("path", { class: `route ${flight?.kind === "direct" ? "direct" : ""}`, d: this.pathOf(arc) }, this.routes);
     });
 
@@ -228,7 +283,7 @@ export class FlightMap {
     // Stops along the way (landing points of earlier flights) and the start.
     const stops: { p: LatLng; label: string }[] = [{ p: this.track[0]?.[0] ?? this.current, label: puzzle.start.code }];
     this.track.forEach((arc, i) => {
-      if (i < this.track.length - 1) stops.push({ p: arc[arc.length - 1]!, label: state.flights[i]!.to.countryCode });
+      if (i < this.track.length - 1 && state.flights[i]!.kind !== "hold") stops.push({ p: arc[arc.length - 1]!, label: state.flights[i]!.to.countryCode });
     });
     for (const s of stops) this.marker(s.p, "stop", s.label);
     this.marker(this.destination, "destination", puzzle.destination.code);
@@ -242,9 +297,7 @@ export class FlightMap {
 
   private placePlane(): void {
     const [x, y] = project(this.current);
-    const last = this.track.at(-1);
-    const prev = last ? last[last.length - 2] : null;
-    const heading = prev ? this.headingBetween(prev, this.current) : 70;
+    const heading = this.lastHeading();
     this.plane.setAttribute("transform", `translate(${x} ${y}) rotate(${heading}) scale(${this.unit() * 0.9})`);
     this.plane.setAttribute("visibility", "visible");
     this.plane.classList.add("parked");
@@ -411,11 +464,20 @@ export class FlightMap {
     const maxX = Math.max(...xs);
     const minY = Math.min(...ys);
     const maxY = Math.max(...ys);
-    const aspect = this.pixelHeight / this.pixelWidth;
     const padX = Math.max(12, (maxX - minX) * 0.28);
     const padY = Math.max(8, (maxY - minY) * 0.4);
-    const w = this.clampW(Math.max(maxX - minX + 2 * padX, ((maxY - minY + 2 * padY) / aspect)));
-    return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w };
+    // Fit into the part of the map the overlays leave clear (each inset capped so a small map still works).
+    const raw = this.insets();
+    const top = Math.min(raw.top, this.pixelHeight * 0.35);
+    const bottom = Math.min(raw.bottom, this.pixelHeight * 0.2);
+    const right = Math.min(raw.right, this.pixelWidth * 0.2);
+    const left = Math.min(raw.left, this.pixelWidth * 0.2);
+    const safeW = Math.max(1, this.pixelWidth - left - right);
+    const safeH = Math.max(1, this.pixelHeight - top - bottom);
+    const perPixel = Math.max((maxX - minX + 2 * padX) / safeW, (maxY - minY + 2 * padY) / safeH);
+    const w = this.clampW(perPixel * this.pixelWidth);
+    const k = w / this.pixelWidth;
+    return { cx: (minX + maxX) / 2 - ((left - right) / 2) * k, cy: (minY + maxY) / 2 - ((top - bottom) / 2) * k, w };
   }
 
   private fit(animated: boolean): void {

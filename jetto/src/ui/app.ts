@@ -1,12 +1,12 @@
 import { sessionSeconds, track } from "../analytics";
 import { describe as describeConstraint, short as shortConstraint } from "../engine/constraints";
 import { COUNTRY_BY_CODE, exactMatch, suggest } from "../engine/countries";
-import { hintFor } from "../engine/hints";
+import { canStillWin, hintFor } from "../engine/hints";
 import { dailyIndex, dailyNumber, formatCountdown, msUntilNextUtcMidnight, utcDateKey } from "../engine/daily";
-import { puzzleFromSeed } from "../engine/generator";
+import { puzzleFromSeed, seedDifficulty } from "../engine/generator";
 import { solve } from "../engine/solver";
 import {
-  canFlyDirect, commitCountry, commitDirect, contextFor, currentConstraintIndex, flightsRemaining, hintsTaken, isCompatible, kmToDestination, previewKm, startGame, withHint,
+  acceptedAnswers, canFlyDirect, commitCountry, commitDirect, commitHold, contextFor, currentConstraintIndex, flightsRemaining, hintsTaken, holdsUsed, isCompatible, kmToDestination, previewKm, startGame, withHint,
   type CommitResult, type GameMode, type GameState,
 } from "../engine/game";
 import { formatKm } from "../engine/geo";
@@ -14,7 +14,7 @@ import { summarize, type Summary } from "../engine/scoring";
 import { shareText } from "../engine/share";
 import { activeStreak, recordResult } from "../engine/stats";
 import type { Country, Puzzle } from "../engine/types";
-import { load, save } from "../storage";
+import { load, save, type FreeLevel } from "../storage";
 import daily from "../data/daily.json";
 import { FlightMap } from "./map";
 import { cue, type Cue } from "./feedback";
@@ -22,9 +22,16 @@ import { ensureFonts, passBlob, renderPass } from "./pass";
 
 const DAILY = daily as unknown as Puzzle[];
 const FLIGHT_MS = 1200;
+const HOLD_MS = 900;
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const two = (n: number): string => String(n).padStart(2, "0");
+const LEVELS: readonly [FreeLevel, string][] = [["e", "Easy"], ["m", "Medium"], ["h", "Hard"]];
+const levelName = (seed: string): string | null => {
+  const d = seedDifficulty(seed);
+  return d ? LEVELS[d - 1]![1] : null;
+};
+const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const three = (n: number): string => String(n).padStart(3, "0");
 const $ = <T extends HTMLElement>(root: ParentNode, sel: string): T => root.querySelector(sel) as T;
 
@@ -46,6 +53,9 @@ export class App {
   private revealRoute = false;
   private hintLevel = 0;
   private picked: string | null = null;
+  /** The next Free Flight route, generated ahead of time in idle moments so "Another flight" is instant. */
+  private nextFree: { seed: string; puzzle: Puzzle } | null = null;
+  private pregenTimer = 0;
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -85,6 +95,13 @@ export class App {
 
     this.map = new FlightMap($(this.root, "#map"), (code) => this.pick(code));
     this.map.setShowRange(this.persisted.settings.showRange);
+    this.map.setInsets(() => {
+      const host = $(this.root, "#map").getBoundingClientRect();
+      const quest = $(this.root, "#quest");
+      const tools = $(this.root, ".map-tools").getBoundingClientRect();
+      const q = quest.hidden ? null : quest.getBoundingClientRect();
+      return { top: q ? Math.max(0, q.bottom - host.top) : 0, right: Math.max(0, host.right - tools.left), bottom: 0, left: 0 };
+    });
     $(this.root, '[data-act="range"]').setAttribute("aria-pressed", String(this.persisted.settings.showRange));
 
     this.root.addEventListener("click", (e) => this.onClick(e));
@@ -107,10 +124,14 @@ export class App {
     const set = (): void => {
       const h = window.visualViewport?.height ?? window.innerHeight;
       document.documentElement.style.setProperty("--vvh", `${Math.round(h)}px`);
+      requestAnimationFrame(() => this.placeSuggestions());
     };
     set();
     window.visualViewport?.addEventListener("resize", set);
+    window.visualViewport?.addEventListener("scroll", () => this.placeSuggestions());
     window.addEventListener("resize", set);
+    // The panel scrolls on short screens; keep an open suggestion list pinned to the input.
+    this.root.querySelector(".panel")?.addEventListener("scroll", () => this.placeSuggestions(), { passive: true });
   }
 
   // ---- loading games ----------------------------------------------------------------------------------
@@ -143,8 +164,10 @@ export class App {
       this.puzzle = puzzleFromSeed(saved.seed);
       this.state = isCompatible(saved.state, this.puzzle) ? saved.state : startGame(this.puzzle, "free", Date.now());
     } else {
-      this.freeSeed = seed ?? Math.random().toString(36).slice(2, 8);
-      this.puzzle = puzzleFromSeed(this.freeSeed);
+      const ready = !seed && this.nextFree?.seed.startsWith(`${this.level}-`) ? this.nextFree : null;
+      this.nextFree = null;
+      this.freeSeed = ready?.seed ?? seed ?? this.newFreeSeed();
+      this.puzzle = ready?.puzzle ?? puzzleFromSeed(this.freeSeed);
       this.state = startGame(this.puzzle, "free", Date.now());
       save((p) => (p.free = { seed: this.freeSeed, state: this.state }));
       track(replay ? "practice_replayed" : "practice_game_started", { puzzle: this.puzzle.id });
@@ -158,6 +181,43 @@ export class App {
     this.hintLevel = 0;
     this.root.querySelectorAll<HTMLButtonElement>(".mode").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === this.mode)));
     this.render(false);
+    this.pregenerate();
+  }
+
+  private get level(): FreeLevel {
+    return this.persisted.settings.freeLevel ?? "m";
+  }
+
+  private newFreeSeed(): string {
+    return `${this.level}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  /** Build the next Free Flight route while the player is busy with this one. */
+  private pregenerate(): void {
+    window.clearTimeout(this.pregenTimer);
+    if (this.nextFree?.seed.startsWith(`${this.level}-`)) return;
+    this.pregenTimer = window.setTimeout(() => {
+      const run = (): void => {
+        const seed = this.newFreeSeed();
+        this.nextFree = { seed, puzzle: puzzleFromSeed(seed) };
+      };
+      const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      if (idle) idle(run, { timeout: 4000 });
+      else run();
+    }, 1500);
+  }
+
+  private setLevel(level: FreeLevel, scope: ParentNode): void {
+    save((p) => (p.settings = { ...p.settings, freeLevel: level }));
+    this.persisted = load();
+    scope.querySelectorAll<HTMLButtonElement>("[data-level]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === level)));
+    this.pregenerate();
+  }
+
+  private levelPickerHtml(): string {
+    return `<div class="levels" role="group" aria-label="Difficulty of your next Free Flight"><span class="k">Next route</span>${LEVELS.map(
+      ([k, name]) => `<button type="button" class="level" data-level="${k}" aria-pressed="${k === this.level}">${name}</button>`,
+    ).join("")}</div>`;
   }
 
   private persist(): void {
@@ -175,7 +235,13 @@ export class App {
     this.hidePick();
     this.renderJourney();
     this.renderQuest();
+    const panel = $(this.root, ".panel");
+    const moved = panel.dataset.flights !== String(this.state.flights.length) || panel.dataset.puzzle !== this.puzzle.id;
     this.renderPanel();
+    // A new flight (or puzzle) starts the panel at its question, not wherever it was scrolled to.
+    if (moved) panel.scrollTop = 0;
+    panel.dataset.flights = String(this.state.flights.length);
+    panel.dataset.puzzle = this.puzzle.id;
     this.renderChrome();
     this.map.setState(this.puzzle, this.state, animateView);
   }
@@ -200,9 +266,10 @@ export class App {
         <span class="city">${esc(p.destination.city)}</span>
       </div>
       <div class="meters">
-        <div class="meter" aria-label="${left} of ${p.maxFlights} flights remaining">
+        <div class="meter" aria-label="${left} of ${p.maxFlights} flights remaining. Par ${p.validation.parFlights}: the fewest flights this route can be done in.">
           <span class="k">Flights</span>
           <span class="dots">${dots}</span>
+          <span class="par" title="Par: the fewest flights this route can be done in. Match it to fly as Captain.">par ${p.validation.parFlights}</span>
         </div>
         <div class="meter">
           <span class="k">${s.status === "won" ? "Arrived" : "To go"}</span>
@@ -225,7 +292,7 @@ export class App {
     const idx = currentConstraintIndex(s, p);
     const now = idx === null ? `Final flight: direct to ${p.destination.city}` : shortConstraint(p.constraints[idx]!, COUNTRY_BY_CODE);
     const nextIdx = s.flights.length + 1;
-    const next = idx === null ? "" : nextIdx >= p.maxFlights - 1 ? `then direct to ${p.destination.code}` : `then ${shortConstraint(p.constraints[nextIdx]!, COUNTRY_BY_CODE).toLowerCase()}`;
+    const next = idx === null ? "" : nextIdx >= p.maxFlights - 1 ? `then direct to ${p.destination.code}` : `then ${lowerFirst(shortConstraint(p.constraints[nextIdx]!, COUNTRY_BY_CODE))}`;
     bar.innerHTML = `<span class="q-k">Flight ${s.flights.length + 1}/${p.maxFlights}</span><b>${esc(now)}</b>${next ? `<span class="q-next">${esc(next)}</span>` : ""}`;
   }
 
@@ -273,8 +340,20 @@ export class App {
         <button type="button" class="go primary wide" data-act="direct">Fly to ${esc(p.destination.city)} · ${formatKm(kmToDestination(s, p))}</button>`;
     } else {
       const ctx = contextFor(s);
+      const here = COUNTRY_BY_CODE.get(s.position.countryCode)?.name ?? s.position.label;
+      // Honest help when it matters: nothing fits within range (hold is the way on), or the
+      // destination can no longer be reached in time (so the player isn't left guessing).
+      const nothingFits = !direct && acceptedAnswers(s, p).length === 0;
+      const doomed = !direct && !nothingFits && s.flights.length > 0 && !canStillWin(s, p);
+      const notice = nothingFits
+        ? `<div class="notice" role="status"><b>No country that fits is within range of ${esc(s.position.label)}.</b> Hold position to skip this question. It uses a flight.</div>`
+        : doomed
+          ? `<div class="notice" role="status"><b>${esc(p.destination.city)} is now out of reach within your flights.</b> Fly on and finish as close as you can.</div>`
+          : "";
+      const holdLabel = nothingFits ? `Hold position · uses flight ${flightNo}` : "Skip question";
       body = `
         <h2 class="question" id="question">${esc(describeConstraint(p.constraints[idx]!, ctx))}</h2>
+        ${notice}
         <form class="answer" autocomplete="off" novalidate>
           <div class="combo">
             <input id="answer" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions"
@@ -286,7 +365,16 @@ export class App {
         </form>
         <div class="preview" id="preview" aria-live="polite"></div>
         <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
-        <div class="hintbox"><button type="button" class="linkish" data-act="hint">${icon("bulb")}<span id="hint-label">Need a hint?</span></button><p id="hint-text" class="hint-text" role="status" aria-live="polite"></p></div>
+        <div class="aids">
+          <button type="button" class="linkish" data-act="hint">${icon("bulb")}<span id="hint-label">Need a hint?</span></button>
+          ${direct ? "" : `<button type="button" class="linkish ${nothingFits ? "strong" : ""}" data-act="hold" aria-describedby="hold-confirm">${icon("hold")}<span>${holdLabel}</span></button>`}
+        </div>
+        <p id="hint-text" class="hint-text" role="status" aria-live="polite"></p>
+        <div class="hold-confirm" id="hold-confirm" hidden>
+          <p>Hold position in ${esc(here)} and skip this question? It uses flight ${flightNo} of ${p.maxFlights}; you'll get the next question from here.</p>
+          <p class="hold-warn" id="hold-warn" hidden></p>
+          <div class="hold-actions"><button type="button" class="go primary" data-act="hold-go">Hold · use flight ${flightNo}</button><button type="button" class="go" data-act="hold-x">Keep trying</button></div>
+        </div>
         ${
           direct
             ? `<button type="button" class="go direct" data-act="direct">${icon("bolt")}Fly direct to ${esc(p.destination.city)} · ${formatKm(kmToDestination(s, p))}<small>${esc(p.destination.city)} is in range. No question needed.</small></button>`
@@ -306,6 +394,10 @@ export class App {
       const last = i === p.maxFlights - 1;
       const label = last ? `Direct to ${p.destination.code}` : shortConstraint(p.constraints[i]!, COUNTRY_BY_CODE);
       if (flight) {
+        if (flight.kind === "hold") {
+          rows.push(`<li class="row done held"><span class="n">${two(i + 1)}</span><span class="what"><b>Held at ${esc(flight.to.label)}</b><em>Skipped: ${esc(label)}</em></span><span class="km">0 km</span><span class="mark" aria-label="held">⟳</span></li>`);
+          continue;
+        }
         const where = flight.kind === "direct" ? `${esc(p.destination.city)}` : `${esc(flight.to.label)}, ${esc(COUNTRY_BY_CODE.get(flight.to.countryCode)?.name ?? "")}`;
         rows.push(`<li class="row done"><span class="n">${two(i + 1)}</span><span class="what"><b>${where}</b><em>${esc(label)}</em></span><span class="km">${formatKm(flight.km)}</span><span class="mark" aria-label="completed">✓</span></li>`);
       } else if (s.status === "playing") {
@@ -321,9 +413,10 @@ export class App {
     const daily = this.mode === "daily";
     panel.innerHTML = `
       ${this.dailyLineHtml()}
-      <div class="flightno"><span>${daily ? `Daily #${three(dailyNumber(this.dateKey))}` : "Free Flight"}</span><span class="range ${sum.won ? "good" : "bad"}">${sum.won ? "Destination reached" : "Short of destination"}</span></div>
+      <div class="flightno"><span>${daily ? `Daily #${three(dailyNumber(this.dateKey))}` : `Free Flight${levelName(this.freeSeed) ? ` · ${levelName(this.freeSeed)}` : ""}`}</span><span class="range ${sum.won ? "good" : "bad"}">${sum.won ? "Destination reached" : "Short of destination"}</span></div>
       <h2 class="question">${sum.won ? `You made it to ${esc(this.puzzle.destination.city)}${sum.grade ? ` as ${esc(sum.grade)}` : ""}.` : `You ended ${formatKm(sum.remainingKm)} from ${esc(this.puzzle.destination.city)}.`}</h2>
-      <p class="hint">${sum.won ? `${sum.flights} of ${sum.maxFlights} flights · ${formatKm(sum.km)}${sum.efficiency !== null ? ` · ${Math.round(sum.efficiency * 100)}% route efficiency` : ""}${hintsTaken(this.state) ? ` · ${hintsTaken(this.state)} ${hintsTaken(this.state) === 1 ? "hint" : "hints"}` : ""}` : `The shortest route needed ${sum.parFlights} ${sum.parFlights === 1 ? "flight" : "flights"}; you used ${sum.flights}. ${daily ? "A new route arrives tomorrow." : "Another route is one tap away."}`}</p>
+      <p class="hint">${sum.won ? `${sum.flights} of ${sum.maxFlights} flights · ${formatKm(sum.km)}${sum.efficiency !== null ? ` · ${Math.round(sum.efficiency * 100)}% route efficiency` : ""}${hintsTaken(this.state) ? ` · ${hintsTaken(this.state)} ${hintsTaken(this.state) === 1 ? "hint" : "hints"}` : ""}` : `Par for this route was ${sum.parFlights} flights. ${daily ? "A new route arrives tomorrow." : "Another route is one tap away."}`}</p>
+      ${daily ? "" : this.levelPickerHtml()}
       <div class="finish-actions">
         <button type="button" class="go primary" data-act="result">View boarding pass</button>
         <button type="button" class="go" data-act="${daily ? "to-free" : "new-free"}">${daily ? "Play Free Flight" : "Another flight"}</button>
@@ -373,6 +466,7 @@ export class App {
       input.setAttribute("aria-expanded", String(!list.hidden));
       if (this.activeIndex >= 0) input.setAttribute("aria-activedescendant", `opt-${this.activeIndex}`);
       else input.removeAttribute("aria-activedescendant");
+      this.placeSuggestions();
     };
     const choose = (c: Country): void => {
       this.selected = c;
@@ -395,7 +489,10 @@ export class App {
         if (!this.suggestions.length) return;
         e.preventDefault();
         const n = this.suggestions.length;
-        this.activeIndex = e.key === "ArrowDown" ? (this.activeIndex + 1) % n : (this.activeIndex - 1 + n) % n;
+        // When the list opens upwards (best match nearest the input), Up moves to the next match.
+        // Either arrow starts at the best match.
+        const forward = this.activeIndex < 0 || (list.classList.contains("up") ? e.key === "ArrowUp" : e.key === "ArrowDown");
+        this.activeIndex = forward ? (this.activeIndex + 1) % n : (this.activeIndex - 1 + n) % n;
         paint();
       } else if (e.key === "Enter" && this.activeIndex >= 0 && !list.hidden) {
         // First Enter picks the highlighted suggestion; a second Enter (or the button) confirms the flight.
@@ -417,6 +514,30 @@ export class App {
       void this.submit(input.value);
     });
     if (!window.matchMedia("(pointer: coarse)").matches) input.focus({ preventScroll: true });
+  }
+
+  /**
+   * On phones the list opens upwards, above the input (the keyboard is below it). It is positioned
+   * against the viewport so the scrolling panel can't clip it, with the best match nearest the
+   * input. Wide screens drop it down as a normal dropdown.
+   */
+  private placeSuggestions(): void {
+    const list = this.root.querySelector<HTMLElement>("#suggestions");
+    const input = this.root.querySelector<HTMLElement>("#answer");
+    if (!list || !input || list.hidden) return;
+    if (window.matchMedia("(min-width: 960px)").matches) {
+      list.classList.remove("up");
+      list.removeAttribute("style");
+      return;
+    }
+    const r = input.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const top = (vv?.offsetTop ?? 0) + 6;
+    list.classList.add("up");
+    list.style.left = `${Math.round(r.left)}px`;
+    list.style.width = `${Math.round(r.width)}px`;
+    list.style.maxHeight = `${Math.max(96, Math.min(264, Math.floor(r.top - top - 6)))}px`;
+    list.style.top = `${Math.round(r.top - 6 - list.offsetHeight)}px`;
   }
 
   private paintPreview(): void {
@@ -465,6 +586,36 @@ export class App {
     await this.handle(commitDirect(this.state, this.puzzle, Date.now()), null);
   }
 
+  /** Holding costs a flight, so it takes a second, explicit tap. */
+  private askHold(): void {
+    if (this.busy || this.state.status !== "playing") return;
+    const box = this.root.querySelector<HTMLElement>("#hold-confirm");
+    if (!box) return;
+    box.hidden = false;
+    // Only ever a warning, never a reassurance: say so when holding here would end the chance of
+    // arriving (and it wasn't already gone), so a skip is never a silent loss.
+    const after = commitHold(this.state, this.puzzle, Date.now());
+    const fatal = after.ok && canStillWin(this.state, this.puzzle) && (after.state.status !== "playing" || !canStillWin(after.state, this.puzzle));
+    const warn = box.querySelector<HTMLElement>("#hold-warn");
+    if (warn) {
+      warn.hidden = !fatal;
+      warn.textContent = fatal ? `Careful: holding here leaves ${this.puzzle.destination.city} out of reach.` : "";
+    }
+    box.querySelector<HTMLButtonElement>('[data-act="hold-go"]')?.focus({ preventScroll: true });
+    box.scrollIntoView({ block: "nearest", behavior: this.skipAnimations ? "auto" : "smooth" });
+  }
+
+  private cancelHold(): void {
+    const box = this.root.querySelector<HTMLElement>("#hold-confirm");
+    if (box) box.hidden = true;
+  }
+
+  private async hold(): Promise<void> {
+    if (this.busy || this.state.status !== "playing") return;
+    track("flight_held", { puzzle: this.puzzle.id, flight: this.state.flights.length + 1, mode: this.mode });
+    await this.handle(commitHold(this.state, this.puzzle, Date.now()), null);
+  }
+
   private async handle(result: CommitResult, country: Country | null): Promise<void> {
     if (!result.ok) {
       this.state = result.state;
@@ -489,24 +640,27 @@ export class App {
     this.busy = true;
     this.state = result.state;
     this.persist(); // saved before the animation, so a refresh mid-flight can't lose or repeat the move
-    track("flight_completed", { puzzle: this.puzzle.id, flight: this.state.flights.length, mode: this.mode, km: Math.round(result.flight.km) });
+    const held = result.flight.kind === "hold";
+    if (!held) track("flight_completed", { puzzle: this.puzzle.id, flight: this.state.flights.length, mode: this.mode, km: Math.round(result.flight.km) });
     const form = this.root.querySelector<HTMLElement>(".panel");
     form?.classList.add("flying");
     // Draw the pre-flight scene is already on the map; animate, then settle.
-    await this.map.fly(result.flight, this.skipAnimations ? 0 : FLIGHT_MS);
+    await this.map.fly(result.flight, this.skipAnimations ? 0 : held ? HOLD_MS : FLIGHT_MS);
     form?.classList.remove("flying");
     this.selected = null;
     this.render(!this.skipAnimations);
     const left = flightsRemaining(this.state, this.puzzle);
+    const where = held ? `Held at ${result.flight.to.label}` : `Landed in ${result.flight.to.label}`;
     this.announce(
       this.state.status === "won"
-        ? `Landed in ${result.flight.to.label}. Destination reached.`
+        ? `${where}. Destination reached.`
         : this.state.status === "lost"
-          ? `Landed in ${result.flight.to.label}. No flights left, and ${this.puzzle.destination.city} is out of reach.`
-          : `Landed in ${result.flight.to.label}. ${left} ${left === 1 ? "flight" : "flights"} left, ${formatKm(kmToDestination(this.state, this.puzzle))} to ${this.puzzle.destination.city}.`,
+          ? `${where}. No flights left, and ${this.puzzle.destination.city} is out of reach.`
+          : `${where}. ${left} ${left === 1 ? "flight" : "flights"} left, ${formatKm(kmToDestination(this.state, this.puzzle))} to ${this.puzzle.destination.city}.`,
     );
     this.busy = false;
     this.hintLevel = 0;
+    if (held && this.state.status === "playing") this.toast(`Holding. ${left} ${left === 1 ? "flight" : "flights"} left.`);
     this.cue(this.state.status === "won" ? "win" : this.state.status === "lost" ? "lose" : "land");
     if (this.state.status !== "playing") this.onFinished();
     else if (!window.matchMedia("(pointer: coarse)").matches) this.root.querySelector<HTMLInputElement>("#answer")?.focus({ preventScroll: true });
@@ -525,8 +679,9 @@ export class App {
   // ---- clicks -----------------------------------------------------------------------------------------
 
   private onClick(e: Event): void {
-    const t = (e.target as HTMLElement).closest<HTMLElement>("[data-act],[data-mode]");
+    const t = (e.target as HTMLElement).closest<HTMLElement>("[data-act],[data-mode],[data-level]");
     if (!t) return;
+    if (t.dataset.level) return this.setLevel(t.dataset.level as FreeLevel, this.root);
     if (t.dataset.mode) {
       if (this.busy) return;
       if (t.dataset.mode === "daily" && this.mode !== "daily") this.loadDaily();
@@ -540,6 +695,9 @@ export class App {
       case "to-free": return this.loadFree();
       case "to-daily": return this.busy ? undefined : this.loadDaily();
       case "hint": return this.takeHint();
+      case "hold": return this.askHold();
+      case "hold-go": return void this.hold();
+      case "hold-x": return this.cancelHold();
       case "pick-go": return void this.pickGo();
       case "pick-x": return this.hidePick();
       case "new-free": return this.loadFree(undefined, true);
@@ -584,10 +742,11 @@ export class App {
        <ol class="steps">
          <li><b>Answer the question.</b> Name a country that fits. Your plane flies to its capital.</li>
          <li><b>Mind your range.</b> No hop can be longer than ${p.rangeKm.toLocaleString("en-US")} km. A correct country that's too far away won't count, but it won't cost you a flight either.</li>
-         <li><b>Think ahead.</b> Every valid answer isn't an equally good one. Peek at the itinerary and choose the country that sets up your next hop.</li>
+         <li><b>Think ahead.</b> Every valid answer isn't an equally good one. The next question is shown on the map: land somewhere that sets it up.</li>
          <li><b>Shortcut home.</b> Once the destination is within range, fly straight there, with no question needed.</li>
+         <li><b>Stuck?</b> Take a hint, or hold position to skip a question. Holding uses a flight.</li>
        </ol>
-       <p class="fine">Wrong answers never use up a flight, but they're counted. Fewer flights, then shorter distance, then fewer wrong answers make a better result.</p>
+       <p class="fine">Match <b>par</b>, the fewest flights the route allows, to fly as Captain. Wrong answers never use up a flight, but they're counted.</p>
        <button type="button" class="go primary wide" data-close>${first ? "Take off" : "Got it"}</button>`,
     ).addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest("[data-close]")) (e.currentTarget as HTMLDialogElement).close();
@@ -663,7 +822,8 @@ export class App {
     const heading = this.mode === "daily" ? `Daily #${three(dailyNumber(this.dateKey))}` : "Free Flight";
     const d = this.dialog(
       "Your boarding pass",
-      `<canvas class="pass-canvas" aria-label="${esc(this.passAlt(summary))}" role="img"></canvas>
+      `<p class="verdict ${summary.won ? "good" : ""}">${esc(this.verdict(summary))}</p>
+       <canvas class="pass-canvas" aria-label="${esc(this.passAlt(summary))}" role="img"></canvas>
        <p class="sr-only">${esc(this.passAlt(summary))}</p>
        <label class="check small"><input type="checkbox" id="reveal"/><span>Show my route's countries in the image</span></label>
        <div class="share-row">
@@ -671,7 +831,7 @@ export class App {
          <button type="button" class="go" data-share="image">${icon("image")}Share image</button>
        </div>
        <div class="again">
-         ${this.mode === "daily" ? `<p class="next">Next daily flight in <b class="mono countdown2">${formatCountdown(msUntilNextUtcMidnight(Date.now()))}</b></p><button type="button" class="go wide" data-again>Play Free Flight</button>` : `<button type="button" class="go wide primary" data-again>Another flight</button>`}
+         ${this.mode === "daily" ? `<p class="next">Next daily flight in <b class="mono countdown2">${formatCountdown(msUntilNextUtcMidnight(Date.now()))}</b></p><button type="button" class="go wide" data-again>Play Free Flight</button>` : `${this.levelPickerHtml()}<button type="button" class="go wide primary" data-again>Another flight</button>`}
        </div>
        <p class="fine from"><a href="https://locato.quest" data-promo>From the creator of Locato →</a></p>`,
       "result",
@@ -690,6 +850,8 @@ export class App {
     });
     d.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
+      const lvl = t.closest<HTMLElement>("[data-level]");
+      if (lvl) this.setLevel(lvl.dataset.level as FreeLevel, d);
       const share = t.closest<HTMLElement>("[data-share]");
       if (share) void this.share(share.dataset.share as "text" | "image", canvas, summary);
       if (t.closest("[data-again]")) {
@@ -699,6 +861,13 @@ export class App {
       }
       if (t.closest("[data-promo]")) track("locato_cross_promotion_clicked", { from: "result" });
     });
+  }
+
+  /** One line above the pass: celebrate a par run, nudge toward par otherwise. */
+  private verdict(s: Summary): string {
+    if (!s.won) return `So close. Par for this route was ${s.parFlights} flights.`;
+    if (s.flights <= s.parFlights) return `Captain! You matched par: ${s.flights} flights is the best this route allows.`;
+    return `You made it! Par was ${s.parFlights} flights. Can you find the shorter way?`;
   }
 
   private passAlt(s: Summary): string {
@@ -841,6 +1010,7 @@ function icon(name: string): string {
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
     bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    hold: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
   };
   return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? ""}</svg>`;
 }

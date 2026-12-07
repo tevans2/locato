@@ -5,7 +5,7 @@
  *   bun scripts/solve-route.ts seed <seed>       a Free Flight seed
  * Output is JSON: { puzzle, routes: [{flights, countries[]}] } for driving end-to-end tests.
  */
-import { test, describe } from "../src/engine/constraints";
+import { test, describe, isRelative } from "../src/engine/constraints";
 import { COUNTRIES, COUNTRY_BY_CODE } from "../src/engine/countries";
 import { dailyIndex, utcDateKey } from "../src/engine/daily";
 import { puzzleFromSeed } from "../src/engine/generator";
@@ -58,4 +58,11 @@ const losing = (pos: { lat: number; lng: number }, current: string, step: number
   }
 };
 losing(puzzle.start, puzzle.start.countryCode, 0, []);
-console.log(JSON.stringify({ lose: loser, id: puzzle.id, start: puzzle.start.code, destination: puzzle.destination.code, range: puzzle.rangeKm, par: puzzle.validation.parFlights, questions: puzzle.constraints.map((c) => describe(c, ctx0)), routes: routes.slice(0, 4) }, null, 1));
+// Probes for the first question, for testing feedback: a well-known country that doesn't fit, and one
+// that fits but is out of range (null if there is none).
+const first = puzzle.constraints[0]!;
+const fits = (c: (typeof COUNTRIES)[number]): boolean => c.code !== puzzle.start.countryCode && test(first, c, ctx0);
+const famous = COUNTRIES.filter((c) => c.fame === 1);
+const wrong = famous.find((c) => c.code !== puzzle.start.countryCode && !fits(c))?.name ?? null;
+const far = [...famous, ...COUNTRIES].find((c) => fits(c) && distanceKm(puzzle.start, landing(c)) > puzzle.rangeKm)?.name ?? null;
+console.log(JSON.stringify({ lose: loser, probe: { wrong, far }, id: puzzle.id, start: puzzle.start.code, destination: puzzle.destination.code, range: puzzle.rangeKm, par: puzzle.validation.parFlights, questions: puzzle.constraints.map((c, i) => (i > 0 && isRelative(c) ? describe(c) : describe(c, ctx0))), routes: routes.slice(0, 4) }, null, 1));

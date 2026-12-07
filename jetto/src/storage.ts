@@ -18,7 +18,11 @@ export interface Settings {
   readonly haptics: boolean;
   /** Soft synthesised sounds. Off unless the player turns them on. */
   readonly sound: boolean;
+  /** Free Flight difficulty for new routes: easy, medium or hard. */
+  readonly freeLevel: FreeLevel;
 }
+
+export type FreeLevel = "e" | "m" | "h";
 
 export interface FreeGame {
   readonly seed: string;
@@ -36,7 +40,7 @@ const DEFAULTS = (): Persisted => ({
   daily: {},
   free: null,
   stats: EMPTY_STATS,
-  settings: { skipAnimations: false, showRange: true, seenHelp: false, haptics: true, sound: false },
+  settings: { skipAnimations: false, showRange: true, seenHelp: false, haptics: true, sound: false, freeLevel: "m" },
 });
 
 let memory: Persisted | null = null;

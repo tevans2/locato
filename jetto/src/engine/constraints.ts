@@ -25,7 +25,12 @@ export type Constraint =
   | { readonly t: "smallerPop" }
   | { readonly t: "largerPop" }
   | { readonly t: "drivesLeft" }
-  | { readonly t: "hemisphere"; readonly v: "northern" | "southern" };
+  | { readonly t: "hemisphere"; readonly v: "northern" | "southern" }
+  | { readonly t: "nameLength"; readonly n: number }
+  | { readonly t: "nameEnds"; readonly suffix: string }
+  | { readonly t: "capitalSameInitial" }
+  | { readonly t: "chain" }
+  | { readonly t: "bordersCurrent" };
 
 export type ConstraintKind = Constraint["t"];
 
@@ -38,7 +43,7 @@ export interface ConstraintContext {
 
 /** Constraints whose answer depends on where the player currently is. */
 export function isRelative(c: Constraint): boolean {
-  return c.t === "otherContinent" || c.t === "smallerPop" || c.t === "largerPop";
+  return c.t === "otherContinent" || c.t === "smallerPop" || c.t === "largerPop" || c.t === "chain" || c.t === "bordersCurrent";
 }
 
 export function test(c: Constraint, candidate: Country, ctx: ConstraintContext): boolean {
@@ -81,11 +86,30 @@ export function test(c: Constraint, candidate: Country, ctx: ConstraintContext):
       return candidate.drivesLeft;
     case "hemisphere":
       return c.v === "northern" ? candidate.lat > 0 : candidate.lat < 0;
+    case "nameLength":
+      return !/\s/.test(candidate.name) && letters(candidate.name).length === c.n;
+    case "nameEnds":
+      return plain(candidate.name).toLowerCase().endsWith(c.suffix);
+    case "capitalSameInitial":
+      return initialOf(candidate.capital) === initialOf(candidate.name);
+    case "chain":
+      return initialOf(candidate.name) === chainLetter(ctx.current);
+    case "bordersCurrent":
+      return candidate.borders.includes(ctx.current.code);
   }
 }
 
+const plain = (text: string): string => text.normalize("NFD").replace(/[̀-ͯ]/g, "");
+const letters = (text: string): string => plain(text).replace(/[^A-Za-z]/g, "");
+const initialOf = (text: string): string => letters(text).charAt(0).toUpperCase();
+
+/** The letter a word-chain answer must begin with: the last letter of the current country's name. */
+export function chainLetter(current: Country): string {
+  return letters(current.name).slice(-1).toUpperCase();
+}
+
 function startsWith(text: string, letter: string): boolean {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().startsWith(letter.toUpperCase());
+  return plain(text).toUpperCase().startsWith(letter.toUpperCase());
 }
 
 export function matching(c: Constraint, countries: readonly Country[], ctx: ConstraintContext): Country[] {
@@ -142,8 +166,22 @@ export function describe(c: Constraint, ctx?: ConstraintContext): string {
       return "Name a country where traffic drives on the left.";
     case "hemisphere":
       return `Name a country whose capital is in the ${c.v === "northern" ? "Northern" : "Southern"} Hemisphere.`;
+    case "nameLength":
+      return `Name a country whose name has just ${numberWord(c.n)} letters.`;
+    case "nameEnds":
+      return `Name a country whose name ends in “${c.suffix}”.`;
+    case "capitalSameInitial":
+      return "Name a country whose capital begins with the same letter as the country.";
+    case "chain":
+      return ctx
+        ? `Word chain: name a country beginning with ${chainLetter(ctx.current)}, the last letter of ${ctx.current.name}.`
+        : "Word chain: name a country beginning with the last letter of the country you're in.";
+    case "bordersCurrent":
+      return ctx ? `Name a country that shares a land border with ${ctx.current.name}.` : "Name a country that borders the one you're in.";
   }
 }
+
+const numberWord = (n: number): string => ["zero", "one", "two", "three", "four", "five", "six", "seven"][n] ?? String(n);
 
 /** A compact label for the itinerary. */
 export function short(c: Constraint, byCode?: ReadonlyMap<string, Country>): string {
@@ -185,6 +223,16 @@ export function short(c: Constraint, byCode?: ReadonlyMap<string, Country>): str
       return "Drives on the left";
     case "hemisphere":
       return `Capital in the ${c.v === "northern" ? "north" : "south"}`;
+    case "nameLength":
+      return `${c.n}-letter name`;
+    case "nameEnds":
+      return `Name ends in “${c.suffix}”`;
+    case "capitalSameInitial":
+      return "Capital shares its initial";
+    case "chain":
+      return "Word chain";
+    case "bordersCurrent":
+      return "Neighbour of your last stop";
   }
 }
 
@@ -226,6 +274,16 @@ export function explain(c: Constraint, candidate: Country, ctx: ConstraintContex
       return `${n} drives on the right.`;
     case "hemisphere":
       return `${n}'s capital, ${candidate.capital}, is in the ${c.v === "northern" ? "Southern" : "Northern"} Hemisphere.`;
+    case "nameLength":
+      return /\s/.test(n) ? `${n} is more than one word.` : `${n} has ${letters(n).length} letters, not ${c.n}.`;
+    case "nameEnds":
+      return `${n} doesn't end in “${c.suffix}”.`;
+    case "capitalSameInitial":
+      return `${n}'s capital is ${candidate.capital}, which starts with a different letter.`;
+    case "chain":
+      return `${n} doesn't begin with ${chainLetter(ctx.current)}, the last letter of ${ctx.current.name}.`;
+    case "bordersCurrent":
+      return `${n} doesn't share a land border with ${ctx.current.name}.`;
   }
 }
 

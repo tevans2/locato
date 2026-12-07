@@ -15,6 +15,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const SEED = "e2e-a";
 const solve = (...args) => JSON.parse(execFileSync("bun", ["scripts/solve-route.ts", ...args], { encoding: "utf8" }));
 const puzzle = solve("seed", SEED);
+assert.ok(puzzle.probe.wrong && puzzle.probe.far, `seed ${SEED} needs a wrong and an out-of-range probe`);
 
 const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--host", "127.0.0.1", "--strictPort"], { stdio: "ignore" });
 for (let i = 0; i < 50; i++) {
@@ -89,12 +90,13 @@ await scenario("loses when the last flight can't reach the destination", async (
 });
 
 await scenario("wrong answers explain themselves and cost no flight; out-of-range is different", async (page) => {
-  await page.fill("#answer", "France"); // drives on the right
+  await page.fill("#answer", puzzle.probe.wrong); // a well-known country that doesn't fit
   await page.click(".go.primary[type=submit]");
-  assert.match(await page.locator("#feedback").innerText(), /drives on the right.*No flight used/s);
-  await page.fill("#answer", "Japan"); // drives left, but ~9,500 km from Cairo
+  assert.match(await page.locator("#feedback").innerText(), /No flight used/);
+  assert.doesNotMatch(await page.locator("#feedback").innerText(), /qualifies/);
+  await page.fill("#answer", puzzle.probe.far); // fits, but out of range
   await page.click(".go.primary[type=submit]");
-  assert.match(await page.locator("#feedback").innerText(), /qualifies, but it is .* beyond your 5,000 km range/s);
+  assert.match(await page.locator("#feedback").innerText(), new RegExp(`qualifies, but it is .* beyond your ${puzzle.range.toLocaleString("en-US")} km range`, "s"));
   await page.fill("#answer", "Narnia");
   await page.click(".go.primary[type=submit]");
   assert.match(await page.locator("#feedback").innerText(), /Pick a country from the list/);
@@ -105,13 +107,14 @@ await scenario("wrong answers explain themselves and cost no flight; out-of-rang
 });
 
 await scenario("keyboard: Enter picks a suggestion, a second Enter confirms the flight", async (page) => {
+  const first = puzzle.routes[0][0];
   await page.focus("#answer");
-  await page.keyboard.type("ire");
+  await page.keyboard.type(first.slice(0, -1));
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  assert.equal(await page.inputValue("#answer"), "Ireland");
+  assert.equal(await page.inputValue("#answer"), first);
   assert.equal(await page.locator(".dot.used").count(), 0, "selecting must not commit");
-  assert.match(await page.locator("#preview").innerText(), /Dublin/);
+  assert.match(await page.locator("#preview").innerText(), /In range/);
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => document.querySelectorAll(".dot.used").length === 1);
 });
@@ -156,9 +159,10 @@ await scenario("sharing gives a spoiler-free result and a downloadable image", a
   await page.waitForTimeout(400);
   const text = await page.evaluate(() => navigator.clipboard.readText());
   assert.match(text, /Jetto Free Flight/);
-  assert.match(text, /CAI → LAX/);
-  assert.match(text, /Destination reached!/);
-  assert.match(text, /Route efficiency: \d+%/);
+  assert.match(text, new RegExp(`${puzzle.start} → ${puzzle.destination}`));
+  assert.match(text, /Captain · \d flights, par \d/);
+  assert.match(text, /🛬/);
+  assert.match(text, /Route efficiency \d+%/);
   for (const c of puzzle.routes[0]) assert.doesNotMatch(text, new RegExp(c), "share text must not name countries");
   const [download] = await Promise.all([page.waitForEvent("download"), page.click('[data-share="image"]')]);
   assert.equal(download.suggestedFilename(), "jetto-result.png");
@@ -177,7 +181,7 @@ await scenario("layout never scrolls sideways, even on small phones, and the ans
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(overflow, 0, `horizontal overflow at ${width}x${height}`);
     assert.ok(await page.locator("#answer").isVisible(), `answer hidden at ${width}x${height}`);
-    assert.ok(await page.locator(".go.primary").isVisible(), `submit hidden at ${width}x${height}`);
+    assert.ok(await page.locator(".go.primary[type=submit]").isVisible(), `submit hidden at ${width}x${height}`);
   }
 });
 
@@ -185,10 +189,10 @@ await scenario("the map shows reachable capitals, the current question, and wher
   assert.match(await page.locator("#quest").innerText(), /flight 1\/5/i);
   assert.ok((await page.locator(".capital-dots.reach").getAttribute("d")).length > 10, "reachable capitals are highlighted");
   assert.ok(await page.locator(".capitals.reach-on").count());
-  await page.fill("#answer", "France");
+  await page.fill("#answer", puzzle.probe.wrong);
   await page.click(".go.primary[type=submit]");
   assert.equal(await page.locator(".reject-mark.wrong").count(), 1);
-  await page.fill("#answer", "Japan");
+  await page.fill("#answer", puzzle.probe.far);
   await page.click(".go.primary[type=submit]");
   assert.equal(await page.locator(".reject-mark.far").count(), 1);
   assert.equal(await page.locator(".reject-line").count(), 1);
@@ -197,7 +201,8 @@ await scenario("the map shows reachable capitals, the current question, and wher
 });
 
 await scenario("tap a country on the map, then fly there", async (page) => {
-  for (let i = 0; i < 3; i++) await page.click('[data-act="zoom-out"]');
+  // Touch screens pinch to zoom (the +/- buttons are hidden there); the button's handler is the same zoom.
+  for (let i = 0; i < 3; i++) await page.evaluate(() => document.querySelector('[data-act="zoom-out"]').click());
   await page.waitForTimeout(150);
   const first = puzzle.routes[0][0];
   const pt = await pointOn(page, first);
@@ -231,6 +236,51 @@ await scenario("a streak badge and daily line appear after the daily is flown", 
   assert.equal(before, null);
   await page.click('[data-mode="free"]');
   assert.match(await page.locator(".dailyline").innerText(), /Today's daily is waiting/);
+});
+
+await scenario("on a phone the best suggestion sits right above the input, unclipped, and a tap picks it", async (page) => {
+  const first = puzzle.routes[0][0];
+  await page.fill("#answer", first.slice(0, 3));
+  await page.waitForSelector("#suggestions li");
+  const best = page.locator("#suggestions li").first();
+  const box = await best.boundingBox();
+  const input = await page.locator("#answer").boundingBox();
+  assert.ok(box.y + box.height <= input.y + 1 && input.y - (box.y + box.height) < 20, "best match is the row nearest the input");
+  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("li")?.dataset.code ?? null, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  assert.equal(hit, await best.getAttribute("data-code"), "nothing covers the best match");
+  await best.tap();
+  assert.equal(await page.inputValue("#answer"), await best.locator("span").innerText());
+});
+
+await scenario("holding position skips a question: it takes a second tap and uses a flight", async (page) => {
+  assert.match(await page.locator(".meter .par").innerText(), new RegExp(`par ${puzzle.par}`, "i"));
+  await page.click('[data-act="hold"]');
+  assert.ok(await page.locator("#hold-confirm").isVisible());
+  assert.equal(await page.locator(".dot.used").count(), 0, "the first tap only asks");
+  await page.click('[data-act="hold-x"]');
+  assert.equal(await page.locator("#hold-confirm").isVisible(), false);
+  await page.click('[data-act="hold"]');
+  await page.click('[data-act="hold-go"]');
+  await page.waitForFunction(() => document.querySelectorAll(".dot.used").length === 1);
+  const state = (await stored(page)).free.state;
+  assert.equal(state.flights[0].kind, "hold");
+  assert.equal(state.flights[0].km, 0);
+  assert.match(await page.locator(".itinerary").innerText(), /Held at/);
+  assert.match(await page.locator("#quest").innerText(), /flight 2\/5/i);
+});
+
+await scenario("Free Flight difficulty: picking Hard makes the next route a hard one", async (page) => {
+  for (const c of puzzle.routes[0]) await fly(page, c);
+  await page.click('[data-act="direct"]');
+  await page.waitForSelector(".dlg.result");
+  await page.click('.dlg [data-level="h"]');
+  assert.equal(await page.locator('.dlg [data-level="h"]').getAttribute("aria-pressed"), "true");
+  await page.click("[data-again]");
+  await page.waitForTimeout(300);
+  const s = await stored(page);
+  assert.equal(s.settings.freeLevel, "h");
+  assert.match(s.free.seed, /^h-/);
+  assert.equal(s.free.state.status, "playing");
 });
 
 await browser.close();

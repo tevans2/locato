@@ -898,8 +898,11 @@ a {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  transform: translate(-50%, 20px);
+  /* Near the top, over the map: on phones the bottom of the screen is where the controls are. */
+  top: calc(64px + env(safe-area-inset-top));
+  transform: translate(-50%, -12px);
+  max-width: calc(100vw - 32px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
   background: var(--paper);
   color: var(--ink);
   padding: 10px 16px;
@@ -1490,4 +1493,185 @@ a {
   min-height: 0;
   padding: 0;
   font-size: inherit;
+}
+
+/* ---------- polish pass: par, aids row, hold, notices, phone autocomplete ---------- */
+
+.meter .par {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sunset);
+  border: 1px solid rgba(246, 187, 101, 0.45);
+  border-radius: 6px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+.aids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  margin-top: 2px;
+}
+.aids .linkish {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  min-height: 44px;
+  padding: 4px 0;
+}
+.aids .linkish .ico {
+  width: 18px;
+  height: 18px;
+}
+.aids .linkish[data-act="hold"] {
+  font-weight: 600;
+  color: #4a5f6e;
+}
+.aids .linkish.strong[data-act="hold"] {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.notice {
+  margin: -4px 0 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--light-ocean);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.notice b {
+  font-weight: 700;
+}
+
+.hold-confirm {
+  margin: 4px 0 8px;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  border: 2px dashed rgba(33, 55, 71, 0.35);
+  font-size: 14px;
+}
+.hold-confirm[hidden] {
+  display: none;
+}
+.hold-confirm p {
+  margin: 0 0 10px;
+}
+.hold-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hold-actions .go {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 46px;
+}
+
+.row.held .what b {
+  font-style: italic;
+}
+.row.held .mark {
+  color: #5b7384;
+}
+
+/* Phones: the suggestion list opens upwards, pinned to the viewport so the scrolling panel can't
+   clip it, with the best match nearest the input (and the thumb). */
+.suggestions.up {
+  position: fixed;
+  bottom: auto;
+  right: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  z-index: 60;
+}
+.suggestions.up[hidden] {
+  display: none;
+}
+
+/* Touch screens pinch to zoom, so the +/- buttons only take map space there. */
+@media (pointer: coarse) {
+  .tool[data-act="zoom-in"],
+  .tool[data-act="zoom-out"] {
+    display: none;
+  }
+}
+@media (max-width: 719px) {
+  .tool {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 8px;
+  }
+}
+.hold-warn {
+  color: var(--alert-ink);
+  font-weight: 700;
+}
+.hold-warn[hidden] {
+  display: none;
+}
+
+/* Free Flight difficulty picker (finished panel and result dialog). */
+.levels {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 4px;
+  flex-wrap: wrap;
+}
+.levels .k {
+  margin-right: 4px;
+}
+.level {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  opacity: 0.72;
+}
+.level[aria-pressed="true"] {
+  background: var(--midnight);
+  border-color: var(--midnight);
+  color: var(--paper);
+  opacity: 1;
+}
+.dlg .level[aria-pressed="true"] {
+  background: var(--sunset);
+  border-color: var(--sunset);
+  color: var(--midnight);
+}
+.dlg .levels {
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.verdict {
+  margin: 4px 44px 12px 4px;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--paper);
+}
+.verdict.good {
+  color: var(--sunset);
+}
+/* The smallest phones: drop the "Flights" label so the dots, par and distance fit on one line. */
+@media (max-width: 374px) {
+  .meters .meter:first-child .k {
+    display: none;
+  }
+  .meters {
+    gap: 10px;
+  }
 }

@@ -5,8 +5,8 @@ import { shareText } from "../src/engine/share";
 import type { Summary } from "../src/engine/scoring";
 import type { Puzzle } from "../src/engine/types";
 
-const win: Summary = { won: true, flights: 4, maxFlights: 5, km: 16000, efficiency: 0.86, remainingKm: 0, invalidAttempts: 1, grade: "First Officer", parFlights: 3 };
-const loss: Summary = { won: false, flights: 5, maxFlights: 5, km: 20000, efficiency: 0.5, remainingKm: 2400, invalidAttempts: 0, grade: null, parFlights: 3 };
+const win: Summary = { won: true, flights: 4, maxFlights: 5, km: 16000, efficiency: 0.86, remainingKm: 0, invalidAttempts: 1, holds: 0, grade: "First Officer", parFlights: 3 };
+const loss: Summary = { won: false, flights: 5, maxFlights: 5, km: 20000, efficiency: 0.5, remainingKm: 2400, invalidAttempts: 0, holds: 1, grade: null, parFlights: 3 };
 
 describe("stats", () => {
   it("builds and breaks a streak by UTC day", () => {
@@ -53,9 +53,9 @@ describe("share text", () => {
     const text = shareText(puzzle, win, 42);
     expect(text).toContain("Jetto Daily #042 ✈️");
     expect(text).toContain("CPT → NRT");
-    expect(text).toContain("Destination reached!");
-    expect(text).toContain("Flights: ● ● ● ● ○");
-    expect(text).toContain("Route efficiency: 86%");
+    expect(text).toContain("✈️✈️✈️🛬⬜");
+    expect(text).toContain("First Officer · 4 flights, par 3");
+    expect(text).toContain("Route efficiency 86%");
     expect(text).toContain("https://jetto.locato.quest");
     expect(text).not.toMatch(/Kenya|Nairobi/);
   });
@@ -63,6 +63,7 @@ describe("share text", () => {
     const text = shareText(puzzle, loss, null);
     expect(text).toContain("Jetto Free Flight");
     expect(text).toContain("2,400 km short");
-    expect(text).toContain("● ● ● ● ●");
+    expect(text).toContain("✈️✈️✈️✈️🔁");
+    expect(text).not.toContain("⬜");
   });
 });

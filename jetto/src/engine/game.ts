@@ -1,8 +1,8 @@
 import { explain, test, type ConstraintContext } from "./constraints";
-import { COUNTRY_BY_CODE } from "./countries";
+import { COUNTRIES, COUNTRY_BY_CODE } from "./countries";
 import { distanceKm, type LatLng } from "./geo";
 import { arrives, landing } from "./rules";
-import type { Puzzle } from "./types";
+import type { Country, Puzzle } from "./types";
 
 export const STATE_VERSION = 1;
 
@@ -20,8 +20,9 @@ export interface Flight {
   readonly to: Position;
   readonly km: number;
   /** "country" for a constrained flight, "direct" for a hop to the destination. */
-  readonly kind: "country" | "direct";
-  /** Index of the constraint this flight satisfied; -1 for a direct flight. */
+  /** "hold" spends the flight to skip its question without moving (from === to, 0 km). */
+  readonly kind: "country" | "direct" | "hold";
+  /** Index of the constraint this flight satisfied (or skipped, for a hold); -1 for a direct flight. */
   readonly constraintIndex: number;
 }
 
@@ -158,6 +159,31 @@ export function isCompatible(saved: unknown, p: Puzzle): saved is GameState {
   const s = saved as Partial<GameState> | null;
   return !!s && s.version === STATE_VERSION && s.puzzleId === p.id && s.sig === puzzleSig(p) && Array.isArray(s.flights) && !!s.position && typeof s.status === "string";
 }
+
+/**
+ * Hold position: spend this flight to skip its question and stay where you are. Always available
+ * while a question is open, so a player is never stuck, whether no country fits within range or
+ * they simply can't think of one. It costs a flight, which is the whole penalty.
+ */
+export function commitHold(s: GameState, p: Puzzle, now: number): CommitResult {
+  if (s.status !== "playing") return { ok: false, state: s, evaluation: { kind: "finished" } };
+  const idx = currentConstraintIndex(s, p);
+  if (idx === null) return { ok: false, state: s, evaluation: { kind: "directOnly", reason: "This is your last flight, so it has to go straight to " + p.destination.city + "." } };
+  const flight: Flight = { from: s.position, to: s.position, km: 0, kind: "hold", constraintIndex: idx };
+  const moved: GameState = { ...s, flights: [...s.flights, flight] };
+  return { ok: true, state: finish(moved, p, now, false), flight };
+}
+
+/** Every country that would be accepted for the current flight right now (fits and is in range). */
+export function acceptedAnswers(s: GameState, p: Puzzle): Country[] {
+  const idx = currentConstraintIndex(s, p);
+  if (idx === null) return [];
+  const ctx = contextFor(s);
+  const constraint = p.constraints[idx]!;
+  return COUNTRIES.filter((c) => c.code !== s.position.countryCode && test(constraint, c, ctx) && distanceKm(s.position, landing(c)) <= p.rangeKm);
+}
+
+export const holdsUsed = (s: GameState): number => s.flights.filter((f) => f.kind === "hold").length;
 
 export const hintsTaken = (s: GameState): number => s.hints ?? 0;
 export const withHint = (s: GameState): GameState => ({ ...s, hints: hintsTaken(s) + 1 });

@@ -10,8 +10,10 @@ import { generatePuzzle } from "../src/engine/generator";
 import type { Puzzle } from "../src/engine/types";
 
 const DAYS = 120;
-// Gentle early in the run and on weekends, a tricky one most weeks.
-const DIFFICULTY_PATTERN = [1, 2, 1, 2, 2, 3, 1];
+// By weekday from launch (a Monday): gentle early in the week, building to a tricky Saturday.
+// Difficulty comes from the modelled player outlook (difficulty.ts): 1 = it usually makes it
+// (≥ 80%), 2 = most of the time (60–80%), 3 = a real test (40–60%).
+const DIFFICULTY_PATTERN = [1, 1, 2, 2, 2, 3, 2];
 
 const candidates: Puzzle[] = [];
 for (let i = 0; candidates.length < 700 && i < 4000; i++) {
@@ -22,7 +24,8 @@ for (let i = 0; candidates.length < 700 && i < 4000; i++) {
 const chosen: Puzzle[] = [];
 const used = new Set<number>();
 for (let day = 0; day < DAYS; day++) {
-  const target = day < 7 ? Math.min(2, DIFFICULTY_PATTERN[day]!) : DIFFICULTY_PATTERN[day % 7]!;
+  // The first days are what new players meet: keep them gentle.
+  const target = day < 3 ? 1 : day < 7 ? Math.min(2, DIFFICULTY_PATTERN[day]!) : DIFFICULTY_PATTERN[day % 7]!;
   const recentCities = new Set(chosen.slice(-6).flatMap((p) => [p.start.code, p.destination.code]));
   const recentKinds = new Set(chosen.slice(-2).flatMap((p) => p.constraints.map((c) => c.t)));
   const score = (p: Puzzle): number => {

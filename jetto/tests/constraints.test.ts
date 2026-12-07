@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describe as text, explain, matching, short, test, type Constraint, type ConstraintContext } from "../src/engine/constraints";
+import { chainLetter, describe as text, explain, matching, short, test, type Constraint, type ConstraintContext } from "../src/engine/constraints";
 import { COUNTRIES, COUNTRY_BY_CODE, country } from "../src/engine/countries";
 
 const ctx = (code: string): ConstraintContext => ({ current: country(code), byCode: COUNTRY_BY_CODE });
@@ -48,6 +48,35 @@ describe("constraint predicates", () => {
   });
   it("never offers the current country as a match", () => {
     expect(names({ t: "landlocked" }, "CH")).not.toContain("CH");
+  });
+});
+
+describe("word-play and relative questions", () => {
+  it("name length counts letters of single-word names", () => {
+    expect(names({ t: "nameLength", n: 4 }).sort()).toEqual(["CU", "FJ", "IQ", "IR", "LA", "ML", "OM", "PE", "TD", "TG"]);
+    expect(test({ t: "nameLength", n: 4 }, country("CR"), ctx("ZA"))).toBe(false); // Costa Rica: two words
+  });
+  it("name endings", () => {
+    expect(names({ t: "nameEnds", suffix: "stan" })).toEqual(expect.arrayContaining(["KZ", "PK", "AF"]));
+    expect(names({ t: "nameEnds", suffix: "land" }).sort()).toEqual(["CH", "FI", "IE", "IS", "NZ", "PL", "TH"]);
+  });
+  it("capital sharing the country's initial (diacritics ignored)", () => {
+    expect(test({ t: "capitalSameInitial" }, country("BR"), ctx("ZA"))).toBe(true); // Brasília
+    expect(test({ t: "capitalSameInitial" }, country("ST"), ctx("ZA"))).toBe(true); // São Tomé
+    expect(test({ t: "capitalSameInitial" }, country("FR"), ctx("ZA"))).toBe(false); // Paris
+  });
+  it("word chain starts with the last letter of the current country's name", () => {
+    expect(chainLetter(country("IR"))).toBe("N");
+    expect(chainLetter(country("TR"))).toBe("E"); // Turkiye, as the game names it
+    expect(test({ t: "chain" }, country("NP"), ctx("IR"))).toBe(true);
+    expect(test({ t: "chain" }, country("KE"), ctx("IR"))).toBe(false);
+    expect(text({ t: "chain" }, ctx("IR"))).toContain("beginning with N, the last letter of Iran");
+  });
+  it("neighbour of the current country; none for an island", () => {
+    expect(names({ t: "bordersCurrent" }, "FR")).toEqual(expect.arrayContaining(["ES", "DE", "BE"]));
+    expect(names({ t: "bordersCurrent" }, "FR")).not.toContain("GB");
+    expect(names({ t: "bordersCurrent" }, "JP")).toEqual([]);
+    expect(explain({ t: "bordersCurrent" }, country("JP"), ctx("FR"))).toContain("France");
   });
 });
 

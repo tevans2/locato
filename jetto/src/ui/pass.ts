@@ -191,7 +191,8 @@ export function renderPass(canvas: HTMLCanvasElement, o: PassOptions): void {
   ctx.save();
   ctx.translate(px + 52, stampY);
   ctx.font = `700 46px ${DISPLAY}`;
-  const stampText = won ? "DESTINATION REACHED" : "SHORT OF DESTINATION";
+  // A win is stamped with the grade it earned: the thing worth showing off.
+  const stampText = won ? `${summary.grade ? summary.grade.toUpperCase() : "ARRIVED"} ✓` : "SHORT OF DESTINATION";
   const tw = ctx.measureText(stampText).width + 48;
   ctx.strokeStyle = won ? "#2F7F76" : C.alert;
   ctx.lineWidth = 6;
@@ -205,7 +206,8 @@ export function renderPass(canvas: HTMLCanvasElement, o: PassOptions): void {
   ctx.fillStyle = C.ink;
   ctx.font = `500 30px ${MONO}`;
   const bits: string[] = [];
-  if (summary.grade) bits.push(summary.grade.toUpperCase());
+  if (won) bits.push(`ARRIVED · PAR ${summary.parFlights}`);
+  if (summary.holds) bits.push(`${summary.holds} ${summary.holds === 1 ? "HOLD" : "HOLDS"}`);
   if (o.streak && o.streak > 1) bits.push(`${o.streak}-DAY STREAK`);
   if (summary.invalidAttempts) bits.push(`${summary.invalidAttempts} WRONG ${summary.invalidAttempts === 1 ? "ANSWER" : "ANSWERS"}`);
   ctx.fillText(bits.join("  ·  "), px + 52, stampY + 74);
@@ -234,7 +236,7 @@ export function renderPass(canvas: HTMLCanvasElement, o: PassOptions): void {
   ctx.fillStyle = C.muted;
   ctx.font = `400 28px ${BODY}`;
   ctx.textAlign = "center";
-  ctx.fillText(won ? "Can you find a better route?" : "Think you can get there?", W / 2, H - 56);
+  ctx.fillText(won ? (summary.flights <= summary.parFlights ? "A perfect route. Can you match it?" : "Can you find a better route?") : "Think you can get there?", W / 2, H - 56);
   ctx.textAlign = "left";
 }
 

@@ -45,7 +45,13 @@ export interface PuzzleValidation {
   readonly winningOpeners: number;
   /** Whether the puzzle is still solvable using only well-known (fame tier 1–2) countries. */
   readonly solvableWithFamous: boolean;
-  /** 1 (gentle) – 3 (tricky), from how forgiving the opening is. */
+  /**
+   * Modelled outlook for a typical player (difficulty.ts): the chance it reaches the destination,
+   * and the chance it does so in par. Estimates from a player model, rounded to 2 decimals.
+   */
+  readonly playerWin: number;
+  readonly playerPar: number;
+  /** 1 (gentle) – 3 (tricky), from playerWin: ≥ 0.8, ≥ 0.6, below. */
   readonly difficulty: 1 | 2 | 3;
 }
 

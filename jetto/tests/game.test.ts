@@ -17,7 +17,7 @@ const puzzle: Puzzle = {
   maxFlights: 5,
   rangeKm: 7000,
   constraints: [{ t: "equator" }, { t: "continent", v: "Asia" }, { t: "noLandBorders" }, { t: "hemisphere", v: "northern" }],
-  validation: { parFlights: 3, parKm: 15000, winningRoutes: 10, openers: 8, winningOpeners: 4, solvableWithFamous: true, difficulty: 2 },
+  validation: { parFlights: 3, parKm: 15000, winningRoutes: 10, openers: 8, winningOpeners: 4, solvableWithFamous: true, playerWin: 0.7, playerPar: 0.4, difficulty: 2 },
 };
 const T = 1_700_000_000_000;
 
@@ -135,7 +135,7 @@ describe("scoring", () => {
     expect(gradeFor(2, 3)).toBe("Captain");
   });
   it("a win always outranks a loss; then flights, distance, mistakes", () => {
-    const base = { maxFlights: 5, efficiency: 0.5, remainingKm: 0, invalidAttempts: 0, grade: null, parFlights: 3 };
+    const base = { maxFlights: 5, efficiency: 0.5, remainingKm: 0, invalidAttempts: 0, holds: 0, grade: null, parFlights: 3 };
     const win4 = { ...base, won: true, flights: 4, km: 15000 };
     const win3far = { ...base, won: true, flights: 3, km: 20000 };
     const win3near = { ...base, won: true, flights: 3, km: 16000 };

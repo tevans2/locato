@@ -24,6 +24,7 @@ export type EventName =
   | "best_route_revealed"
   | "hint_used"
   | "map_country_picked"
+  | "flight_held"
   | "locato_cross_promotion_clicked";
 
 type Props = Record<string, string | number | boolean | null>;

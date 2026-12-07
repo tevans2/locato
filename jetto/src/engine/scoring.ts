@@ -1,4 +1,4 @@
-import { flightsUsed, kmFlown, kmToDestination, type GameState } from "./game";
+import { flightsUsed, holdsUsed, kmFlown, kmToDestination, type GameState } from "./game";
 import { distanceKm } from "./geo";
 import type { Puzzle } from "./types";
 
@@ -14,6 +14,8 @@ export interface Summary {
   /** If not won: how far the plane ended from the destination. */
   readonly remainingKm: number;
   readonly invalidAttempts: number;
+  /** Flights spent holding position (skipped questions); they count toward `flights`. */
+  readonly holds: number;
   readonly grade: Grade | null;
   readonly parFlights: number;
 }
@@ -52,6 +54,7 @@ export function summarize(s: GameState, p: Puzzle): Summary {
     efficiency: routeEfficiency(p, km),
     remainingKm: won ? 0 : Math.round(kmToDestination(s, p)),
     invalidAttempts: s.invalidAttempts,
+    holds: holdsUsed(s),
     grade: won ? gradeFor(flights, p.validation.parFlights) : null,
     parFlights: p.validation.parFlights,
   };
