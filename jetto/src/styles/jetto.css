@@ -1250,3 +1250,244 @@ a {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------- v1.1 play-experience additions ---------- */
+
+/* Capitals the plane can reach from here glow; the rest recede. */
+.capital-dots.reach {
+  stroke: var(--sunset);
+  stroke-width: 5px;
+  opacity: 1;
+}
+.capitals.far .capital-dots.reach {
+  stroke-width: 3.5px;
+}
+.capitals.reach-on .capital-dots:not(.reach) {
+  opacity: 0.4;
+}
+.capitals.reach-on.far .capital-dots:not(.reach) {
+  opacity: 0.3;
+}
+
+/* A rejected answer, marked where it is on the map. */
+.reject-line {
+  stroke: var(--alert);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.reject-bg {
+  fill: var(--alert);
+  stroke: var(--paper);
+  stroke-width: 1.6;
+}
+.reject-x {
+  stroke: var(--paper);
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+}
+.reject-label {
+  fill: #ffb3a3;
+}
+.reject-mark {
+  animation: pop 0.35s ease-out;
+  transform-box: fill-box;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Question bar on the map: the current and next question stay in view. */
+.map-q {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 62px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: rgba(13, 34, 50, 0.82);
+  border: 1px solid rgba(249, 243, 232, 0.14);
+  font-size: 13px;
+  line-height: 1.25;
+  pointer-events: none;
+  z-index: 2;
+  width: fit-content;
+  max-width: calc(100% - 62px);
+}
+.map-q[hidden] {
+  display: none;
+}
+.map-q .q-k {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.map-q b {
+  color: var(--sunset);
+  font-weight: 700;
+}
+.map-q .q-next {
+  color: var(--muted);
+  font-size: 12px;
+  flex-basis: 100%;
+}
+
+/* Tap-a-country card. */
+.pick {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  z-index: 4;
+}
+.pick[hidden] {
+  display: none;
+}
+.pick-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pick-info b {
+  font-family: var(--display);
+  font-size: 17px;
+}
+.pick-info span {
+  font-size: 13px;
+  color: #4d6676;
+}
+.pick-info em {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.pick-info em.good {
+  color: var(--ocean-ink);
+}
+.pick-info em.bad {
+  color: var(--alert-ink);
+}
+.pick .go {
+  min-height: 44px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+.pick .go:disabled {
+  opacity: 0.45;
+}
+.pick-x {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 10px;
+}
+
+/* Streak badge, completed-daily tick, daily line, hints. */
+.icon {
+  position: relative;
+}
+.badge {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--sunset);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+.badge[hidden] {
+  display: none;
+}
+.mode[data-done]::after {
+  content: "✓";
+  margin-left: 5px;
+  color: var(--ocean);
+}
+.mode[aria-pressed="true"][data-done]::after {
+  color: var(--ocean-ink);
+}
+.dailyline {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #4d6676;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.dailyline .linkish {
+  min-height: 32px;
+  padding: 0;
+  font-size: 13px;
+}
+.hintbox {
+  margin-top: 2px;
+}
+.hintbox .linkish {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  min-height: 40px;
+  padding: 4px 0;
+}
+.hintbox .ico {
+  width: 18px;
+  height: 18px;
+}
+.hint-text {
+  margin: 0 0 6px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(246, 187, 101, 0.22);
+  font-size: 14px;
+}
+.hint-text:empty {
+  display: none;
+}
+@media (max-height: 560px) {
+  .map-q .q-next,
+  .dailyline {
+    display: none;
+  }
+}
+.linkish.inline {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+}

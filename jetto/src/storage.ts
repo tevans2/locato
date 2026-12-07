@@ -14,6 +14,10 @@ export interface Settings {
   readonly skipAnimations: boolean;
   readonly showRange: boolean;
   readonly seenHelp: boolean;
+  /** A short vibration on landings and wrong answers (where the device supports it). */
+  readonly haptics: boolean;
+  /** Soft synthesised sounds. Off unless the player turns them on. */
+  readonly sound: boolean;
 }
 
 export interface FreeGame {
@@ -32,7 +36,7 @@ const DEFAULTS = (): Persisted => ({
   daily: {},
   free: null,
   stats: EMPTY_STATS,
-  settings: { skipAnimations: false, showRange: true, seenHelp: false },
+  settings: { skipAnimations: false, showRange: true, seenHelp: false, haptics: true, sound: false },
 });
 
 let memory: Persisted | null = null;

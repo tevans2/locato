@@ -39,6 +39,8 @@ export interface GameState {
   readonly invalidAttempts: number;
   /** Right answers that were out of range (not counted as wrong). */
   readonly outOfRangeAttempts: number;
+  /** Hints taken. Free for scoring, but recorded. Absent in games saved before hints existed. */
+  readonly hints?: number;
   readonly startedAt: number;
   readonly completedAt: number | null;
 }
@@ -57,6 +59,7 @@ export function startGame(puzzle: Puzzle, mode: GameMode, now: number): GameStat
     flights: [],
     invalidAttempts: 0,
     outOfRangeAttempts: 0,
+    hints: 0,
     startedAt: now,
     completedAt: null,
   };
@@ -155,3 +158,6 @@ export function isCompatible(saved: unknown, p: Puzzle): saved is GameState {
   const s = saved as Partial<GameState> | null;
   return !!s && s.version === STATE_VERSION && s.puzzleId === p.id && s.sig === puzzleSig(p) && Array.isArray(s.flights) && !!s.position && typeof s.status === "string";
 }
+
+export const hintsTaken = (s: GameState): number => s.hints ?? 0;
+export const withHint = (s: GameState): GameState => ({ ...s, hints: hintsTaken(s) + 1 });

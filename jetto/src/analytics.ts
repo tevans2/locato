@@ -22,6 +22,8 @@ export type EventName =
   | "practice_replayed"
   | "daily_game_resumed"
   | "best_route_revealed"
+  | "hint_used"
+  | "map_country_picked"
   | "locato_cross_promotion_clicked";
 
 type Props = Record<string, string | number | boolean | null>;

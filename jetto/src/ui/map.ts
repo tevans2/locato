@@ -1,6 +1,6 @@
 import mapData from "../data/map.json";
 import { COUNTRY_BY_CODE } from "../engine/countries";
-import { arcPoints, destinationPoint, nearestLng, type LatLng } from "../engine/geo";
+import { arcPoints, destinationPoint, distanceKm, nearestLng, type LatLng } from "../engine/geo";
 import type { Flight, GameState } from "../engine/game";
 import { projectMiller, WORLD_BOTTOM, WORLD_TOP, WORLD_WIDTH } from "../engine/projection";
 import type { Puzzle } from "../engine/types";
@@ -42,6 +42,9 @@ export class FlightMap {
   private readonly trail: SVGPathElement;
   private readonly label: HTMLDivElement;
   private capitals!: SVGGElement;
+  private reach!: SVGPathElement;
+  private reject!: SVGGElement;
+  private lastTap = { t: 0, x: 0, y: 0 };
 
   private view: View = { cx: 0, cy: 0, w: 200 };
   private pixelWidth = 1;
@@ -88,6 +91,7 @@ export class FlightMap {
     this.rangeRing = el("path", { class: "range-ring" }, this.overlay);
     this.routes = el("g", { class: "routes" }, this.overlay);
     this.trail = el("path", { class: "trail" }, this.overlay);
+    this.reject = el("g", { class: "reject" }, this.overlay);
     this.markers = el("g", { class: "markers" }, this.overlay);
     this.plane = el("g", { class: "plane", visibility: "hidden" }, this.overlay);
     el("path", { class: "plane-body", d: "M0,-12 C1.2,-12 2,-10 2,-8 L2,-3 L11,2 L11,4.5 L2,2.5 L2,8 L5,10 L5,12 L0,11 L-5,12 L-5,10 L-2,8 L-2,2.5 L-11,4.5 L-11,2 L-2,-3 L-2,-8 C-2,-10 -1.2,-12 0,-12 Z" }, this.plane);
@@ -113,6 +117,7 @@ export class FlightMap {
   setShowRange(show: boolean): void {
     this.showRange = show;
     this.drawRange();
+    this.drawReach();
   }
 
   /** Redraw the whole static scene for a game state (no animation). */
@@ -186,6 +191,18 @@ export class FlightMap {
     this.fit(animated);
   }
 
+  /** Zoom around a screen point, so the thing under your finger stays put. */
+  zoomAt(clientX: number, clientY: number, factor: number): void {
+    this.auto = false;
+    const r = this.host.getBoundingClientRect();
+    const k = this.unit();
+    const w = this.clampW(this.view.w / factor);
+    const px = clientX - r.left - r.width / 2;
+    const py = clientY - r.top - r.height / 2;
+    const k2 = w / this.pixelWidth;
+    this.setView({ cx: this.view.cx + px * (k - k2), cy: this.view.cy + py * (k - k2), w });
+  }
+
   zoomBy(factor: number): void {
     this.auto = false;
     this.setView({ ...this.view, w: this.clampW(this.view.w / factor) });
@@ -216,7 +233,9 @@ export class FlightMap {
     for (const s of stops) this.marker(s.p, "stop", s.label);
     this.marker(this.destination, "destination", puzzle.destination.code);
     this.marker(this.current, "current", this.track.length ? state.flights.at(-1)!.to.label : puzzle.start.code, true);
+    this.reject.replaceChildren();
     this.drawRange();
+    this.drawReach();
     this.applyScale();
     this.placePlane();
   }
@@ -271,11 +290,56 @@ export class FlightMap {
       }
     }
     el("path", { class: "capital-dots", d }, group);
+    this.reach = el("path", { class: "capital-dots reach" }, group);
     this.capitals = group;
   }
 
   private pathOf(points: LatLng[]): string {
     return "M" + points.map(project).map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L");
+  }
+
+  /** Brighten the capitals the plane can reach from here, so range is something you can see. */
+  private drawReach(): void {
+    const on = !!this.puzzle && this.showRange;
+    this.capitals.classList.toggle("reach-on", on);
+    if (!on) {
+      this.reach.setAttribute("d", "");
+      return;
+    }
+    let d = "";
+    for (const c of COUNTRY_BY_CODE.values()) {
+      if (c.code === this.puzzle!.start.countryCode && this.track.length === 0) continue;
+      if (distanceKm(this.current, c) > this.puzzle!.rangeKm) continue;
+      const [x, y] = projectMiller(c.lat, c.lng);
+      for (const copy of COPIES) d += `M${(x + copy * WORLD_WIDTH).toFixed(2)} ${y.toFixed(2)}h0`;
+    }
+    this.reach.setAttribute("d", d);
+  }
+
+  /**
+   * Show a rejected answer: a red cross on its capital, plus a dashed line when it was simply too far.
+   * Cleared by the next redraw. Pans out to include it when it is off-screen.
+   */
+  showReject(countryCode: string, kind: "wrong" | "far"): void {
+    const c = COUNTRY_BY_CODE.get(countryCode);
+    if (!c || !this.puzzle) return;
+    this.reject.replaceChildren();
+    const at = { lat: c.lat, lng: nearestLng(c.lng, this.current.lng) };
+    const [x, y] = project(at);
+    if (kind === "far") {
+      const [cx, cy] = project(this.current);
+      el("line", { class: "reject-line", x1: cx, y1: cy, x2: x, y2: y }, this.reject);
+    }
+    const g = el("g", { class: `marker reject-mark ${kind}`, "data-x": x, "data-y": y }, this.reject);
+    el("circle", { class: "reject-bg", r: 8 }, g);
+    el("path", { class: "reject-x", d: "M-3.5 -3.5L3.5 3.5M3.5 -3.5L-3.5 3.5" }, g);
+    const t = el("text", { class: "marker-label reject-label", x: 12, y: 4 }, g);
+    t.textContent = c.name;
+    this.applyScale();
+    const w = this.view.w;
+    const hh = (w * this.pixelHeight) / this.pixelWidth;
+    const inside = Math.abs(x - this.view.cx) < w / 2 - 6 && Math.abs(y - this.view.cy) < hh / 2 - 6;
+    if (!inside) void this.animateViewTo(this.boundsView([this.current, this.destination, at]), 500);
   }
 
   private drawRange(): void {
@@ -327,7 +391,7 @@ export class FlightMap {
 
   private applyScale(): void {
     const k = this.unit();
-    this.markers.querySelectorAll<SVGGElement>(".marker").forEach((g) => {
+    this.overlay.querySelectorAll<SVGGElement>(".marker").forEach((g) => {
       g.setAttribute("transform", `translate(${g.dataset.x} ${g.dataset.y}) scale(${k})`);
     });
     if (this.plane.classList.contains("parked")) {
@@ -412,10 +476,7 @@ export class FlightMap {
       } else if (pointers.size === 2) {
         const [a, b] = [...pointers.values()];
         const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-        if (pinch) {
-          this.auto = false;
-          this.setView({ ...this.view, w: this.clampW(this.view.w * (pinch / dist)) });
-        }
+        if (pinch) this.zoomAt((a!.x + b!.x) / 2, (a!.y + b!.y) / 2, dist / pinch);
         pinch = dist;
         moved = 99;
       }
@@ -432,14 +493,20 @@ export class FlightMap {
       "wheel",
       (e) => {
         e.preventDefault();
-        this.auto = false;
-        this.setView({ ...this.view, w: this.clampW(this.view.w * Math.exp(e.deltaY * 0.0015)) });
+        this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
       },
       { passive: false },
     );
   }
 
   private tap(e: PointerEvent): void {
+    const now = performance.now();
+    const dbl = now - this.lastTap.t < 320 && Math.hypot(e.clientX - this.lastTap.x, e.clientY - this.lastTap.y) < 30;
+    this.lastTap = { t: dbl ? 0 : now, x: e.clientX, y: e.clientY };
+    if (dbl) {
+      this.zoomAt(e.clientX, e.clientY, 2);
+      return;
+    }
     const target = document.elementFromPoint(e.clientX, e.clientY);
     const code = target instanceof SVGElement ? target.getAttribute("data-code") : null;
     if (!code) return;

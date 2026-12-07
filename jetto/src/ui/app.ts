@@ -1,11 +1,12 @@
 import { sessionSeconds, track } from "../analytics";
 import { describe as describeConstraint, short as shortConstraint } from "../engine/constraints";
 import { COUNTRY_BY_CODE, exactMatch, suggest } from "../engine/countries";
+import { hintFor } from "../engine/hints";
 import { dailyIndex, dailyNumber, formatCountdown, msUntilNextUtcMidnight, utcDateKey } from "../engine/daily";
 import { puzzleFromSeed } from "../engine/generator";
 import { solve } from "../engine/solver";
 import {
-  canFlyDirect, commitCountry, commitDirect, contextFor, currentConstraintIndex, flightsRemaining, isCompatible, kmToDestination, previewKm, startGame,
+  canFlyDirect, commitCountry, commitDirect, contextFor, currentConstraintIndex, flightsRemaining, hintsTaken, isCompatible, kmToDestination, previewKm, startGame, withHint,
   type CommitResult, type GameMode, type GameState,
 } from "../engine/game";
 import { formatKm } from "../engine/geo";
@@ -16,6 +17,7 @@ import type { Country, Puzzle } from "../engine/types";
 import { load, save } from "../storage";
 import daily from "../data/daily.json";
 import { FlightMap } from "./map";
+import { cue, type Cue } from "./feedback";
 import { ensureFonts, passBlob, renderPass } from "./pass";
 
 const DAILY = daily as unknown as Puzzle[];
@@ -42,6 +44,8 @@ export class App {
   private suggestions: Country[] = [];
   private countdownTimer = 0;
   private revealRoute = false;
+  private hintLevel = 0;
+  private picked: string | null = null;
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -56,7 +60,7 @@ export class App {
           <button type="button" class="mode" data-mode="free" aria-pressed="false">Free<span class="long"> Flight</span></button>
         </div>
         <div class="icons">
-          <button type="button" class="icon" data-act="stats" aria-label="Statistics">${icon("stats")}</button>
+          <button type="button" class="icon" data-act="stats" aria-label="Statistics">${icon("stats")}<span class="badge" id="streak-badge" hidden></span></button>
           <button type="button" class="icon" data-act="help" aria-label="How to play">${icon("help")}</button>
           <button type="button" class="icon" data-act="settings" aria-label="Settings">${icon("gear")}</button>
         </div>
@@ -65,6 +69,8 @@ export class App {
       <main class="stage">
         <div class="map-wrap">
           <div class="map-host" id="map"></div>
+          <div class="map-q" id="quest" aria-hidden="true"></div>
+          <div class="pick" id="pick" role="group" aria-label="Fly to this country" hidden></div>
           <div class="map-tools">
             <button type="button" class="tool" data-act="range" aria-pressed="true" title="Show flight range">${icon("ring")}<span>Range</span></button>
             <button type="button" class="tool" data-act="recenter" title="Recentre map" aria-label="Recentre map">${icon("target")}</button>
@@ -77,7 +83,7 @@ export class App {
       <div class="sr-only" id="announce" role="status" aria-live="polite"></div>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 
-    this.map = new FlightMap($(this.root, "#map"));
+    this.map = new FlightMap($(this.root, "#map"), (code) => this.pick(code));
     this.map.setShowRange(this.persisted.settings.showRange);
     $(this.root, '[data-act="range"]').setAttribute("aria-pressed", String(this.persisted.settings.showRange));
 
@@ -149,6 +155,7 @@ export class App {
   private afterLoad(): void {
     this.revealRoute = false;
     this.selected = null;
+    this.hintLevel = 0;
     this.root.querySelectorAll<HTMLButtonElement>(".mode").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === this.mode)));
     this.render(false);
   }
@@ -165,8 +172,11 @@ export class App {
   // ---- rendering --------------------------------------------------------------------------------------
 
   private render(animateView: boolean): void {
+    this.hidePick();
     this.renderJourney();
+    this.renderQuest();
     this.renderPanel();
+    this.renderChrome();
     this.map.setState(this.puzzle, this.state, animateView);
   }
 
@@ -199,6 +209,47 @@ export class App {
           <span class="num">${s.status === "won" ? "0 km" : formatKm(remaining)}</span>
         </div>
       </div>`;
+  }
+
+  /** A compact "what am I answering" bar on the map, so the question is never off-screen. */
+  private renderQuest(): void {
+    const bar = $(this.root, "#quest");
+    const p = this.puzzle;
+    const s = this.state;
+    if (s.status !== "playing") {
+      bar.innerHTML = "";
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    const idx = currentConstraintIndex(s, p);
+    const now = idx === null ? `Final flight: direct to ${p.destination.city}` : shortConstraint(p.constraints[idx]!, COUNTRY_BY_CODE);
+    const nextIdx = s.flights.length + 1;
+    const next = idx === null ? "" : nextIdx >= p.maxFlights - 1 ? `then direct to ${p.destination.code}` : `then ${shortConstraint(p.constraints[nextIdx]!, COUNTRY_BY_CODE).toLowerCase()}`;
+    bar.innerHTML = `<span class="q-k">Flight ${s.flights.length + 1}/${p.maxFlights}</span><b>${esc(now)}</b>${next ? `<span class="q-next">${esc(next)}</span>` : ""}`;
+  }
+
+  /** Streak badge on the stats icon and a tick on the Daily tab once today's flight is done. */
+  private renderChrome(): void {
+    const today = utcDateKey(Date.now());
+    const streak = activeStreak(this.persisted.stats, today);
+    const badge = $(this.root, "#streak-badge");
+    badge.hidden = streak < 1;
+    badge.textContent = String(streak);
+    $(this.root, ".icon[data-act=\"stats\"]").setAttribute("aria-label", streak > 0 ? `Statistics. ${streak} day streak` : "Statistics");
+    const todays = this.persisted.daily[today];
+    $(this.root, '.mode[data-mode="daily"]').toggleAttribute("data-done", !!todays && todays.status !== "playing");
+  }
+
+  /** In Free Flight: a nudge back to the daily, or the countdown to the next one. */
+  private dailyLineHtml(): string {
+    if (this.mode !== "free") return "";
+    const today = utcDateKey(Date.now());
+    const d = this.persisted.daily[today];
+    const streak = activeStreak(this.persisted.stats, today);
+    const streakText = streak > 0 ? ` · ${streak}-day streak` : "";
+    if (d && d.status !== "playing") return `<p class="dailyline">Daily flown${streakText} · next in <b id="countdown" class="mono">${formatCountdown(msUntilNextUtcMidnight(Date.now()))}</b></p>`;
+    return `<p class="dailyline">Today's daily is waiting${streakText} <button type="button" class="linkish" data-act="to-daily">Play it</button></p>`;
   }
 
   private renderPanel(): void {
@@ -235,13 +286,14 @@ export class App {
         </form>
         <div class="preview" id="preview" aria-live="polite"></div>
         <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+        <div class="hintbox"><button type="button" class="linkish" data-act="hint">${icon("bulb")}<span id="hint-label">Need a hint?</span></button><p id="hint-text" class="hint-text" role="status" aria-live="polite"></p></div>
         ${
           direct
             ? `<button type="button" class="go direct" data-act="direct">${icon("bolt")}Fly direct to ${esc(p.destination.city)} · ${formatKm(kmToDestination(s, p))}<small>${esc(p.destination.city)} is in range. No question needed.</small></button>`
             : ""
         }`;
     }
-    panel.innerHTML = `${head}${body}${this.itineraryHtml()}`;
+    panel.innerHTML = `${this.dailyLineHtml()}${head}${body}${this.itineraryHtml()}`;
     if (idx !== null) this.bindAnswer();
   }
 
@@ -268,9 +320,10 @@ export class App {
     const sum = summarize(this.state, this.puzzle);
     const daily = this.mode === "daily";
     panel.innerHTML = `
+      ${this.dailyLineHtml()}
       <div class="flightno"><span>${daily ? `Daily #${three(dailyNumber(this.dateKey))}` : "Free Flight"}</span><span class="range ${sum.won ? "good" : "bad"}">${sum.won ? "Destination reached" : "Short of destination"}</span></div>
       <h2 class="question">${sum.won ? `You made it to ${esc(this.puzzle.destination.city)}${sum.grade ? ` as ${esc(sum.grade)}` : ""}.` : `You ended ${formatKm(sum.remainingKm)} from ${esc(this.puzzle.destination.city)}.`}</h2>
-      <p class="hint">${sum.won ? `${sum.flights} of ${sum.maxFlights} flights · ${formatKm(sum.km)}${sum.efficiency !== null ? ` · ${Math.round(sum.efficiency * 100)}% route efficiency` : ""}` : `The shortest route needed ${sum.parFlights} ${sum.parFlights === 1 ? "flight" : "flights"}; you used ${sum.flights}. ${daily ? "A new route arrives tomorrow." : "Another route is one tap away."}`}</p>
+      <p class="hint">${sum.won ? `${sum.flights} of ${sum.maxFlights} flights · ${formatKm(sum.km)}${sum.efficiency !== null ? ` · ${Math.round(sum.efficiency * 100)}% route efficiency` : ""}${hintsTaken(this.state) ? ` · ${hintsTaken(this.state)} ${hintsTaken(this.state) === 1 ? "hint" : "hints"}` : ""}` : `The shortest route needed ${sum.parFlights} ${sum.parFlights === 1 ? "flight" : "flights"}; you used ${sum.flights}. ${daily ? "A new route arrives tomorrow." : "Another route is one tap away."}`}</p>
       <div class="finish-actions">
         <button type="button" class="go primary" data-act="result">View boarding pass</button>
         <button type="button" class="go" data-act="${daily ? "to-free" : "new-free"}">${daily ? "Play Free Flight" : "Another flight"}</button>
@@ -420,9 +473,13 @@ export class App {
       if (e.kind === "wrong") {
         track("invalid_answer_submitted", { puzzle: this.puzzle.id, flight: this.state.flights.length + 1, mode: this.mode });
         this.feedback(`${e.reason} No flight used.`, "bad");
+        if (country) this.map.showReject(country.code, "wrong");
+        this.cue("wrong");
       } else if (e.kind === "outOfRange") {
         track("flight_out_of_range", { puzzle: this.puzzle.id, flight: this.state.flights.length + 1, mode: this.mode });
         this.feedback(`${country ? `${country.name} qualifies, but it` : "That"} is ${formatKm(e.km)} away: ${formatKm(e.over)} beyond your ${formatKm(this.puzzle.rangeKm)} range. No flight used.`, "warn");
+        if (country) this.map.showReject(country.code, "far");
+        this.cue("far");
       } else if (e.kind === "here" || e.kind === "directOnly") {
         this.feedback(e.reason, "warn");
       }
@@ -449,6 +506,8 @@ export class App {
           : `Landed in ${result.flight.to.label}. ${left} ${left === 1 ? "flight" : "flights"} left, ${formatKm(kmToDestination(this.state, this.puzzle))} to ${this.puzzle.destination.city}.`,
     );
     this.busy = false;
+    this.hintLevel = 0;
+    this.cue(this.state.status === "won" ? "win" : this.state.status === "lost" ? "lose" : "land");
     if (this.state.status !== "playing") this.onFinished();
     else if (!window.matchMedia("(pointer: coarse)").matches) this.root.querySelector<HTMLInputElement>("#answer")?.focus({ preventScroll: true });
   }
@@ -457,6 +516,7 @@ export class App {
     const summary = summarize(this.state, this.puzzle);
     save((p) => (p.stats = recordResult(p.stats, this.mode, this.dateKey, summary)));
     this.persisted = load();
+    this.renderChrome();
     track("game_completed", { puzzle: this.puzzle.id, mode: this.mode, won: summary.won, flights: summary.flights, duration_s: Math.round(((this.state.completedAt ?? Date.now()) - this.state.startedAt) / 1000), session_s: sessionSeconds() });
     track(summary.won ? "game_won" : "game_lost", { puzzle: this.puzzle.id, mode: this.mode, flights: summary.flights });
     window.setTimeout(() => void this.openResult(), this.skipAnimations ? 150 : 700);
@@ -478,6 +538,10 @@ export class App {
       case "result": return void this.openResult();
       case "best": return this.showBestRoute();
       case "to-free": return this.loadFree();
+      case "to-daily": return this.busy ? undefined : this.loadDaily();
+      case "hint": return this.takeHint();
+      case "pick-go": return void this.pickGo();
+      case "pick-x": return this.hidePick();
       case "new-free": return this.loadFree(undefined, true);
       case "stats": return this.openStats();
       case "help": return this.openHelp(false);
@@ -546,8 +610,13 @@ export class App {
          ${cell(s.bestEfficiency === null ? "—" : `${Math.round(s.bestEfficiency * 100)}%`, "Best efficiency")}
        </div>
        <p class="fine">Free Flight: ${s.freeWon} reached of ${s.freePlayed} flown. Your streak counts each UTC day you complete the daily. Stats live on this device.</p>
-       <p class="fine from"><a href="https://locato.quest" data-promo>From the creator of Locato →</a></p>`,
+       <p class="fine from"><a href="https://locato.quest" data-promo>From the creator of Locato →</a> · <button type="button" class="linkish inline" data-settings>Settings</button></p>`,
     ).addEventListener("click", (e) => {
+      const d = e.currentTarget as HTMLDialogElement;
+      if ((e.target as HTMLElement).closest("[data-settings]")) {
+        d.close();
+        this.openSettings();
+      }
       if ((e.target as HTMLElement).closest("[data-promo]")) track("locato_cross_promotion_clicked", { from: "stats" });
     });
   }
@@ -565,9 +634,16 @@ export class App {
       "Settings",
       `<h2>Settings</h2>
        <label class="check"><input type="checkbox" id="set-skip" ${s.skipAnimations ? "checked" : ""}/><span><b>Skip flight animations</b><small>Planes jump straight to their destination. Always on if your device asks for reduced motion.</small></span></label>
+       <label class="check"><input type="checkbox" id="set-haptics" ${s.haptics ? "checked" : ""}/><span><b>Vibration</b><small>A short buzz when you land or answer wrongly, on devices that support it.</small></span></label>
+       <label class="check"><input type="checkbox" id="set-sound" ${s.sound ? "checked" : ""}/><span><b>Sound effects</b><small>Soft tones for landings, wrong answers and arrivals.</small></span></label>
        <label class="check"><input type="checkbox" id="set-optout" ${optedOut ? "checked" : ""}/><span><b>Don't share anonymous usage data</b><small>Jetto counts visits and finished games, never who you are. See the privacy page.</small></span></label>`,
     );
     $<HTMLInputElement>(d, "#set-skip").addEventListener("change", (e) => save((p) => (p.settings = { ...p.settings, skipAnimations: (e.target as HTMLInputElement).checked })));
+    $<HTMLInputElement>(d, "#set-haptics").addEventListener("change", (e) => save((p) => (p.settings = { ...p.settings, haptics: (e.target as HTMLInputElement).checked })));
+    $<HTMLInputElement>(d, "#set-sound").addEventListener("change", (e) => {
+      save((p) => (p.settings = { ...p.settings, sound: (e.target as HTMLInputElement).checked }));
+      if ((e.target as HTMLInputElement).checked) cue("land", { haptics: false, sound: true });
+    });
     $<HTMLInputElement>(d, "#set-optout").addEventListener("change", (e) => {
       try {
         if ((e.target as HTMLInputElement).checked) localStorage.setItem("jetto.analytics.optout", "1");
@@ -672,6 +748,71 @@ export class App {
     }
   }
 
+  // ---- tap a country on the map to fly there -----------------------------------------------------------
+
+  /** A map tap: offer a "fly there" card with the distance. It never says whether the answer is right. */
+  private pick(code: string): void {
+    const s = this.state;
+    const p = this.puzzle;
+    const c = COUNTRY_BY_CODE.get(code);
+    if (!c || this.busy || s.status !== "playing") return this.hidePick();
+    const toDestination = code === p.destination.countryCode && canFlyDirect(s, p);
+    const idx = currentConstraintIndex(s, p);
+    if (code === s.position.countryCode || (idx === null && !toDestination)) return this.hidePick();
+    const km = toDestination ? kmToDestination(s, p) : previewKm(s, code)!;
+    const over = km - p.rangeKm;
+    this.picked = toDestination ? "direct" : code;
+    const card = $(this.root, "#pick");
+    card.innerHTML = `
+      <div class="pick-info"><b>${esc(c.name)}</b><span>${toDestination ? `Fly direct to ${esc(p.destination.city)}` : esc(c.capital)} · ${formatKm(km)}</span>
+      <em class="${over > 0 ? "bad" : "good"}">${over > 0 ? `✕ Out of range by ${formatKm(over)}` : "✓ In range"}</em></div>
+      <button type="button" class="go primary" data-act="pick-go" ${over > 0 ? "disabled" : ""}>Fly here</button>
+      <button type="button" class="pick-x" data-act="pick-x" aria-label="Dismiss">${icon("x")}</button>`;
+    card.hidden = false;
+    track("map_country_picked", { puzzle: this.puzzle.id, mode: this.mode });
+  }
+
+  private hidePick(): void {
+    this.picked = null;
+    const card = this.root.querySelector<HTMLElement>("#pick");
+    if (card) card.hidden = true;
+  }
+
+  private async pickGo(): Promise<void> {
+    const target = this.picked;
+    this.hidePick();
+    if (!target) return;
+    if (target === "direct") return this.flyDirect();
+    const c = COUNTRY_BY_CODE.get(target);
+    if (!c) return;
+    this.selected = c;
+    const input = this.root.querySelector<HTMLInputElement>("#answer");
+    if (input) input.value = c.name;
+    await this.submit(c.name);
+  }
+
+  // ---- hints ------------------------------------------------------------------------------------------
+
+  private takeHint(): void {
+    if (this.busy || this.state.status !== "playing") return;
+    const hint = hintFor(this.state, this.puzzle, this.hintLevel + 1);
+    if (!hint) return;
+    if (hint.level > this.hintLevel) {
+      this.hintLevel = hint.level;
+      this.state = withHint(this.state);
+      this.persist();
+      track("hint_used", { puzzle: this.puzzle.id, flight: this.state.flights.length + 1, level: hint.level, mode: this.mode });
+    }
+    $(this.root, "#hint-text").textContent = hint.text;
+    $(this.root, "#hint-label").textContent = hint.more ? "Another hint?" : "Hint shown";
+    this.announce(hint.text);
+  }
+
+  private cue(kind: Cue): void {
+    const s = this.persisted.settings;
+    cue(kind, { haptics: s.haptics, sound: s.sound });
+  }
+
   // ---- small helpers ----------------------------------------------------------------------------------
 
   private announce(text: string): void {
@@ -698,6 +839,7 @@ function icon(name: string): string {
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   };
   return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? ""}</svg>`;

@@ -36,6 +36,8 @@ Open `/?seed=anything` for a reproducible Free Flight (`?seed=` resumes the same
 
 **Modes.** *Daily Flight*: one shared puzzle per UTC day (rolls over at 00:00 UTC), one official attempt, resumable, streak-tracked. *Free Flight*: unlimited puzzles, generated and validated in the browser from a random seed.
 
+**Play aids.** Every capital is a dot; those within range glow amber (the Range toggle switches this off). A question bar on the map keeps the current and next question in view. Tap any country to get a "Fly here" card with its distance and range status, never whether the answer is right. A rejected answer is marked on the map (a cross, plus a dashed line if it was merely too far). *Hints* are free, counted (`state.hints`, `hint_used` event, shown on the result) and graded: level 1 names the region of a best next stop, level 2 adds its first letter; they are solved from the plane's current position (`solve(..., { from })`) and never name the country. Double-tap or pinch zooms around the point under your fingers. Vibration (on by default where supported) and synthesised sound effects (off by default) are in Settings, reachable from the stats dialog on phones.
+
 ## Architecture
 
 Static, client-side, no backend. `src/engine/` is pure TypeScript with no DOM access; `src/ui/` is vanilla DOM + SVG.

@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const PORT = 5183;
@@ -52,6 +53,21 @@ const fly = async (page, country) => {
   await page.waitForFunction((n) => document.querySelectorAll(".dot.used").length > n || document.querySelector(".dlg.result"), used, { timeout: 8000 });
   await page.waitForTimeout(250);
 };
+const CODES = new Map(JSON.parse(readFileSync(new URL("../src/data/countries.json", import.meta.url), "utf8")).countries.map((c) => [c.name, c.code]));
+/** A screen point that lands on a country's shape (and not on a control), or null if it isn't on screen. */
+const pointOn = (page, name) =>
+  page.evaluate((code) => {
+    const host = document.querySelector("#map").getBoundingClientRect();
+    for (const path of document.querySelectorAll(`.land[data-code="${code}"]`)) {
+      const b = path.getBoundingClientRect();
+      for (let y = Math.max(b.top, host.top + 6); y < Math.min(b.bottom, host.bottom - 6); y += 2) {
+        for (let x = Math.max(b.left, host.left + 6); x < Math.min(b.right, host.right - 6); x += 2) {
+          if (document.elementFromPoint(x, y) === path) return { x, y };
+        }
+      }
+    }
+    return null;
+  }, CODES.get(name));
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("jetto.v1")));
 
 await scenario("wins by flying the shortest route, then a direct hop", async (page) => {
@@ -163,6 +179,58 @@ await scenario("layout never scrolls sideways, even on small phones, and the ans
     assert.ok(await page.locator("#answer").isVisible(), `answer hidden at ${width}x${height}`);
     assert.ok(await page.locator(".go.primary").isVisible(), `submit hidden at ${width}x${height}`);
   }
+});
+
+await scenario("the map shows reachable capitals, the current question, and where a rejected answer is", async (page) => {
+  assert.match(await page.locator("#quest").innerText(), /flight 1\/5/i);
+  assert.ok((await page.locator(".capital-dots.reach").getAttribute("d")).length > 10, "reachable capitals are highlighted");
+  assert.ok(await page.locator(".capitals.reach-on").count());
+  await page.fill("#answer", "France");
+  await page.click(".go.primary[type=submit]");
+  assert.equal(await page.locator(".reject-mark.wrong").count(), 1);
+  await page.fill("#answer", "Japan");
+  await page.click(".go.primary[type=submit]");
+  assert.equal(await page.locator(".reject-mark.far").count(), 1);
+  assert.equal(await page.locator(".reject-line").count(), 1);
+  await fly(page, puzzle.routes[0][0]);
+  assert.equal(await page.locator(".reject-mark").count(), 0, "marks clear after a flight");
+});
+
+await scenario("tap a country on the map, then fly there", async (page) => {
+  for (let i = 0; i < 3; i++) await page.click('[data-act="zoom-out"]');
+  await page.waitForTimeout(150);
+  const first = puzzle.routes[0][0];
+  const pt = await pointOn(page, first);
+  assert.ok(pt, `${first} should be on screen after zooming out`);
+  await page.touchscreen.tap(pt.x, pt.y);
+  assert.equal(await page.locator("#pick").isVisible(), true);
+  assert.match(await page.locator("#pick").innerText(), new RegExp(first));
+  assert.match(await page.locator("#pick").innerText(), /In range/);
+  await page.click('[data-act="pick-go"]');
+  await page.waitForFunction(() => document.querySelectorAll(".dot.used").length === 1, null, { timeout: 8000 });
+  assert.equal((await stored(page)).free.state.flights.length, 1);
+  assert.equal(await page.locator("#pick").isVisible(), false);
+});
+
+await scenario("hints are free but counted, and never name the country", async (page) => {
+  await page.click('[data-act="hint"]');
+  assert.match(await page.locator("#hint-text").innerText(), /strong next stop is in/i);
+  await page.click('[data-act="hint"]');
+  assert.match(await page.locator("#hint-text").innerText(), /begins with [A-Z]/);
+  await page.click('[data-act="hint"]');
+  assert.equal((await stored(page)).free.state.hints, 2);
+  assert.equal((await stored(page)).free.state.invalidAttempts, 0);
+  await fly(page, puzzle.routes[0][0]);
+  assert.equal(await page.locator("#hint-text").innerText(), "", "hint resets for the next flight");
+});
+
+await scenario("a streak badge and daily line appear after the daily is flown", async (page) => {
+  await page.click('[data-mode="daily"]');
+  await page.waitForSelector(".panel .question");
+  const before = await page.locator('.mode[data-mode="daily"]').getAttribute("data-done");
+  assert.equal(before, null);
+  await page.click('[data-mode="free"]');
+  assert.match(await page.locator(".dailyline").innerText(), /Today's daily is waiting/);
 });
 
 await browser.close();

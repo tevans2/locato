@@ -15,6 +15,8 @@ export interface SolvableDefinition {
 export interface SolveOptions {
   /** Restrict the countries a route may use (e.g. only well-known ones). */
   readonly allow?: (c: Country) => boolean;
+  /** Solve from mid-game: where the plane is now and how many flights have been used. */
+  readonly from?: { readonly lat: number; readonly lng: number; readonly countryCode: string; readonly step: number };
 }
 
 export interface SolveResult {
@@ -48,8 +50,9 @@ const LOST: Node = { flights: Infinity, km: Infinity, routes: 0 };
  * destination can be flown to directly whenever it is in range; the last flight must be direct.
  */
 export function solve(def: SolvableDefinition, options: SolveOptions = {}): SolveResult {
-  const startCountry = COUNTRY_BY_CODE.get(def.start.countryCode);
-  if (!startCountry) throw new Error(`Unknown start country ${def.start.countryCode}`);
+  const origin = options.from ?? { lat: def.start.lat, lng: def.start.lng, countryCode: def.start.countryCode, step: 0 };
+  const startCountry = COUNTRY_BY_CODE.get(origin.countryCode);
+  if (!startCountry) throw new Error(`Unknown start country ${origin.countryCode}`);
   const allowed = options.allow ? COUNTRIES.filter(options.allow) : COUNTRIES;
   const memo = new Map<string, Node>();
 
@@ -89,10 +92,10 @@ export function solve(def: SolvableDefinition, options: SolveOptions = {}): Solv
     return node;
   };
 
-  const startNode = best("START", def.start, startCountry, 0);
+  const startNode = best(options.from ? "FROM" : "START", origin, startCountry, origin.step);
 
   const bestRoute: string[] = [];
-  for (let step = 0, node = startNode; node.via && step < def.maxFlights; step++) {
+  for (let step = origin.step, node = startNode; node.via && step < def.maxFlights; step++) {
     bestRoute.push(node.via);
     const next = COUNTRY_BY_CODE.get(node.via)!;
     if (arrives(landing(next), def.destination)) break;
@@ -102,13 +105,13 @@ export function solve(def: SolvableDefinition, options: SolveOptions = {}): Solv
   const openers: string[] = [];
   const winningOpeners: string[] = [];
   const ctx = ctxFor(startCountry);
-  const first = def.constraints[0];
+  const first = def.constraints[origin.step];
   if (first && def.maxFlights >= 2) {
     for (const cand of allowed) {
       if (cand.code === startCountry.code || !test(first, cand, ctx)) continue;
-      if (distanceKm(def.start, landing(cand)) > def.rangeKm) continue;
+      if (distanceKm(origin, landing(cand)) > def.rangeKm) continue;
       openers.push(cand.code);
-      const wins = arrives(landing(cand), def.destination) || best(cand.code, landing(cand), cand, 1).routes > 0;
+      const wins = arrives(landing(cand), def.destination) || best(cand.code, landing(cand), cand, origin.step + 1).routes > 0;
       if (wins) winningOpeners.push(cand.code);
     }
   }
