@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locato Social & Site Report</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f5f2; --surface: #fcfcfb; --border: #e3e1dc; --grid: #ebe9e4;
+  --text: #0b0b0b; --text-2: #52514e; --muted: #7a7873;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --accent: #2a78d6; --warn-bg: #fff4e5; --warn: #8a4b00;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121211; --surface: #1a1a19; --border: #2e2d2b; --grid: #262624;
+    --text: #f0efec; --text-2: #c3c2b7; --muted: #8f8d86;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --accent: #3987e5; --warn-bg: #2a2013; --warn: #f0b860;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211; --surface: #1a1a19; --border: #2e2d2b; --grid: #262624;
+  --text: #f0efec; --text-2: #c3c2b7; --muted: #8f8d86;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --accent: #3987e5; --warn-bg: #2a2013; --warn: #f0b860;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 40px 16px 80px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+h2 { font-size: 22px; margin: 56px 0 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+h3 { font-size: 16px; margin: 28px 0 6px; }
+p, li { color: var(--text); max-width: 72ch; }
+.meta { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+.lead { font-size: 18px; }
+.muted { color: var(--text-2); font-size: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 24px 0; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.tile .n { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tile .l { color: var(--text-2); font-size: 13px; line-height: 1.35; }
+.tile .arrow { color: var(--muted); }
+.callout { background: var(--warn-bg); border-radius: 10px; padding: 14px 16px; margin: 20px 0; }
+.callout strong { color: var(--warn); }
+.findings { padding-left: 20px; }
+.findings li { margin: 10px 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin: 16px 0; }
+.card h3 { margin-top: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-2); margin: 4px 0 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--c); margin-right: 6px; vertical-align: -1px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--text-2); font-size: 11px; font-family: inherit; }
+svg .axis { stroke: var(--border); }
+svg .gridline { stroke: var(--grid); }
+.tw { overflow-x: auto; margin: 12px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--text-2); font-weight: 600; font-size: 13px; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rec { counter-reset: r; list-style: none; padding: 0; }
+.rec > li { counter-increment: r; position: relative; padding: 14px 16px 14px 52px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin: 10px 0; max-width: none; }
+.rec > li::before { content: counter(r); position: absolute; left: 16px; top: 13px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+.rec .why { color: var(--text-2); font-size: 14px; margin-top: 4px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.15); opacity: 0; transition: opacity .08s; z-index: 10; max-width: 260px; }
+#tip b { font-weight: 600; }
+code { font-size: 13px; background: var(--grid); padding: 1px 5px; border-radius: 4px; }
+details summary { cursor: pointer; color: var(--text-2); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Locato social &amp; site report</h1>
+<div class="meta">Covers 8–16 Nov 2026 (social) and 28 Oct–16 Nov 2026 (site). Generated 16 Nov 2026 from Buffer post metrics and the production analytics database.</div>
+
+<p class="lead">The videos are getting attention: <strong>36,883 views</strong> across 26 videos in nine days. They are <strong>not bringing people to the site</strong>, though. Only about 3 real visitors came from social, against 190 real visitors overall. The site's growth comes from Google and direct visits. Keeping players is the weakest step: only 24% of players come back on another day.</p>
+
+<div class="tiles">
+  <div class="tile"><div class="n">36,883</div><div class="l">video views<br>(TikTok, Instagram, YouTube)</div></div>
+  <div class="tile"><div class="n">57</div><div class="l">visits on the videos' <code>?ref=</code> links<br><span class="arrow">all 57 were link scanners, not people</span></div></div>
+  <div class="tile"><div class="n">≈3</div><div class="l">real visitors from social<br><span class="arrow">from the Instagram profile link; 1 played</span></div></div>
+  <div class="tile"><div class="n">190</div><div class="l">real site visitors since 28 Oct<br><span class="arrow">86 played a game, 8 signed up</span></div></div>
+  <div class="tile"><div class="n">24%</div><div class="l">of players came back on another day<br><span class="arrow">21 of 86</span></div></div>
+</div>
+
+<h2>Summary</h2>
+<ol class="findings">
+  <li><strong>The weak point is the step from views to visits.</strong> Each caption carries a link, but TikTok, Reels and Shorts don't make caption links clickable. Every one of the 57 visits on a video's <code>?ref=</code> link landed within about 60 seconds of posting, on desktop, viewed one page and played nothing (0 engaged). Those are the platforms' link scanners, not viewers.</li>
+  <li><strong>Instagram and YouTube carry the reach.</strong> Instagram brought 49% of views and YouTube 36%. TikTok brought 14%: it barely showed the first two days of posts, peaked on 10–11 Nov, then dropped back to about 150 views per post.</li>
+  <li><strong>The first seconds decide distribution.</strong> On Instagram, the posts that broke out had a median average watch of 11.3 s, against 8.5 s for the posts that stayed at about 150 views. On TikTok, people watch a median of 5.5 s of a 30–40 s video.</li>
+  <li><strong>The site grows on its own, mainly through search and direct visits.</strong> Growth started on 3 Nov, before any posting. Google visitors are the best-quality traffic: 93% of them engage.</li>
+  <li><strong>Keeping players is the bottleneck, and mobile is weaker.</strong> Only 21 of 86 players came back on another day. 33% of mobile visitors play a game, against 50% on desktop, and social traffic is almost all mobile.</li>
+</ol>
+
+<div class="callout"><strong>Fix the measurement first.</strong> Promo → Posted shows "visitors" for each video from its <code>?ref=</code> link. Those numbers are all link scanners, so they currently make every video look like it brought in 2–3 visitors. Count a visitor only once they view a second page or play.</div>
+
+<h2>Social performance</h2>
+<p>Instagram brought the most views, YouTube had the highest ceiling for each video, and TikTok lagged.</p>
+<div class="tw"><table><thead><tr><th class="">Platform</th><th class="num">Views</th><th class="num">Median per video</th><th class="num">Best video</th><th class="">Median avg. watch</th><th class="num">Likes</th><th class="num">Comments</th><th class="num">Shares</th></tr></thead><tbody><tr><td class="">TikTok</td><td class="num">5,255</td><td class="num">161</td><td class="num">927</td><td class="">6.3 s</td><td class="num">121</td><td class="num">4</td><td class="num">4</td></tr><tr><td class="">Instagram</td><td class="num">18,216</td><td class="num">254</td><td class="num">2,805</td><td class="">9.9 s</td><td class="num">294</td><td class="num">27</td><td class="num">5</td></tr><tr><td class="">YouTube</td><td class="num">13,412</td><td class="num">342</td><td class="num">1,238</td><td class="">not reported</td><td class="num">172</td><td class="num">37</td><td class="num">not reported</td></tr></tbody></table></div>
+<p class="muted">YouTube reports no watch time or shares through Buffer. TikTok's reach figure stays at 0 for recent posts until Buffer refreshes it.</p>
+
+<div class="card">
+  <h3>Views per video, by platform</h3>
+  <p class="muted" style="margin-top:0">One row per platform on the same scale, in posting order. Hover a bar for details. The view counts on TikTok, Instagram and YouTube aren't defined the same way, so compare shapes rather than exact levels.</p>
+  <div id="c-videos"></div>
+</div>
+
+<h3>Two levels on Instagram and YouTube</h3>
+<p>On Instagram, 13 posts stayed at 137–176 views, which looks like the first test audience Instagram shows a post to. The other 13 reached 300–2,805. YouTube splits the same way. A post either gets pushed past that first audience or it stops there. Watch time is what separates the two groups:</p>
+<div class="card">
+  <h3>Instagram: average watch time vs views</h3>
+  <p class="muted" style="margin-top:0">Each dot is one Reel. Posts with more than 10 s of average watch mostly broke out.</p>
+  <div id="c-scatter"></div>
+</div>
+
+<h3>Top five videos</h3>
+<div class="tw"><table><thead><tr><th class="">Video</th><th class="">Type</th><th class="">Posted (SAST)</th><th class="num">TikTok</th><th class="num">Instagram</th><th class="num">YouTube</th><th class="num">Total</th></tr></thead><tbody><tr><td class="">amazonnobridge</td><td class="">fact</td><td class="">2026-11-10 16:02</td><td class="num">755</td><td class="num">2,805</td><td class="num">1,106</td><td class="num">4,666</td></tr><tr><td class="">samplesplit</td><td class="">launch-test quiz</td><td class="">2026-11-08 11:53</td><td class="num">1</td><td class="num">1,705</td><td class="num">1,238</td><td class="num">2,944</td></tr><tr><td class="">china-staircase</td><td class="">fact</td><td class="">2026-11-08 09:00</td><td class="num">7</td><td class="num">1,497</td><td class="num">1,151</td><td class="num">2,655</td></tr><tr><td class="">20261114pmshapesonelife</td><td class="">quiz</td><td class="">2026-11-14 19:03</td><td class="num">254</td><td class="num">1,368</td><td class="num">1,025</td><td class="num">2,647</td></tr><tr><td class="">20261113pmcolours</td><td class="">quiz</td><td class="">2026-11-13 19:04</td><td class="num">172</td><td class="num">839</td><td class="num">1,118</td><td class="num">2,129</td></tr></tbody></table></div>
+<p>Two fact videos, <em>amazon-no-bridge</em> and <em>china-staircase</em>, are among the best performers. <em>samplesplit</em> ("Which side has more people?") had the longest Instagram watch time (21.7 s) and 17 comments, the most of any video. It asks viewers a question they want to answer.</p>
+
+<h3>Format and hooks</h3>
+<div class="tw"><table><thead><tr><th class="">Type</th><th class="num">Videos</th><th class="num">Median total views</th><th class="num">Instagram avg. watch</th></tr></thead><tbody><tr><td class="">Quiz (9–16 Nov)</td><td class="num">14</td><td class="num">1,382</td><td class="num">9.6 s</td></tr><tr><td class="">Fact</td><td class="num">7</td><td class="num">1,703</td><td class="num">10.1 s</td></tr><tr><td class="">Launch-day quiz tests (8 Nov)</td><td class="num">5</td><td class="num">193</td><td class="num">12.9 s</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th class="">Caption hook (quiz videos)</th><th class="num">Videos</th><th class="num">Median total views</th><th class="num">Comments</th></tr></thead><tbody><tr><td class="">One line. Which side has more people? 🌏 Drop your score 👇</td><td class="num">1</td><td class="num">2,944</td><td class="num">17</td></tr><tr><td class="">How far did you get? 💀</td><td class="num">2</td><td class="num">2,014</td><td class="num">12</td></tr><tr><td class="">3/3 = geography legend 🌍</td><td class="num">2</td><td class="num">1,538</td><td class="num">3</td></tr><tr><td class="">5/5 = geography legend 🌍</td><td class="num">8</td><td class="num">1,404</td><td class="num">27</td></tr><tr><td class="">One round from every Locato mode. Which was hardest? 👇</td><td class="num">1</td><td class="num">1,368</td><td class="num">0</td></tr><tr><td class="">Can you beat it? 🌍</td><td class="num">2</td><td class="num">540</td><td class="num">1</td></tr><tr><td class="">Get from A to B by land. Fewest countries wins 🚗 Comment your route 👇</td><td class="num">1</td><td class="num">193</td><td class="num">0</td></tr><tr><td class="">Starts easy. Ends with a boss flag. How far did you get? 👇</td><td class="num">1</td><td class="num">169</td><td class="num">0</td></tr><tr><td class="">Miss one and you're out 💀 Where did you get eliminated?</td><td class="num">1</td><td class="num">143</td><td class="num">0</td></tr></tbody></table></div>
+<p>The default hook, "5/5 = geography legend", was used 8 times and sits mid-pack. "How far did you get? 💀" (one-life videos) did best, and "Can you beat it?" did worst. Each group has only 1–8 videos, so treat these as leads to test, not conclusions.</p>
+
+<h3>Posting time</h3>
+<div class="tw"><table><thead><tr><th class="">Slot (SAST)</th><th class="num">Videos</th><th class="num">TikTok median</th><th class="num">Instagram median</th><th class="num">YouTube median</th></tr></thead><tbody><tr><td class="">13:00</td><td class="num">8</td><td class="num">146</td><td class="num">154</td><td class="num">342</td></tr><tr><td class="">16:00</td><td class="num">6</td><td class="num">229</td><td class="num">386</td><td class="num">299</td></tr><tr><td class="">19:00</td><td class="num">6</td><td class="num">213</td><td class="num">831</td><td class="num">349</td></tr></tbody></table></div>
+<p>13:00 SAST is the weakest slot on Instagram (median 154 views). It is 06:00 on the US east coast and 11:00 in the UK, and real visitors come mostly from the US (67) and the UK (62). The 19:00 slot (median 831) lands at midday in the US and in the evening in the UK.</p>
+
+<p>Total engagement: 587 likes, 68 comments, 9 shares. Shares are close to zero, so the videos aren't being passed on.</p>
+
+<h2>From social to the site</h2>
+<p>Views turn into almost no site visits. The links people could actually tap brought about 3 visitors, and the per-video links brought none.</p>
+<ul>
+  <li><strong>Per-video links (<code>?ref=20261110amshapes</code> and so on):</strong> 57 visits. All of them arrived 1–2 minutes after the post went out, on desktop, from the US, China or with no country, with one page view and no games. Caption links aren't tappable on Reels, Shorts or TikTok, so viewers can't follow them.</li>
+  <li><strong>Profile links (<code>ig-bio</code>, <code>yt-about</code>):</strong> the 6 visits are bursts within the same minute on 7 Nov, which matches the links being checked during setup.</li>
+  <li><strong>Real arrivals:</strong> 3 mobile visits from <code>l.instagram.com</code> (Instagram's link redirect). One of them played a game. Nothing came in through TikTok or YouTube.</li>
+  <li><strong>Unattributed:</strong> some viewers may type "locato" into Google or the address bar, and they would show up as Search or Direct. Search and direct visits rose slightly on 10–13 Nov, when TikTok peaked. They fell again on 14 Nov, though, even though that day had the second-best views. Any effect is small.</li>
+</ul>
+
+<h2>Site usage</h2>
+<p>Since 28 Oct, 247 visitors were recorded. Removing the 57 link scanners leaves 190 real visitors: 86 played, 8 signed up and 7 shared a result. Your own devices are already excluded.</p>
+
+<div class="card">
+  <h3>Engaged new visitors per day, by first touch</h3>
+  <p class="muted" style="margin-top:0">Engaged means they viewed at least 2 pages or completed a game. Posting started on 8 Nov.</p>
+  <div class="legend"><span style="--c:var(--s1)">Direct</span><span style="--c:var(--s2)">Search</span><span style="--c:var(--s3)">Social</span><span style="--c:var(--s4)">Other (shares, Reddit)</span></div>
+  <div id="c-daily"></div>
+</div>
+
+<div class="tw"><table><thead><tr><th class="">First touch</th><th class="num">Visitors</th><th class="num">Engaged</th><th class="num">Played a game</th><th class="num">Came back another day</th><th class="num">Games</th></tr></thead><tbody><tr><td class="">Direct</td><td class="num">119</td><td class="num">86 (72%)</td><td class="num">55 (46%)</td><td class="num">20</td><td class="num">170</td></tr><tr><td class="">Search</td><td class="num">54</td><td class="num">50 (93%)</td><td class="num">26 (48%)</td><td class="num">10</td><td class="num">55</td></tr><tr><td class="">Social</td><td class="num">13</td><td class="num">2 (15%)</td><td class="num">1 (8%)</td><td class="num">0</td><td class="num">1</td></tr><tr><td class="">Other</td><td class="num">4</td><td class="num">4 (100%)</td><td class="num">4 (100%)</td><td class="num">1</td><td class="num">9</td></tr><tr><td class="">Per-video ?ref= links</td><td class="num">57</td><td class="num">0 (0%)</td><td class="num">0 (0%)</td><td class="num">0</td><td class="num">0</td></tr></tbody></table></div>
+<p><strong>Search</strong> is the best-quality channel: almost everyone engages, and nearly half play. <strong>Direct</strong> is the largest channel. It probably includes links passed on in WhatsApp and Discord, which hide where a visit came from. <strong>Reddit</strong> sent only 2 visitors, but both played, which makes it worth testing properly.</p>
+
+<h3>Mobile vs desktop</h3>
+<div class="tw"><table><thead><tr><th class="">Device</th><th class="num">Visitors</th><th class="num">Played a game</th></tr></thead><tbody><tr><td class="">Desktop</td><td class="num">118</td><td class="num">59 (50%)</td></tr><tr><td class="">Mobile</td><td class="num">51</td><td class="num">17 (33%)</td></tr><tr><td class="">Tablet</td><td class="num">20</td><td class="num">10 (50%)</td></tr></tbody></table></div>
+<p>233 of 247 visitors arrived on the landing page rather than inside a game. A phone visitor from a video who sees a menu first is the most likely to leave.</p>
+
+<h3>What people play</h3>
+<div class="tw"><table><thead><tr><th class="">Game</th><th class="num">Completed games</th><th class="num">Players who started here</th></tr></thead><tbody><tr><td class="">daily</td><td class="num">115</td><td class="num">75</td></tr><tr><td class="">multiplayer</td><td class="num">36</td><td class="num">4</td></tr><tr><td class="">flags</td><td class="num">22</td><td class="num">3</td></tr><tr><td class="">mystery</td><td class="num">13</td><td class="num">1</td></tr><tr><td class="">overland</td><td class="num">12</td><td class="num">0</td></tr><tr><td class="">worldsplit</td><td class="num">9</td><td class="num">0</td></tr><tr><td class="">flyover</td><td class="num">9</td><td class="num">0</td></tr><tr><td class="">map-tap</td><td class="num">7</td><td class="num">0</td></tr></tbody></table></div>
+<p>The Daily is the way in: 75 of 86 players started with it. Multiplayer is the second most played game but almost nobody starts with it, so it keeps players who are already there. Players complete an average of 2.7 games.</p>
+
+<h3>Retention</h3>
+<p>Over the last 90 days, 8.9% of visitors return the next day and 1.9% return a week later (admin Growth view). Among players, 21 of 86 came back on a second day. A daily game needs repeat visits, so this is the number to move.</p>
+
+<h2>Recommendations: outreach</h2>
+<ol class="rec">
+  <li><strong>Give viewers a link they can tap.</strong> Say "link in bio" in the end card and in a pinned comment. Show <code>locato.quest</code> large on screen for the final 2–3 s. Add Instagram Story link stickers for your best Reels.
+    <div class="why">Why: about 36k views produced about 3 visits. Even a 0.5% tap rate would bring roughly 180 visitors a week.</div></li>
+  <li><strong>Rework the first 2 seconds of every video.</strong> Put the question and the first round on screen at frame 0, cut any intro, and keep videos to 20–25 s.
+    <div class="why">Why: average watch is about 5 s on TikTok and 8–11 s on Instagram. Posts with more than 10 s average watch broke out.</div></li>
+  <li><strong>Move the 13:00 slot.</strong> Test 21:00 SAST, which is mid-afternoon in the US, and keep 16:00 and 19:00.
+    <div class="why">Why: the audience is in the US and UK, and 13:00 has the lowest Instagram median.</div></li>
+  <li><strong>Lean into question formats and fact videos.</strong> Use more "which side / how far did you get" hooks and keep one fact video a day. Retire "Can you beat it?".
+    <div class="why">Why: the "Which side has more people?" video got 17 comments, and the one-life hook had the best median. Fact videos match or beat quiz videos.</div></li>
+  <li><strong>Prioritise Instagram and YouTube; keep TikTok on autopilot.</strong>
+    <div class="why">Why: Instagram and YouTube brought 86% of views. TikTok needs watch time it isn't getting yet, so it will follow once the hooks improve.</div></li>
+  <li><strong>Invest in search, the channel that already works.</strong> Finish and ship the SEO branch, with indexable pages per game ("daily geography game", "flag quiz", "country outline quiz"). Post properly on r/geography, sharing a result plus the link.
+    <div class="why">Why: search visitors engage at 93%, and the 2 Reddit visitors both played.</div></li>
+</ol>
+
+<h2>Recommendations: site</h2>
+<ol class="rec">
+  <li><strong>Filter link scanners out of analytics.</strong> Count a visitor only after a second event, such as a second page view or roughly 10 s on the page. Base the visitor counts in Promo → Posted on engaged visitors only.
+    <div class="why">Why: all 57 visits on per-video links are fake, and the dashboard currently presents them as results.</div></li>
+  <li><strong>Add short addresses viewers can type:</strong> <code>locato.quest/ig</code>, <code>/tt</code> and <code>/yt</code>, which redirect with <code>?ref=</code>. Show them on screen in videos.
+    <div class="why">Why: typed visits currently count as Direct and can't be credited to a platform.</div></li>
+  <li><strong>Send link visitors straight into play.</strong> A <code>?ref=</code> or social visit should open the Daily, or the mode the video showed, rather than the landing page.
+    <div class="why">Why: 233 of 247 visitors arrived on the landing page, and only 33% of mobile visitors play.</div></li>
+  <li><strong>Improve the mobile first run.</strong> Test the Daily on a phone from tap to result, using the Instagram and TikTok in-app browsers.
+    <div class="why">Why: mobile visitors play at 33%, against 50% on desktop.</div></li>
+  <li><strong>Build return habits around the Daily.</strong> At the end of the Daily, show a streak and a countdown to tomorrow's puzzle, offer "add to home screen", and offer an optional daily reminder by email or push.
+    <div class="why">Why: only 24% of players return. Next-day return is 8.9% and seven-day return is 1.9%.</div></li>
+  <li><strong>Make the share card do more work.</strong> 7 shares brought 2 arrivals. Test a Wordle-style result grid with a short link, so shares travel in group chats.</li>
+</ol>
+
+<h2>What to measure next week</h2>
+<div class="tw"><table><thead><tr><th class="">Metric</th><th class="">This week</th><th class="">Target next week</th><th class="">Where</th></tr></thead><tbody><tr><td class="">Engaged visitors from social (Instagram, TikTok, YouTube, short addresses)</td><td class="">2</td><td class="">15+</td><td class="">Admin → Growth (after the bot filter)</td></tr><tr><td class="">Profile link taps</td><td class="">unknown</td><td class="">track it</td><td class="">TikTok Studio / Instagram Insights</td></tr><tr><td class="">Instagram median avg. watch</td><td class="">9.9 s</td><td class="">11 s+</td><td class="">Buffer metrics</td></tr><tr><td class="">TikTok median avg. watch</td><td class="">5.5 s</td><td class="">8 s+</td><td class="">Buffer metrics</td></tr><tr><td class="">Mobile visitors who play</td><td class="">33%</td><td class="">50%</td><td class="">Production analytics</td></tr><tr><td class="">Players who return on another day</td><td class="">24%</td><td class="">30%</td><td class="">Production analytics</td></tr><tr><td class="">Engaged visitors from search</td><td class="">50 (since 28 Oct)</td><td class="">+50% per week</td><td class="">Production analytics</td></tr></tbody></table></div>
+
+<h2>Data and caveats</h2>
+<ul class="muted">
+  <li>Social data covers 26 videos (78 posts) from Buffer's API, with metrics last refreshed on 16 Nov. Buffer doesn't provide completion rate, profile visits or bio-link clicks; those are in TikTok Studio, Instagram Insights and YouTube Studio.</li>
+  <li>Site data is a read-only export of the production analytics tables (<code>analytics_visitors</code>, <code>analytics_visitor_days</code>, <code>analytics_events</code>). Excluded devices (yours) are left out. The 6 filler leaderboard accounts have no analytics records.</li>
+  <li>The bot classification is inferred: arrival within about 60 s of posting, desktop, one page view, no games, for all 57. Visitors from China (16) look automated too.</li>
+  <li>With one week of posting, figures for single videos are noisy. Comparisons between groups (platform, slot, hook) are leads to test, not proven effects.</li>
+  <li>Raw files are in <code>analytics-reports/2026-11-16/data/</code>, which is gitignored because the repo is public. Rebuild the report with <code>python3 analytics-reports/build_report.py analytics-reports/2026-11-16</code>.</li>
+</ul>
+</main>
+<div id="tip"></div>
+<script>
+const VIDEOS = [{"ref": "china-staircase", "posted": "2026-11-08 09:00", "kind": "fact", "tt": 7, "ig": 1497, "yt": 1151, "tt_avg": 6.48, "ig_avg": 11.68}, {"ref": "samplemix", "posted": "2026-11-08 10:53", "kind": "launch-test quiz", "tt": 4, "ig": 164, "yt": 1200, "tt_avg": 15.47, "ig_avg": 10.08}, {"ref": "samplesplit", "posted": "2026-11-08 11:53", "kind": "launch-test quiz", "tt": 1, "ig": 1705, "yt": 1238, "tt_avg": 20.19, "ig_avg": 21.69}, {"ref": "sampleflags", "posted": "2026-11-08 15:08", "kind": "launch-test quiz", "tt": 1, "ig": 164, "yt": 4, "tt_avg": 14.8, "ig_avg": 8}, {"ref": "sampleonelife", "posted": "2026-11-08 15:22", "kind": "launch-test quiz", "tt": 2, "ig": 137, "yt": 4, "tt_avg": 14.19, "ig_avg": 9.76}, {"ref": "sampleroute", "posted": "2026-11-08 15:37", "kind": "launch-test quiz", "tt": 2, "ig": 176, "yt": 15, "tt_avg": 15.81, "ig_avg": 14.79}, {"ref": "20261109amflags", "posted": "2026-11-09 13:00", "kind": "quiz", "tt": 3, "ig": 137, "yt": 356, "tt_avg": 17.52, "ig_avg": 7.03}, {"ref": "netherlandsbelowsea", "posted": "2026-11-09 16:01", "kind": "fact", "tt": 2, "ig": 1307, "yt": 394, "tt_avg": 11.84, "ig_avg": 10.28}, {"ref": "20261110amshapes", "posted": "2026-11-10 13:01", "kind": "quiz", "tt": 474, "ig": 153, "yt": 414, "tt_avg": 4.16, "ig_avg": 8.48}, {"ref": "amazonnobridge", "posted": "2026-11-10 16:02", "kind": "fact", "tt": 755, "ig": 2805, "yt": 1106, "tt_avg": 7, "ig_avg": 14.69}, {"ref": "20261110pmflagsonelife", "posted": "2026-11-10 19:03", "kind": "quiz", "tt": 927, "ig": 156, "yt": 297, "tt_avg": 4.76, "ig_avg": 10.62}, {"ref": "20261111amspot", "posted": "2026-11-11 13:02", "kind": "quiz", "tt": 389, "ig": 146, "yt": 222, "tt_avg": 6.14, "ig_avg": 10.44}, {"ref": "himalayaseashells", "posted": "2026-11-11 16:04", "kind": "fact", "tt": 484, "ig": 158, "yt": 204, "tt_avg": 4.73, "ig_avg": 5.18}, {"ref": "20261111pmlookalikes", "posted": "2026-11-11 19:06", "kind": "quiz", "tt": 289, "ig": 138, "yt": 69, "tt_avg": 5.48, "ig_avg": 8.46}, {"ref": "20261112ammix", "posted": "2026-11-12 13:02", "kind": "quiz", "tt": 45, "ig": 1305, "yt": 329, "tt_avg": 4.56, "ig_avg": 12.86}, {"ref": "icelandsplitting", "posted": "2026-11-12 16:03", "kind": "fact", "tt": 206, "ig": 332, "yt": 129, "tt_avg": 7.34, "ig_avg": 9.77}, {"ref": "20261112pmroute", "posted": "2026-11-12 19:04", "kind": "quiz", "tt": 160, "ig": 823, "yt": 401, "tt_avg": 5.49, "ig_avg": 10.66}, {"ref": "20261113amdaily", "posted": "2026-11-13 13:02", "kind": "quiz", "tt": 157, "ig": 143, "yt": 284, "tt_avg": 5.84, "ig_avg": 7.6}, {"ref": "deadseafloat", "posted": "2026-11-13 16:03", "kind": "fact", "tt": 162, "ig": 145, "yt": 158, "tt_avg": 5.04, "ig_avg": 6.23}, {"ref": "20261113pmcolours", "posted": "2026-11-13 19:04", "kind": "quiz", "tt": 172, "ig": 839, "yt": 1118, "tt_avg": 7.24, "ig_avg": 11.27}, {"ref": "20261114amcapitals", "posted": "2026-11-14 13:02", "kind": "quiz", "tt": 183, "ig": 684, "yt": 996, "tt_avg": 5.84, "ig_avg": 8.03}, {"ref": "nileflowsnorth", "posted": "2026-11-14 16:02", "kind": "fact", "tt": 252, "ig": 439, "yt": 1118, "tt_avg": 7.55, "ig_avg": 12.56}, {"ref": "20261114pmshapesonelife", "posted": "2026-11-14 19:03", "kind": "quiz", "tt": 254, "ig": 1368, "yt": 1025, "tt_avg": 5.37, "ig_avg": 9.31}, {"ref": "20261115amwhich", "posted": "2026-11-15 13:01", "kind": "quiz", "tt": 136, "ig": 1630, "yt": 212, "tt_avg": 5.06, "ig_avg": 8.73}, {"ref": "20261115pmsplit", "posted": "2026-11-15 19:03", "kind": "quiz", "tt": 162, "ig": 1510, "yt": 21, "tt_avg": 7.5, "ig_avg": 14.16}, {"ref": "20261109pmwhich", "posted": "2026-11-16 13:03", "kind": "quiz", "tt": 26, "ig": 155, "yt": 947, "tt_avg": 2.84, "ig_avg": 6.81}];
+const DAILY = [{"day": "2026-10-28", "Direct": 1, "Search": 0, "Social": 0, "Other": 2}, {"day": "2026-10-29", "Direct": 1, "Search": 0, "Social": 0, "Other": 0}, {"day": "2026-10-30", "Direct": 0, "Search": 0, "Social": 0, "Other": 0}, {"day": "2026-10-31", "Direct": 1, "Search": 0, "Social": 0, "Other": 0}, {"day": "2026-11-01", "Direct": 0, "Search": 0, "Social": 0, "Other": 0}, {"day": "2026-11-02", "Direct": 0, "Search": 0, "Social": 0, "Other": 0}, {"day": "2026-11-03", "Direct": 9, "Search": 3, "Social": 0, "Other": 0}, {"day": "2026-11-04", "Direct": 5, "Search": 3, "Social": 0, "Other": 0}, {"day": "2026-11-05", "Direct": 10, "Search": 4, "Social": 0, "Other": 0}, {"day": "2026-11-06", "Direct": 8, "Search": 3, "Social": 0, "Other": 0}, {"day": "2026-11-07", "Direct": 2, "Search": 2, "Social": 0, "Other": 2}, {"day": "2026-11-08", "Direct": 1, "Search": 2, "Social": 0, "Other": 0}, {"day": "2026-11-09", "Direct": 4, "Search": 2, "Social": 0, "Other": 0}, {"day": "2026-11-10", "Direct": 14, "Search": 6, "Social": 0, "Other": 0}, {"day": "2026-11-11", "Direct": 8, "Search": 3, "Social": 0, "Other": 0}, {"day": "2026-11-12", "Direct": 11, "Search": 9, "Social": 1, "Other": 0}, {"day": "2026-11-13", "Direct": 6, "Search": 4, "Social": 0, "Other": 0}, {"day": "2026-11-14", "Direct": 2, "Search": 4, "Social": 0, "Other": 0}, {"day": "2026-11-15", "Direct": 2, "Search": 3, "Social": 1, "Other": 0}, {"day": "2026-11-16", "Direct": 1, "Search": 2, "Social": 0, "Other": 0}];
+const tip = document.getElementById('tip');
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (parent) parent.appendChild(n); return n; };
+const fmt = (n) => n.toLocaleString('en-US');
+function showTip(e, html) { tip.innerHTML = html; tip.style.opacity = 1; const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px'; }
+const hideTip = () => (tip.style.opacity = 0);
+function bar(g, x, y, w, h, fill) { // rounded top, square base
+  const r = Math.min(3, w / 2, h);
+  el('path', { d: `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`, fill }, g);
+}
+function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); return Math.ceil(v / p) * p; }
+
+function drawVideos() {
+  const host = document.getElementById('c-videos'); host.innerHTML = '';
+  const W = 900, rowH = 110, top = 24, left = 74, right = 8, gap = 40;
+  const plats = [['tt', 'TikTok', '--s1'], ['ig', 'Instagram', '--s2'], ['yt', 'YouTube', '--s3']];
+  const max = niceMax(Math.max(...VIDEOS.flatMap((v) => [v.tt, v.ig, v.yt])));
+  const H = top + plats.length * (rowH + gap) + 30;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Views per video by platform' }, host);
+  const n = VIDEOS.length, slot = (W - left - right) / n, bw = Math.max(4, slot - 4);
+  plats.forEach(([k, name, c], i) => {
+    const y0 = top + i * (rowH + gap), g = el('g', {}, svg);
+    [0, max / 2, max].forEach((t) => { const y = y0 + rowH - (t / max) * rowH; el('line', { x1: left, x2: W - right, y1: y, y2: y, class: 'gridline' }, g); const tx = el('text', { x: left - 8, y: y + 4, 'text-anchor': 'end' }, g); tx.textContent = fmt(t); });
+    const lbl = el('text', { x: left, y: y0 - 10, style: 'font-weight:600;fill:var(--text)' }, g); lbl.textContent = name;
+    VIDEOS.forEach((v, j) => {
+      const h = Math.max(1, (v[k] / max) * rowH), x = left + j * slot + 2;
+      bar(g, x, y0 + rowH - h, bw, h, css(c));
+      const hit = el('rect', { x: left + j * slot, y: y0, width: slot, height: rowH, fill: 'transparent' }, g);
+      const avg = k === 'tt' ? v.tt_avg : k === 'ig' ? v.ig_avg : null;
+      hit.addEventListener('mousemove', (e) => showTip(e, `<b>${v.ref}</b><br>${v.posted} · ${v.kind}<br>${name}: <b>${fmt(v[k])}</b> views${avg ? `<br>Avg. watch ${avg.toFixed(1)} s` : ''}`));
+      hit.addEventListener('mouseleave', hideTip);
+    });
+  });
+  // date ticks
+  let last = '';
+  VIDEOS.forEach((v, j) => { const d = v.posted.slice(5, 10); if (d !== last) { last = d; const t = el('text', { x: left + j * slot + 2, y: H - 8 }, svg); t.textContent = new Date(v.posted.slice(0, 10) + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); } });
+}
+
+function drawScatter() {
+  const host = document.getElementById('c-scatter'); host.innerHTML = '';
+  const W = 900, H = 300, l = 60, r = 16, t = 10, b = 40;
+  const pts = VIDEOS.filter((v) => v.ig_avg);
+  const xmax = 24, ymax = niceMax(Math.max(...pts.map((p) => p.ig)));
+  const X = (v) => l + (v / xmax) * (W - l - r), Y = (v) => t + (H - t - b) - (v / ymax) * (H - t - b);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Instagram average watch time vs views' }, host);
+  for (let v = 0; v <= ymax; v += ymax / 4) { el('line', { x1: l, x2: W - r, y1: Y(v), y2: Y(v), class: 'gridline' }, svg); const tx = el('text', { x: l - 8, y: Y(v) + 4, 'text-anchor': 'end' }, svg); tx.textContent = fmt(v); }
+  for (let v = 0; v <= xmax; v += 4) { const tx = el('text', { x: X(v), y: H - b + 18, 'text-anchor': 'middle' }, svg); tx.textContent = v + ' s'; }
+  el('line', { x1: X(10), x2: X(10), y1: t, y2: H - b, stroke: css('--muted'), 'stroke-dasharray': '4 4' }, svg);
+  const a = el('text', { x: X(10) + 6, y: t + 12 }, svg); a.textContent = '10 s';
+  const xl = el('text', { x: (l + W - r) / 2, y: H - 4, 'text-anchor': 'middle' }, svg); xl.textContent = 'Average watch time per view';
+  pts.forEach((p) => {
+    const c = el('circle', { cx: X(p.ig_avg), cy: Y(p.ig), r: 5, fill: css('--s2'), stroke: css('--surface'), 'stroke-width': 2 }, svg);
+    const hit = el('circle', { cx: X(p.ig_avg), cy: Y(p.ig), r: 12, fill: 'transparent' }, svg);
+    hit.addEventListener('mousemove', (e) => showTip(e, `<b>${p.ref}</b> (${p.kind})<br>${fmt(p.ig)} views · ${p.ig_avg.toFixed(1)} s avg. watch`));
+    hit.addEventListener('mouseleave', hideTip);
+    if (p.ig > 2000 || p.ig_avg > 18) { const tx = el('text', { x: X(p.ig_avg) + 9, y: Y(p.ig) + 4 }, svg); tx.textContent = p.ref; }
+  });
+}
+
+function drawDaily() {
+  const host = document.getElementById('c-daily'); host.innerHTML = '';
+  const W = 900, H = 260, l = 40, r = 8, t = 10, b = 30;
+  const keys = [['Direct', '--s1'], ['Search', '--s2'], ['Social', '--s3'], ['Other', '--s4']];
+  const totals = DAILY.map((d) => keys.reduce((s, [k]) => s + d[k], 0));
+  const ymax = Math.max(5, Math.ceil(Math.max(...totals) / 5) * 5);
+  const n = DAILY.length, slot = (W - l - r) / n, bw = slot - 6;
+  const Y = (v) => t + (H - t - b) - (v / ymax) * (H - t - b);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Engaged new visitors per day by source' }, host);
+  for (let v = 0; v <= ymax; v += 5) { el('line', { x1: l, x2: W - r, y1: Y(v), y2: Y(v), class: 'gridline' }, svg); const tx = el('text', { x: l - 8, y: Y(v) + 4, 'text-anchor': 'end' }, svg); tx.textContent = v; }
+  DAILY.forEach((d, i) => {
+    const x = l + i * slot + 3; let acc = 0;
+    keys.forEach(([k, c], ki) => {
+      if (!d[k]) return;
+      const y1 = Y(acc + d[k]), y0 = Y(acc); acc += d[k];
+      const isTop = keys.slice(ki + 1).every(([k2]) => !d[k2]);
+      if (isTop) bar(svg, x, y1, bw, y0 - y1 - (acc - d[k] ? 2 : 0), css(c));
+      else el('rect', { x, y: y1, width: bw, height: Math.max(0, y0 - y1 - (acc - d[k] ? 2 : 0)), fill: css(c) }, svg);
+    });
+    const hit = el('rect', { x: l + i * slot, y: t, width: slot, height: H - t - b, fill: 'transparent' }, svg);
+    hit.addEventListener('mousemove', (e) => showTip(e, `<b>${new Date(d.day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</b><br>` + keys.map(([k]) => `${k}: ${d[k]}`).join('<br>') + `<br><b>Total: ${totals[i]}</b>`));
+    hit.addEventListener('mouseleave', hideTip);
+    if (i % 2 === 0) { const tx = el('text', { x: x + bw / 2, y: H - 10, 'text-anchor': 'middle' }, svg); tx.textContent = new Date(d.day + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+    if (d.day === '2026-11-08') { el('line', { x1: x - 3, x2: x - 3, y1: t, y2: H - b, stroke: css('--muted'), 'stroke-dasharray': '4 4' }, svg); const tx = el('text', { x: x, y: t + 10 }, svg); tx.textContent = 'Posting starts'; }
+  });
+}
+function drawAll() { drawVideos(); drawScatter(); drawDaily(); }
+drawAll();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body>
+</html>

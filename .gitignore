@@ -13,3 +13,6 @@ i-want-to-create-an-html/outputs/
 
 .env.local
 .env.*.local
+
+# Marketing/analytics report raw data (production visitor data; repo is public)
+analytics-reports/*/data/
