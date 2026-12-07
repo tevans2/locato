@@ -41,6 +41,7 @@ export class FlightMap {
   private readonly plane: SVGGElement;
   private readonly trail: SVGPathElement;
   private readonly label: HTMLDivElement;
+  private capitals!: SVGGElement;
 
   private view: View = { cx: 0, cy: 0, w: 200 };
   private pixelWidth = 1;
@@ -83,6 +84,7 @@ export class FlightMap {
     }
 
     this.overlay = el("g", { class: "overlay" }, this.svg);
+    this.drawCapitals();
     this.rangeRing = el("path", { class: "range-ring" }, this.overlay);
     this.routes = el("g", { class: "routes" }, this.overlay);
     this.trail = el("path", { class: "trail" }, this.overlay);
@@ -251,6 +253,27 @@ export class FlightMap {
     t.textContent = label;
   }
 
+  /**
+   * Every capital is a dot (a zero-length round-capped line with a non-scaling stroke, so one path
+   * covers all of them at a constant on-screen size). Names appear once you zoom in.
+   */
+  private drawCapitals(): void {
+    const group = el("g", { class: "capitals" }, this.overlay);
+    const labels = el("g", { class: "capital-labels" }, group);
+    let d = "";
+    for (const copy of COPIES) {
+      for (const c of COUNTRY_BY_CODE.values()) {
+        const [x, y] = projectMiller(c.lat, c.lng);
+        const px = (x + copy * WORLD_WIDTH).toFixed(2);
+        d += `M${px} ${y.toFixed(2)}h0`;
+        const t = el("text", { class: "capital-label", x: px, y: y.toFixed(2) }, labels);
+        t.textContent = c.capital;
+      }
+    }
+    el("path", { class: "capital-dots", d }, group);
+    this.capitals = group;
+  }
+
   private pathOf(points: LatLng[]): string {
     return "M" + points.map(project).map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L");
   }
@@ -312,6 +335,8 @@ export class FlightMap {
       if (m) this.plane.setAttribute("transform", `translate(${m[1]} ${m[2]}) rotate(${m[3]}) scale(${k * 0.9})`);
     }
     this.svg.style.setProperty("--u", String(k));
+    this.capitals?.classList.toggle("zoomed", this.view.w < 40);
+    this.capitals?.classList.toggle("far", this.view.w > 160);
   }
 
   private boundsView(points: LatLng[]): View {
@@ -421,7 +446,7 @@ export class FlightMap {
     const country = COUNTRY_BY_CODE.get(code);
     if (!country) return;
     const rect = this.host.getBoundingClientRect();
-    this.label.textContent = country.name;
+    this.label.textContent = `${country.name} · ${country.capital}`;
     this.label.style.left = `${e.clientX - rect.left}px`;
     this.label.style.top = `${e.clientY - rect.top}px`;
     this.label.classList.add("show");

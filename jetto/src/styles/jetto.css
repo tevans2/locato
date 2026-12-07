@@ -349,6 +349,34 @@ a {
   stroke: var(--paper);
   stroke-width: 1.4;
 }
+.capital-dots {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.capitals.far .capital-dots {
+  stroke-width: 2.5px;
+  opacity: 0.6;
+}
+.capital-label {
+  display: none;
+  font-family: var(--mono);
+  font-size: calc(10px * var(--u, 1));
+  fill: var(--paper);
+  opacity: 0.85;
+  paint-order: stroke;
+  stroke: var(--deep);
+  stroke-width: calc(3px * var(--u, 1));
+  transform: translate(calc(6px * var(--u, 1)), calc(3px * var(--u, 1)));
+  pointer-events: none;
+}
+.capitals.zoomed .capital-label {
+  display: block;
+}
 .range-ring {
   fill: rgba(246, 187, 101, 0.08);
   stroke: var(--sunset);
