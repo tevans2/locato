@@ -124,6 +124,10 @@ server/
 
 promo/            Promo videos (Remotion templates, posting via R2 + Buffer).
                   Its own package, not part of the game build. See promo/CLAUDE.md
+
+jetto/            Jetto, a standalone daily geography flight game at jetto.locato.quest.
+                  Its own static site and deploy (Cloudflare), not part of the game build or the Fly image.
+                  See jetto/README.md
 ```
 
 ## HTTP API

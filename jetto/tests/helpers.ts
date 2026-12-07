@@ -1,0 +1,1 @@
+export const SEA_CODES_FOR_TEST = ["ES", "FR", "MC", "IT", "MT", "SI", "HR", "BA", "ME", "AL", "GR", "TR", "CY", "SY", "LB", "IL", "EG", "LY", "TN", "DZ", "MA", "BG", "RO", "UA", "RU", "GE", "SE", "FI", "EE", "LV", "LT", "PL", "DE", "DK", "SD", "ER", "SA", "YE", "JO", "KZ", "TM", "IR", "AZ", "IQ", "KW", "BH", "QA", "AE", "OM", "GB", "NO", "NL", "BE"];

@@ -1,0 +1,29 @@
+{
+  "name": "jetto",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Jetto: a daily geography flight-strategy game. Standalone app, deployed to jetto.locato.quest.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "data": "bun scripts/build-data.ts",
+    "puzzles": "bun scripts/generate-puzzles.ts",
+    "deploy": "npm run build && wrangler deploy",
+    "e2e": "node e2e/play.e2e.mjs",
+    "social": "bun scripts/social/build-social.ts && node scripts/social/shoot.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource-variable/space-grotesk": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0",
+    "happy-dom": "^20.14.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4",
+    "wrangler": "^4.0.0",
+    "playwright-core": "^1.52.0"
+  }
+}

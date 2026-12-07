@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Jetto — Daily Geography Flight Game</title>
+    <meta name="description" content="Five flights. One destination. Test your geography knowledge and navigate the world in Jetto, a free daily geography game." />
+    <link rel="canonical" href="https://jetto.locato.quest/" />
+    <meta name="theme-color" content="#142D40" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Jetto" />
+    <meta property="og:title" content="Jetto — Five flights. One destination." />
+    <meta property="og:description" content="A free daily geography game. Name a country, fly to its capital, and plan your way across the world. Know more. Fly further." />
+    <meta property="og:url" content="https://jetto.locato.quest/" />
+    <meta property="og:image" content="https://jetto.locato.quest/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The jetto. wordmark above a dotted flight path from Cape Town to Tokyo" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Jetto — Five flights. One destination." />
+    <meta name="twitter:description" content="A free daily geography game. Know more. Fly further." />
+    <meta name="twitter:image" content="https://jetto.locato.quest/og.png" />
+
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"VideoGame","name":"Jetto","url":"https://jetto.locato.quest/","description":"A free daily geography flight-strategy game: five flights, one destination.","genre":["Puzzle","Geography"],"applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"creator":{"@type":"Organization","name":"Locato","url":"https://locato.quest"}}
+    </script>
+
+    <link rel="stylesheet" href="/src/styles/fonts.css" />
+    <link rel="stylesheet" href="/src/styles/jetto.css" />
+  </head>
+  <body>
+    <h1 class="sr-only">Jetto: a daily geography flight game</h1>
+    <div id="app">
+      <noscript><p style="padding:24px">Jetto needs JavaScript to run. It's a free daily geography game: five flights, one destination.</p></noscript>
+    </div>
+
+    <div class="below">
+      <h2 id="about">About Jetto</h2>
+      <p>
+        Jetto is a free daily geography game. You're given a starting city and a destination somewhere else in the world, and you have five
+        flights to get there. Every flight asks a geography question; name a country that fits and your plane flies to its capital. Your
+        knowledge decides where you can go, and your planning decides whether you get there.
+      </p>
+      <h2 id="how-to-play">How to play</h2>
+      <ol>
+        <li>Read the question for this flight, for example “Name a country crossed by the equator”.</li>
+        <li>Type a country and confirm it. If it fits and is within your plane's range, you fly there.</li>
+        <li>A correct answer isn't always a good one: pick the country that brings your destination within reach.</li>
+        <li>Once the destination is in range, fly straight there. Fewer flights and less distance make a better result.</li>
+        <li>A new Daily Flight arrives every day at midnight UTC. Free Flight gives you as many practice routes as you like.</li>
+      </ol>
+      <p>Wrong answers never use up a flight. Results are shared as a boarding pass that doesn't give away your route.</p>
+      <footer>
+        <span>A game by <a href="https://locato.quest">Locato</a></span>
+        <a href="/privacy.html">Privacy</a>
+        <a href="https://locato.quest">More geography games</a>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

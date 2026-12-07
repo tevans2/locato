@@ -1,0 +1,432 @@
+import mapData from "../data/map.json";
+import { COUNTRY_BY_CODE } from "../engine/countries";
+import { arcPoints, destinationPoint, nearestLng, type LatLng } from "../engine/geo";
+import type { Flight, GameState } from "../engine/game";
+import { projectMiller, WORLD_BOTTOM, WORLD_TOP, WORLD_WIDTH } from "../engine/projection";
+import type { Puzzle } from "../engine/types";
+
+const NS = "http://www.w3.org/2000/svg";
+const COPIES = [-2, -1, 0, 1, 2];
+const MIN_WIDTH = 28;
+const MAX_WIDTH = WORLD_WIDTH * 1.6;
+
+interface View {
+  cx: number;
+  cy: number;
+  w: number;
+}
+
+const el = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, parent?: Element): SVGElementTagNameMap[K] => {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  parent?.appendChild(node);
+  return node;
+};
+
+const project = (p: LatLng): [number, number] => projectMiller(p.lat, p.lng);
+const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+/**
+ * The map is the game: a dark stylised world with the current position, the destination, the
+ * flown route and a range ring. Everything is SVG in "degree units" (see engine/projection), so
+ * it repeats every 360 units and routes that cross the date line just keep going east or west.
+ */
+export class FlightMap {
+  private readonly svg: SVGSVGElement;
+  private readonly world: SVGGElement;
+  private readonly overlay: SVGGElement;
+  private readonly rangeRing: SVGPathElement;
+  private readonly routes: SVGGElement;
+  private readonly markers: SVGGElement;
+  private readonly plane: SVGGElement;
+  private readonly trail: SVGPathElement;
+  private readonly label: HTMLDivElement;
+
+  private view: View = { cx: 0, cy: 0, w: 200 };
+  private pixelWidth = 1;
+  private pixelHeight = 1;
+  private auto = true;
+  private viewAnim = 0;
+  private puzzle: Puzzle | null = null;
+  private showRange = true;
+  private labelTimer = 0;
+  private resizeObserver: ResizeObserver;
+
+  /** Unwrapped (continuous-longitude) positions: start, then the landing of each flight. */
+  private track: LatLng[][] = [];
+  private current: LatLng = { lat: 0, lng: 0 };
+  private destination: LatLng = { lat: 0, lng: 0 };
+  private visited = new Set<string>();
+
+  constructor(private readonly host: HTMLElement, private readonly onCountryTap?: (code: string) => void) {
+    host.classList.add("map");
+    this.svg = el("svg", { class: "map-svg", role: "img", preserveAspectRatio: "xMidYMid slice" });
+    this.svg.setAttribute("aria-label", "World map showing your flight path");
+    host.appendChild(this.svg);
+
+    // Ocean, graticule and equator are drawn once, wide enough for any pan.
+    el("rect", { class: "ocean", x: -1200, y: WORLD_TOP - 200, width: 2400, height: WORLD_BOTTOM - WORLD_TOP + 400 }, this.svg);
+    const grid = el("g", { class: "graticule" }, this.svg);
+    for (let lat = -60; lat <= 60; lat += 30) {
+      const [, y] = projectMiller(lat, 0);
+      el("line", { x1: -1200, x2: 1200, y1: y, y2: y, class: lat === 0 ? "equator" : "" }, grid);
+    }
+    for (let lng = -1080; lng <= 1080; lng += 30) el("line", { x1: lng, x2: lng, y1: WORLD_TOP, y2: WORLD_BOTTOM }, grid);
+
+    this.world = el("g", { class: "world" }, this.svg);
+    for (const copy of COPIES) {
+      const g = el("g", { transform: `translate(${copy * WORLD_WIDTH} 0)` }, this.world);
+      for (const shape of mapData.shapes) {
+        const path = el("path", { d: shape.d, class: "land", "data-code": shape.code }, g);
+        path.setAttribute("fill-rule", "evenodd");
+      }
+    }
+
+    this.overlay = el("g", { class: "overlay" }, this.svg);
+    this.rangeRing = el("path", { class: "range-ring" }, this.overlay);
+    this.routes = el("g", { class: "routes" }, this.overlay);
+    this.trail = el("path", { class: "trail" }, this.overlay);
+    this.markers = el("g", { class: "markers" }, this.overlay);
+    this.plane = el("g", { class: "plane", visibility: "hidden" }, this.overlay);
+    el("path", { class: "plane-body", d: "M0,-12 C1.2,-12 2,-10 2,-8 L2,-3 L11,2 L11,4.5 L2,2.5 L2,8 L5,10 L5,12 L0,11 L-5,12 L-5,10 L-2,8 L-2,2.5 L-11,4.5 L-11,2 L-2,-3 L-2,-8 C-2,-10 -1.2,-12 0,-12 Z" }, this.plane);
+
+    this.label = document.createElement("div");
+    this.label.className = "map-label";
+    this.label.setAttribute("aria-hidden", "true");
+    host.appendChild(this.label);
+
+    this.bindGestures();
+    this.resizeObserver = new ResizeObserver(() => this.measure());
+    this.resizeObserver.observe(host);
+    this.measure();
+  }
+
+  destroy(): void {
+    this.resizeObserver.disconnect();
+    cancelAnimationFrame(this.viewAnim);
+  }
+
+  // ---- public API -------------------------------------------------------------------------------------
+
+  setShowRange(show: boolean): void {
+    this.showRange = show;
+    this.drawRange();
+  }
+
+  /** Redraw the whole static scene for a game state (no animation). */
+  setState(puzzle: Puzzle, state: GameState, animateView = false): void {
+    this.puzzle = puzzle;
+    this.track = [];
+    let lng = puzzle.start.lng;
+    let from: LatLng = { lat: puzzle.start.lat, lng };
+    for (const flight of state.flights) {
+      const arc = arcPoints(from, flight.to);
+      this.track.push(arc);
+      from = arc[arc.length - 1]!;
+      lng = from.lng;
+    }
+    this.current = from;
+    this.destination = { lat: puzzle.destination.lat, lng: nearestLng(puzzle.destination.lng, this.current.lng) };
+    this.visited = new Set([puzzle.start.countryCode, ...state.flights.map((f) => f.to.countryCode)]);
+    this.drawStatic(state);
+    if (this.auto) this.fit(animateView);
+  }
+
+  /** Animate one flight. `before` is the state prior to the flight; call setState afterwards to settle. */
+  async fly(flight: Flight, durationMs: number): Promise<void> {
+    this.auto = true;
+    const from = this.current;
+    const arc = arcPoints(from, flight.to);
+    const end = arc[arc.length - 1]!;
+    if (durationMs <= 0) return;
+
+    // Frame both ends of the flight first.
+    await this.animateViewTo(this.boundsView([from, end, this.destination]), Math.min(450, durationMs));
+
+    const pts = arc.map(project);
+    const lengths = [0];
+    for (let i = 1; i < pts.length; i++) lengths.push(lengths[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+    const total = lengths[lengths.length - 1]!;
+
+    this.plane.classList.remove("parked");
+    this.plane.setAttribute("visibility", "visible");
+    this.rangeRing.style.opacity = "0";
+    await new Promise<void>((resolve) => {
+      const t0 = performance.now();
+      const step = (now: number): void => {
+        const t = Math.min(1, (now - t0) / durationMs);
+        const d = ease(t) * total;
+        let i = 1;
+        while (i < lengths.length - 1 && lengths[i]! < d) i++;
+        const seg = lengths[i]! - lengths[i - 1]! || 1;
+        const f = (d - lengths[i - 1]!) / seg;
+        const x = pts[i - 1]![0] + (pts[i]![0] - pts[i - 1]![0]) * f;
+        const y = pts[i - 1]![1] + (pts[i]![1] - pts[i - 1]![1]) * f;
+        const angle = (Math.atan2(pts[i]![0] - pts[i - 1]![0], -(pts[i]![1] - pts[i - 1]![1])) * 180) / Math.PI;
+        const k = this.unit();
+        // A gentle lift: the plane grows a touch mid-flight, like a take-off and landing.
+        const lift = 1 + 0.35 * Math.sin(Math.PI * t);
+        this.plane.setAttribute("transform", `translate(${x} ${y}) rotate(${angle}) scale(${k * 0.9 * lift})`);
+        const done = pts.slice(0, i).concat([[x, y]]);
+        this.trail.setAttribute("d", "M" + done.map(([px, py]) => `${px.toFixed(2)} ${py.toFixed(2)}`).join("L"));
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+    this.trail.setAttribute("d", "");
+    this.rangeRing.style.opacity = "";
+  }
+
+  /** Re-fit the camera to the current position and destination. */
+  recenter(animated = true): void {
+    this.auto = true;
+    this.fit(animated);
+  }
+
+  zoomBy(factor: number): void {
+    this.auto = false;
+    this.setView({ ...this.view, w: this.clampW(this.view.w / factor) });
+  }
+
+  // ---- drawing ----------------------------------------------------------------------------------------
+
+  private drawStatic(state: GameState): void {
+    this.world.querySelectorAll<SVGPathElement>(".land").forEach((p) => {
+      const code = p.getAttribute("data-code")!;
+      p.classList.toggle("visited", this.visited.has(code));
+      p.classList.toggle("home", code === this.puzzle?.destination.countryCode);
+    });
+
+    this.routes.replaceChildren();
+    this.track.forEach((arc, i) => {
+      const flight = state.flights[i];
+      el("path", { class: `route ${flight?.kind === "direct" ? "direct" : ""}`, d: this.pathOf(arc) }, this.routes);
+    });
+
+    this.markers.replaceChildren();
+    const puzzle = this.puzzle!;
+    // Stops along the way (landing points of earlier flights) and the start.
+    const stops: { p: LatLng; label: string }[] = [{ p: this.track[0]?.[0] ?? this.current, label: puzzle.start.code }];
+    this.track.forEach((arc, i) => {
+      if (i < this.track.length - 1) stops.push({ p: arc[arc.length - 1]!, label: state.flights[i]!.to.countryCode });
+    });
+    for (const s of stops) this.marker(s.p, "stop", s.label);
+    this.marker(this.destination, "destination", puzzle.destination.code);
+    this.marker(this.current, "current", this.track.length ? state.flights.at(-1)!.to.label : puzzle.start.code, true);
+    this.drawRange();
+    this.applyScale();
+    this.placePlane();
+  }
+
+  private placePlane(): void {
+    const [x, y] = project(this.current);
+    const last = this.track.at(-1);
+    const prev = last ? last[last.length - 2] : null;
+    const heading = prev ? this.headingBetween(prev, this.current) : 70;
+    this.plane.setAttribute("transform", `translate(${x} ${y}) rotate(${heading}) scale(${this.unit() * 0.9})`);
+    this.plane.setAttribute("visibility", "visible");
+    this.plane.classList.add("parked");
+  }
+
+  private headingBetween(a: LatLng, b: LatLng): number {
+    const [ax, ay] = project(a);
+    const [bx, by] = project(b);
+    return (Math.atan2(bx - ax, -(by - ay)) * 180) / Math.PI;
+  }
+
+  private marker(p: LatLng, kind: "stop" | "destination" | "current", label: string, pulse = false): void {
+    const [x, y] = project(p);
+    const g = el("g", { class: `marker ${kind}`, "data-x": x, "data-y": y }, this.markers);
+    if (pulse) el("circle", { class: "ping", r: 10 }, g);
+    if (kind === "destination") {
+      el("circle", { class: "dest-ring", r: 9 }, g);
+      el("circle", { class: "dest-dot", r: 4 }, g);
+    } else if (kind === "current") {
+      el("circle", { class: "cur-dot", r: 5 }, g);
+    } else {
+      el("circle", { class: "stop-dot", r: 3.2 }, g);
+    }
+    const t = el("text", { class: "marker-label", x: 12, y: 4 }, g);
+    t.textContent = label;
+  }
+
+  private pathOf(points: LatLng[]): string {
+    return "M" + points.map(project).map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L");
+  }
+
+  private drawRange(): void {
+    if (!this.puzzle || !this.showRange) {
+      this.rangeRing.setAttribute("d", "");
+      return;
+    }
+    const pts: LatLng[] = [];
+    let prev = this.current.lng;
+    for (let b = 0; b <= 360; b += 4) {
+      const p = destinationPoint(this.current, b, this.puzzle.rangeKm);
+      let lng = p.lng;
+      while (lng - prev > 180) lng -= 360;
+      while (lng - prev < -180) lng += 360;
+      prev = lng;
+      pts.push({ lat: p.lat, lng });
+    }
+    this.rangeRing.setAttribute("d", this.pathOf(pts) + "Z");
+  }
+
+  // ---- camera -----------------------------------------------------------------------------------------
+
+  /** Map units per CSS pixel at the current zoom. */
+  private unit(): number {
+    return this.view.w / Math.max(1, this.pixelWidth);
+  }
+
+  private measure(): void {
+    const r = this.host.getBoundingClientRect();
+    this.pixelWidth = Math.max(1, r.width);
+    this.pixelHeight = Math.max(1, r.height);
+    if (this.puzzle && this.auto) this.fit(false);
+    else this.setView(this.view);
+  }
+
+  private clampW(w: number): number {
+    return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, w));
+  }
+
+  private setView(v: View): void {
+    const w = this.clampW(v.w);
+    const h = (w * this.pixelHeight) / this.pixelWidth;
+    // Keep the camera over the map vertically.
+    const cy = Math.max(WORLD_TOP + h / 4, Math.min(WORLD_BOTTOM - h / 4, v.cy));
+    this.view = { cx: v.cx, cy, w };
+    this.svg.setAttribute("viewBox", `${v.cx - w / 2} ${cy - h / 2} ${w} ${h}`);
+    this.applyScale();
+  }
+
+  private applyScale(): void {
+    const k = this.unit();
+    this.markers.querySelectorAll<SVGGElement>(".marker").forEach((g) => {
+      g.setAttribute("transform", `translate(${g.dataset.x} ${g.dataset.y}) scale(${k})`);
+    });
+    if (this.plane.classList.contains("parked")) {
+      const m = /translate\(([^ ]+) ([^)]+)\) rotate\(([^)]+)\)/.exec(this.plane.getAttribute("transform") ?? "");
+      if (m) this.plane.setAttribute("transform", `translate(${m[1]} ${m[2]}) rotate(${m[3]}) scale(${k * 0.9})`);
+    }
+    this.svg.style.setProperty("--u", String(k));
+  }
+
+  private boundsView(points: LatLng[]): View {
+    const proj = points.map(project);
+    const xs = proj.map((p) => p[0]);
+    const ys = proj.map((p) => p[1]);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const aspect = this.pixelHeight / this.pixelWidth;
+    const padX = Math.max(12, (maxX - minX) * 0.28);
+    const padY = Math.max(8, (maxY - minY) * 0.4);
+    const w = this.clampW(Math.max(maxX - minX + 2 * padX, ((maxY - minY + 2 * padY) / aspect)));
+    return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w };
+  }
+
+  private fit(animated: boolean): void {
+    if (!this.puzzle) return;
+    const target = this.boundsView([this.current, this.destination]);
+    if (animated) void this.animateViewTo(target, 500);
+    else this.setView(target);
+  }
+
+  private animateViewTo(target: View, ms: number): Promise<void> {
+    cancelAnimationFrame(this.viewAnim);
+    const from = { ...this.view };
+    if (ms <= 0) {
+      this.setView(target);
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const step = (now: number): void => {
+        const t = ease(Math.min(1, (now - t0) / ms));
+        // Interpolate zoom in log space so it feels even.
+        const w = Math.exp(Math.log(from.w) + (Math.log(target.w) - Math.log(from.w)) * t);
+        this.setView({ cx: from.cx + (target.cx - from.cx) * t, cy: from.cy + (target.cy - from.cy) * t, w });
+        if (t < 1) this.viewAnim = requestAnimationFrame(step);
+        else resolve();
+      };
+      this.viewAnim = requestAnimationFrame(step);
+    });
+  }
+
+  // ---- gestures: drag to pan, wheel / pinch to zoom, tap a country for its name ----------------------------
+
+  private bindGestures(): void {
+    const pointers = new Map<number, { x: number; y: number }>();
+    let moved = 0;
+    let pinch = 0;
+
+    this.svg.addEventListener("pointerdown", (e) => {
+      this.svg.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      moved = 0;
+      pinch = 0;
+    });
+    this.svg.addEventListener("pointermove", (e) => {
+      const prev = pointers.get(e.pointerId);
+      if (!prev) return;
+      const cur = { x: e.clientX, y: e.clientY };
+      pointers.set(e.pointerId, cur);
+      if (pointers.size === 1) {
+        const dx = cur.x - prev.x;
+        const dy = cur.y - prev.y;
+        moved += Math.abs(dx) + Math.abs(dy);
+        if (moved > 4) {
+          this.auto = false;
+          const k = this.unit();
+          this.setView({ ...this.view, cx: this.view.cx - dx * k, cy: this.view.cy - dy * k });
+        }
+      } else if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+        if (pinch) {
+          this.auto = false;
+          this.setView({ ...this.view, w: this.clampW(this.view.w * (pinch / dist)) });
+        }
+        pinch = dist;
+        moved = 99;
+      }
+    });
+    const up = (e: PointerEvent): void => {
+      const wasTap = pointers.size === 1 && moved <= 4;
+      pointers.delete(e.pointerId);
+      if (wasTap) this.tap(e);
+      if (pointers.size < 2) pinch = 0;
+    };
+    this.svg.addEventListener("pointerup", up);
+    this.svg.addEventListener("pointercancel", (e) => pointers.delete(e.pointerId));
+    this.svg.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        this.auto = false;
+        this.setView({ ...this.view, w: this.clampW(this.view.w * Math.exp(e.deltaY * 0.0015)) });
+      },
+      { passive: false },
+    );
+  }
+
+  private tap(e: PointerEvent): void {
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    const code = target instanceof SVGElement ? target.getAttribute("data-code") : null;
+    if (!code) return;
+    const country = COUNTRY_BY_CODE.get(code);
+    if (!country) return;
+    const rect = this.host.getBoundingClientRect();
+    this.label.textContent = country.name;
+    this.label.style.left = `${e.clientX - rect.left}px`;
+    this.label.style.top = `${e.clientY - rect.top}px`;
+    this.label.classList.add("show");
+    clearTimeout(this.labelTimer);
+    this.labelTimer = window.setTimeout(() => this.label.classList.remove("show"), 1800);
+    this.onCountryTap?.(code);
+  }
+}

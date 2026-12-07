@@ -1,0 +1,97 @@
+name: Deploy Jetto
+
+# Jetto (jetto/) is a separate static site served by Cloudflare at jetto.locato.quest. It has nothing to do with the
+# Fly deploys of the game: those ignore jetto/**, and this workflow ignores everything else.
+# Pull requests only test and build (no deploy, no analytics endpoint), so previews never touch real analytics.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "jetto/**"
+      - ".github/workflows/jetto-deploy.yml"
+  pull_request:
+    paths:
+      - "jetto/**"
+      - ".github/workflows/jetto-deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: jetto-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test and build Jetto
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jetto
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets
+        uses: ./.github/actions/secret-scan
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: jetto/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests (engine, solver, every shipped daily puzzle)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          # Only the production deploy gets a collector URL; PR builds send no analytics anywhere.
+          VITE_JETTO_ANALYTICS_URL: ${{ github.event_name == 'push' && vars.JETTO_ANALYTICS_URL || '' }}
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        with:
+          name: jetto-dist
+          path: jetto/dist
+          retention-days: 3
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: test
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jetto
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.JETTO_CLOUDFLARE_DEPLOY_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: jetto/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: jetto-dist
+          path: jetto/dist
+
+      - name: Deploy
+        run: npx wrangler deploy
+
+      - name: Health check
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-delay 5 https://jetto.locato.quest/ | grep -q "Jetto"
+          curl --fail --silent --show-error https://jetto.locato.quest/robots.txt > /dev/null
