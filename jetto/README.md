@@ -175,7 +175,15 @@ Static assets on Cloudflare Workers (`wrangler.jsonc`), the same account and pat
 
 1. Add **D1 → Edit** (account) to the deploy token's permissions.
 2. Create the database: `npx wrangler d1 create jetto-analytics` (done 2026-12-08; its id is in `wrangler.jsonc`). Answer *no* when Wrangler offers to add the binding itself: the Worker expects the binding `DB`, already configured.
-3. Pick a long random secret (e.g. `openssl rand -base64 32`) and store it in Doppler as `JETTO_ADMIN_SECRET`. Set it on the Worker (`npx wrangler secret put JETTO_ADMIN_SECRET`) and on the game's Fly apps (staging and production) as `JETTO_ADMIN_SECRET`. Optional on the game: `JETTO_URL` (default `https://jetto.locato.quest`).
+3. Set one shared random secret on the Worker and on both of the game's Fly apps. It needn't be kept anywhere else: if it's lost, set a new one in all three.
+   ```sh
+   S=$(openssl rand -hex 32)
+   printf %s "$S" | npx wrangler secret put JETTO_ADMIN_SECRET
+   fly secrets set JETTO_ADMIN_SECRET="$S" -a locato-staging
+   fly secrets set JETTO_ADMIN_SECRET="$S" -a locato
+   unset S
+   ```
+   Optional on the game: `JETTO_URL` (default `https://jetto.locato.quest`).
 4. Verify: Locato admin → **Jetto** opens `/admin` signed in; play a game on Jetto and see it under *All events*.
 
 Headers and caching are in `public/_headers` (CSP with no third-party origins, `nosniff`, frame denial, immutable hashed assets, `index.html` revalidated). The CSP allows `connect-src 'self'` only: the analytics collector is on the same origin. Pointing `JETTO_ANALYTICS_URL` at another origin needs that origin added there.
