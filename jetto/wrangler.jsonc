@@ -1,0 +1,17 @@
+{
+  // Jetto: a static site (no server, no database) served by Cloudflare Workers static assets on jetto.locato.quest.
+  // Same pattern as the promo service (promo/worker), but with no Worker code: Cloudflare serves dist/ directly.
+  //   deploy: npm run deploy         preview locally: npm run build && npm run preview
+  // `custom_domain` makes Cloudflare create and manage the jetto.locato.quest DNS record and TLS certificate,
+  // provided the locato.quest zone is on the same Cloudflare account as the API token used to deploy.
+  "name": "jetto",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "jetto.locato.quest", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "observability": { "enabled": true }
+}
