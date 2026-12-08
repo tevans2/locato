@@ -29,7 +29,7 @@
   cursor: pointer;
   list-style: none;
   background:
-    linear-gradient(135deg, rgba(184, 227, 109, 0.08), transparent 55%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 8%, transparent), transparent 55%),
     rgba(255, 255, 255, 0.045);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
   user-select: none;
@@ -42,11 +42,11 @@
 
 .category-dropdown-summary:hover,
 .category-dropdown[open] .category-dropdown-summary {
-  border-color: rgba(184, 227, 109, 0.42);
+  border-color: color-mix(in srgb, var(--accent-text) 42%, transparent);
   background:
-    linear-gradient(135deg, rgba(184, 227, 109, 0.12), transparent 58%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 12%, transparent), transparent 58%),
     rgba(255, 255, 255, 0.065);
-  box-shadow: 0 0 0 1px rgba(184, 227, 109, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-text) 8%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .category-dropdown-summary::-webkit-details-marker {
@@ -130,8 +130,8 @@
 }
 
 .category-option:hover {
-  border-color: rgba(184, 227, 109, 0.38);
-  background: rgba(184, 227, 109, 0.075);
+  border-color: color-mix(in srgb, var(--accent-text) 38%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 7.5%, transparent);
 }
 
 .category-option:active {
@@ -139,8 +139,8 @@
 }
 
 .category-option:has(input:checked) {
-  border-color: rgba(184, 227, 109, 0.52);
-  background: rgba(184, 227, 109, 0.12);
+  border-color: color-mix(in srgb, var(--accent-text) 52%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 12%, transparent);
 }
 
 .category-option input {
@@ -190,7 +190,7 @@
   overflow: hidden;
   border-radius: var(--radius-md);
   background:
-    radial-gradient(circle at 16% 20%, rgba(139, 210, 63, 0.14), transparent 32%),
+    radial-gradient(circle at 16% 20%, color-mix(in srgb, var(--accent-text) 14%, transparent), transparent 32%),
     radial-gradient(circle at 82% 74%, rgba(239, 106, 69, 0.1), transparent 34%),
     linear-gradient(rgba(25, 35, 31, 0.055) 1px, transparent 1px) 0 0 / 64px 64px,
     linear-gradient(90deg, rgba(25, 35, 31, 0.045) 1px, transparent 1px) 0 0 / 64px 64px,
@@ -212,7 +212,7 @@
 }
 
 .capital-recall-map-svg:focus-visible {
-  outline: 2px solid rgba(184, 227, 109, 0.62);
+  outline: 2px solid color-mix(in srgb, var(--accent-text) 62%, transparent);
   outline-offset: -3px;
 }
 
@@ -229,7 +229,7 @@
 
 .capital-recall-country.is-solved {
   fill: var(--accent);
-  stroke: #4b6d2a;
+  stroke: var(--accent-text);
 }
 
 .capital-recall-country.is-current {
@@ -259,8 +259,8 @@
 }
 
 .capital-recall-marker-halo {
-  fill: rgba(75, 109, 42, 0.16);
-  stroke: rgba(75, 109, 42, 0.26);
+  fill: color-mix(in srgb, var(--accent-text) 16%, transparent);
+  stroke: color-mix(in srgb, var(--accent-text) 26%, transparent);
   stroke-width: 1.1;
   transform-box: fill-box;
   transform-origin: center;
@@ -388,9 +388,9 @@
 .capital-map-progress {
   flex: none;
   padding: 8px 10px;
-  border: 1px solid rgba(75, 109, 42, 0.35);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 35%, transparent);
   border-radius: 999px;
-  color: #49771f;
+  color: var(--accent-text);
   background: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(10px);
 }
@@ -433,7 +433,7 @@
 
 .capital-map-recent-chip span {
   flex: none;
-  color: #49771f;
+  color: var(--accent-text);
   font-size: .75rem;
   font-weight: 840;
   letter-spacing: 0.04em;
@@ -442,7 +442,7 @@
 /* Capital Recall dark theme: restores the original always-dark map presentation. */
 :root[data-theme="dark"] .capital-recall-map-panel {
   background:
-    radial-gradient(circle at 16% 20%, rgba(184, 227, 109, 0.16), transparent 32%),
+    radial-gradient(circle at 16% 20%, color-mix(in srgb, var(--accent-text) 16%, transparent), transparent 32%),
     radial-gradient(circle at 82% 74%, rgba(187, 130, 86, 0.16), transparent 34%),
     linear-gradient(180deg, rgba(8, 16, 13, 0.98), rgba(7, 10, 8, 0.98));
 }
@@ -453,8 +453,8 @@
 }
 
 :root[data-theme="dark"] .capital-recall-country.is-solved {
-  fill: rgba(184, 227, 109, 0.46);
-  stroke: rgba(184, 227, 109, 0.38);
+  fill: color-mix(in srgb, var(--accent-text) 46%, transparent);
+  stroke: color-mix(in srgb, var(--accent-text) 38%, transparent);
 }
 
 :root[data-theme="dark"] .capital-recall-country.is-current {
@@ -464,8 +464,8 @@
 }
 
 :root[data-theme="dark"] .capital-recall-marker-halo {
-  fill: rgba(184, 227, 109, 0.16);
-  stroke: rgba(184, 227, 109, 0.22);
+  fill: color-mix(in srgb, var(--accent-text) 16%, transparent);
+  stroke: color-mix(in srgb, var(--accent-text) 22%, transparent);
 }
 
 :root[data-theme="dark"] .capital-recall-marker-dot {
@@ -494,7 +494,7 @@
 }
 
 :root[data-theme="dark"] .capital-map-progress {
-  border-color: rgba(184, 227, 109, 0.24);
+  border-color: color-mix(in srgb, var(--accent-text) 24%, transparent);
   color: var(--accent-text);
   background: rgba(6, 10, 8, 0.74);
 }
@@ -579,7 +579,7 @@
 }
 
 .flag-card, .answer-panel {
-  border: 1px solid rgba(134, 200, 63, 0.16);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 16%, transparent);
   border-radius: var(--radius-lg);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.024), transparent 46%),
@@ -781,9 +781,9 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-  border: 1px solid rgba(184, 227, 109, 0.22);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 22%, transparent);
   border-radius: var(--radius-md);
-  background: rgba(184, 227, 109, 0.055);
+  background: color-mix(in srgb, var(--accent-text) 5.5%, transparent);
 }
 
 .achievement-panel.compact {
@@ -973,13 +973,13 @@
 
 .hint-action {
   color: var(--accent-text);
-  border-color: rgba(184, 227, 109, 0.38);
-  background: rgba(184, 227, 109, 0.1);
+  border-color: color-mix(in srgb, var(--accent-text) 38%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
 }
 
 .hint-action:hover:not(:disabled) {
-  border-color: rgba(184, 227, 109, 0.62);
-  background: rgba(184, 227, 109, 0.14);
+  border-color: color-mix(in srgb, var(--accent-text) 62%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 14%, transparent);
 }
 
 .hint-action.is-reveal-armed {
@@ -1017,11 +1017,11 @@
   gap: 12px;
   align-items: start;
   margin: 0;
-  border: 1px solid rgba(184, 227, 109, 0.32);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 32%, transparent);
   border-radius: var(--radius-sm);
   padding: 10px 11px;
   background:
-    linear-gradient(135deg, rgba(184, 227, 109, 0.12), transparent 62%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 12%, transparent), transparent 62%),
     rgba(7, 11, 7, 0.94);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.34);
 }
@@ -1040,6 +1040,26 @@
   color: var(--text);
   font-weight: 650;
   line-height: 1.35;
+}
+
+.hint-popover-earlier {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid rgba(232, 226, 211, 0.12);
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.hint-popover-earlier[hidden] {
+  display: none;
+}
+
+.hint-popover-earlier strong {
+  font-weight: 650;
 }
 
 .hint-popover-close {
@@ -1067,7 +1087,7 @@
   font-size: 1.05rem;
 }
 
-.feedback.good { color: var(--good); border-color: rgba(152, 223, 116, 0.42); background: rgba(152,223,116,0.08); }
+.feedback.good { color: var(--good); border-color: color-mix(in srgb, var(--accent-text) 42%, transparent); background: color-mix(in srgb, var(--accent-text) 8%, transparent); }
 .feedback.bad { color: var(--bad); border-color: rgba(238,125,107,0.45); background: rgba(238,125,107,0.08); }
 
 .loading-screen {
@@ -1097,7 +1117,7 @@
   background:
     linear-gradient(rgba(217, 217, 214, 0.03) 1px, transparent 1px) 0 0 / 70px 70px,
     linear-gradient(90deg, rgba(217, 217, 214, 0.022) 1px, transparent 1px) 0 0 / 70px 70px,
-    radial-gradient(circle at 50% 44%, rgba(134, 200, 63, 0.08), transparent 56%),
+    radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--accent-text) 8%, transparent), transparent 56%),
     #080d09;
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.28);
   user-select: none;
@@ -1141,8 +1161,8 @@
 
 .world-map-control-button:hover,
 .world-map-control-button:focus-visible {
-  border-color: rgba(184, 227, 109, 0.48);
-  background: rgba(184, 227, 109, 0.12);
+  border-color: color-mix(in srgb, var(--accent-text) 48%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 12%, transparent);
 }
 
 .world-map-country {
@@ -1153,10 +1173,10 @@
 }
 
 .world-map-country.is-guessed {
-  fill: rgba(134, 200, 63, 0.76);
+  fill: color-mix(in srgb, var(--accent-text) 76%, transparent);
   stroke: rgba(245, 244, 206, 0.9);
   stroke-width: 0.9;
-  filter: drop-shadow(0 0 5px rgba(134, 200, 63, 0.35));
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent-text) 35%, transparent));
 }
 
 .world-map-country.is-target {
@@ -1318,8 +1338,8 @@
 }
 
 .map-review-country.is-active {
-  border-color: rgba(184, 227, 109, 0.52);
-  background: rgba(184, 227, 109, 0.1);
+  border-color: color-mix(in srgb, var(--accent-text) 52%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
 }
 
 .map-review-country span,
@@ -1346,12 +1366,12 @@
 }
 
 .world-map-panel.is-click-country-mode .world-map-country[data-country-id]:hover {
-  fill: rgba(184, 227, 109, 0.18);
+  fill: color-mix(in srgb, var(--accent-text) 18%, transparent);
   stroke: rgba(245, 244, 206, 0.7);
 }
 
 .world-map-panel.is-click-country-mode .world-map-country.is-guessed:hover {
-  fill: rgba(184, 227, 109, 0.74);
+  fill: color-mix(in srgb, var(--accent-text) 74%, transparent);
 }
 
 .world-globe-panel {
@@ -1364,7 +1384,7 @@
   background:
     linear-gradient(rgba(232, 226, 211, 0.03) 1px, transparent 1px) 0 0 / 70px 70px,
     linear-gradient(90deg, rgba(232, 226, 211, 0.022) 1px, transparent 1px) 0 0 / 70px 70px,
-    radial-gradient(circle at 50% 44%, rgba(184, 227, 109, 0.1), transparent 54%),
+    radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--accent-text) 10%, transparent), transparent 54%),
     #090d0a;
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.28);
   user-select: none;
@@ -1384,11 +1404,11 @@
   gap: 7px;
   margin-bottom: 10px;
   padding: 12px;
-  border: 1px solid rgba(184, 227, 109, 0.26);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 26%, transparent);
   border-radius: var(--radius-md);
   background:
     var(--panel-grid),
-    linear-gradient(180deg, rgba(134, 200, 63, 0.08), rgba(255, 255, 255, 0.016)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 8%, transparent), rgba(255, 255, 255, 0.016)),
     rgba(8, 12, 8, 0.56);
 }
 
@@ -1430,7 +1450,7 @@
   background:
     linear-gradient(rgba(232, 226, 211, 0.03) 1px, transparent 1px) 0 0 / 48px 48px,
     linear-gradient(90deg, rgba(232, 226, 211, 0.022) 1px, transparent 1px) 0 0 / 48px 48px,
-    radial-gradient(circle at 50% 44%, rgba(184, 227, 109, 0.08), transparent 58%),
+    radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--accent-text) 8%, transparent), transparent 58%),
     #090d0a;
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.28);
 }
@@ -1475,7 +1495,7 @@
 }
 
 .puzzle-country-piece {
-  fill: rgba(184, 227, 109, 0.72);
+  fill: color-mix(in srgb, var(--accent-text) 72%, transparent);
   stroke: rgba(245, 244, 206, 0.94);
   stroke-width: 1.15;
   filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
@@ -1485,23 +1505,23 @@
 
 .puzzle-country-piece.is-dragging {
   fill: rgba(245, 244, 206, 0.84);
-  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 10px rgba(184, 227, 109, 0.32));
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 10px color-mix(in srgb, var(--accent-text) 32%, transparent));
 }
 
 .puzzle-country-piece.is-loose {
-  fill: rgba(184, 227, 109, 0.54);
+  fill: color-mix(in srgb, var(--accent-text) 54%, transparent);
 }
 
 .puzzle-country-piece.is-placed {
-  fill: rgba(184, 227, 109, 0.88);
+  fill: color-mix(in srgb, var(--accent-text) 88%, transparent);
   stroke: rgba(245, 244, 206, 0.98);
-  filter: drop-shadow(0 0 8px rgba(184, 227, 109, 0.34));
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent-text) 34%, transparent));
 }
 
 .puzzle-country-piece.is-accuracy-close {
-  fill: rgba(184, 227, 109, 0.92);
+  fill: color-mix(in srgb, var(--accent-text) 92%, transparent);
   stroke: rgba(245, 244, 206, 1);
-  filter: drop-shadow(0 0 10px rgba(184, 227, 109, 0.44));
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent-text) 44%, transparent));
 }
 
 .puzzle-country-piece.is-accuracy-far {
@@ -1538,7 +1558,7 @@
 
 .puzzle-border-toggle:hover,
 .puzzle-border-toggle:focus-within {
-  border-color: rgba(184, 227, 109, 0.48);
+  border-color: color-mix(in srgb, var(--accent-text) 48%, transparent);
   background: rgba(18, 25, 14, 0.86);
 }
 
@@ -1575,8 +1595,8 @@
 .puzzle-piece-card:hover,
 .puzzle-piece-card:focus-visible,
 .puzzle-piece-card.is-in-play {
-  border-color: rgba(184, 227, 109, 0.48);
-  background: rgba(184, 227, 109, 0.1);
+  border-color: color-mix(in srgb, var(--accent-text) 48%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
 }
 
 .puzzle-piece-card-svg {
@@ -1587,7 +1607,7 @@
 }
 
 .puzzle-piece-card-path {
-  fill: rgba(184, 227, 109, 0.74);
+  fill: color-mix(in srgb, var(--accent-text) 74%, transparent);
   stroke: rgba(245, 244, 206, 0.86);
   stroke-width: 1.6;
 }
@@ -1692,11 +1712,11 @@
   .game-header .nav-action:hover:not(:disabled),
   .game-header .game-mode-dropdown .category-dropdown-summary:hover,
   .game-header .game-mode-dropdown[open] .category-dropdown-summary {
-    border-color: rgba(184, 227, 109, 0.42);
+    border-color: color-mix(in srgb, var(--accent-text) 42%, transparent);
     background:
-      linear-gradient(180deg, rgba(184, 227, 109, 0.12), rgba(255, 255, 255, 0.035)),
+      linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 12%, transparent), rgba(255, 255, 255, 0.035)),
       rgba(17, 23, 16, 0.96);
-    box-shadow: 0 0 0 1px rgba(184, 227, 109, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 28px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-text) 8%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 28px rgba(0, 0, 0, 0.22);
   }
 
   .game-header .game-mode-dropdown .category-dropdown-summary::after {
@@ -1921,7 +1941,7 @@
   width: clamp(82px, 11vw, 118px);
   height: clamp(82px, 11vw, 118px);
   border-radius: 50%;
-  filter: drop-shadow(0 0 22px rgba(184, 227, 109, 0.34));
+  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--accent-text) 34%, transparent));
 }
 
 .streetview-loader-orbit::before,
@@ -1935,15 +1955,15 @@
 
 .streetview-loader-orbit::after {
   inset: 42%;
-  border-color: rgba(184, 227, 109, 0.62);
-  background: rgba(184, 227, 109, 0.22);
-  box-shadow: 0 0 24px rgba(184, 227, 109, 0.48);
+  border-color: color-mix(in srgb, var(--accent-text) 62%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 22%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent-text) 48%, transparent);
 }
 
 .streetview-loader-ring {
   position: absolute;
   inset: 0;
-  border: 1px solid rgba(184, 227, 109, 0.56);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 56%, transparent);
   border-radius: 50%;
   animation: streetview-loader-pulse 1.7s ease-out infinite;
 }
@@ -1956,7 +1976,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(from -34deg, transparent 0 70%, rgba(184, 227, 109, 0.86) 78%, transparent 86% 100%);
+  background: conic-gradient(from -34deg, transparent 0 70%, color-mix(in srgb, var(--accent-text) 86%, transparent) 78%, transparent 86% 100%);
   animation: streetview-loader-spin 1.05s linear infinite;
   -webkit-mask: radial-gradient(circle, transparent 0 27%, #000 28% 100%);
   mask: radial-gradient(circle, transparent 0 27%, #000 28% 100%);
@@ -1978,7 +1998,7 @@
   height: 8px;
   border-radius: 50%;
   background: #f1eadc;
-  box-shadow: 0 0 18px rgba(184, 227, 109, 0.9);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-text) 90%, transparent);
   transform: translateX(-50%);
 }
 
@@ -2462,13 +2482,13 @@
 }
 
 .maptap-category-option:hover {
-  border-color: rgba(184, 227, 109, 0.3);
-  background: rgba(184, 227, 109, 0.055);
+  border-color: color-mix(in srgb, var(--accent-text) 30%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 5.5%, transparent);
 }
 
 .maptap-category-option:has(input:checked) {
-  border-color: rgba(184, 227, 109, 0.42);
-  background: linear-gradient(135deg, rgba(184, 227, 109, 0.11), rgba(184, 227, 109, 0.035));
+  border-color: color-mix(in srgb, var(--accent-text) 42%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 11%, transparent), color-mix(in srgb, var(--accent-text) 3.5%, transparent));
 }
 
 .maptap-category-option input {
@@ -2567,11 +2587,11 @@
   display: grid;
   gap: 6px;
   margin: 0;
-  border: 1px solid rgba(184, 227, 109, 0.22);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 22%, transparent);
   border-radius: var(--radius-md);
   padding: 12px;
   background:
-    linear-gradient(135deg, rgba(184, 227, 109, 0.09), transparent 68%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-text) 9%, transparent), transparent 68%),
     rgba(20, 25, 20, 0.42);
 }
 
@@ -2977,8 +2997,8 @@
 }
 
 .maptap-mp-result-row.is-local {
-  border-color: rgba(184, 227, 109, 0.3);
-  background: rgba(184, 227, 109, 0.06);
+  border-color: color-mix(in srgb, var(--accent-text) 30%, transparent);
+  background: color-mix(in srgb, var(--accent-text) 6%, transparent);
 }
 
 .maptap-mp-result-dot {
@@ -3128,7 +3148,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 }
 
 .flag-slot {
-  border-color: rgba(184, 227, 109, 0.16);
+  border-color: color-mix(in srgb, var(--accent-text) 16%, transparent);
   background:
     var(--panel-grid),
     linear-gradient(180deg, rgba(9, 14, 9, 0.48), rgba(6, 10, 7, 0.94)),
@@ -3139,7 +3159,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
   content: "";
   position: absolute;
   inset: 12px;
-  border: 1px solid rgba(184, 227, 109, 0.08);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 8%, transparent);
   border-radius: calc(var(--radius-md) - 2px);
   pointer-events: none;
 }
@@ -3162,7 +3182,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 .complete-card,
 .room-code {
   color: var(--accent-text);
-  text-shadow: 0 0 26px rgba(134, 200, 63, 0.16);
+  text-shadow: 0 0 26px color-mix(in srgb, var(--accent-text) 16%, transparent);
 }
 
 .stat-card,
@@ -3231,9 +3251,9 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 
 .feedback.good,
 .achievement-panel {
-  border-color: rgba(152, 223, 116, 0.34);
+  border-color: color-mix(in srgb, var(--accent-text) 34%, transparent);
   background:
-    linear-gradient(180deg, rgba(152, 223, 116, 0.08), rgba(255, 255, 255, 0.018)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 8%, transparent), rgba(255, 255, 255, 0.018)),
     rgba(13, 18, 13, 0.72);
 }
 
@@ -3244,7 +3264,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 
 .category-dropdown-menu,
 .action-menu-panel {
-  border-color: rgba(184, 227, 109, 0.18);
+  border-color: color-mix(in srgb, var(--accent-text) 18%, transparent);
   background:
     var(--panel-grid),
     linear-gradient(180deg, rgba(20, 27, 18, 0.98), rgba(8, 12, 8, 0.98));
@@ -3274,7 +3294,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
   position: absolute;
   inset: 0;
   z-index: 0;
-  border: 1px solid rgba(184, 227, 109, 0.07);
+  border: 1px solid color-mix(in srgb, var(--accent-text) 7%, transparent);
   border-radius: inherit;
   pointer-events: none;
 }
@@ -3299,7 +3319,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 .world-map-country.is-guessed,
 .puzzle-country-piece.is-placed,
 .puzzle-country-piece.is-accuracy-close {
-  fill: rgba(134, 200, 63, 0.82);
+  fill: color-mix(in srgb, var(--accent-text) 82%, transparent);
   stroke: rgba(245, 244, 206, 0.96);
 }
 
@@ -3326,7 +3346,7 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 .country-guess-screen.is-map-fullscreen .country-guess-panel,
 .streetview-country-screen.is-streetview-fullscreen .game-header,
 .streetview-country-screen.is-streetview-fullscreen .streetview-panel {
-  border-color: rgba(184, 227, 109, 0.2);
+  border-color: color-mix(in srgb, var(--accent-text) 20%, transparent);
   background:
     var(--panel-grid),
     linear-gradient(180deg, rgba(18, 25, 18, 0.88), rgba(8, 12, 8, 0.9));
@@ -3349,14 +3369,14 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 .puzzle-piece-card.is-in-play,
 .map-review-country.is-active,
 .leaderboard-row.is-winner {
-  border-color: rgba(184, 227, 109, 0.44);
+  border-color: color-mix(in srgb, var(--accent-text) 44%, transparent);
   background:
-    linear-gradient(180deg, rgba(134, 200, 63, 0.12), rgba(255, 255, 255, 0.018)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 12%, transparent), rgba(255, 255, 255, 0.018)),
     rgba(8, 12, 8, 0.66);
 }
 
 .puzzle-piece-card-path {
-  fill: rgba(134, 200, 63, 0.78);
+  fill: color-mix(in srgb, var(--accent-text) 78%, transparent);
 }
 
 .maptap-sidebar {
@@ -3366,10 +3386,10 @@ body:not(:has(.landing-screen-shell)) .game-header .game-mode-dropdown .category
 }
 
 .maptap-sidebar .panel-title {
-  border-color: rgba(184, 227, 109, 0.26);
+  border-color: color-mix(in srgb, var(--accent-text) 26%, transparent);
   background:
     var(--panel-grid),
-    linear-gradient(180deg, rgba(134, 200, 63, 0.08), rgba(255, 255, 255, 0.016)),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent-text) 8%, transparent), rgba(255, 255, 255, 0.016)),
     rgba(9, 14, 9, 0.72);
 }
 

@@ -68,8 +68,9 @@ describe("CountryGuessingScreen practice vs timed", () => {
     expect(root.querySelector(".game-run-clock-value")).toBeNull();
     expect(root.querySelector("#country-timer-mode")).toBeNull();
     expect(root.querySelector(".game-mode-dropdown")).toBeNull();
-    // Found / remaining stay outside the phone Details fold.
-    expect(root.querySelector(".answer-panel > .country-guess-score")).not.toBeNull();
+    // Found / remaining sit in the play bar, outside the phone Details fold.
+    expect(root.querySelector(".shell-gamebar .country-guess-score")).not.toBeNull();
+    expect(root.querySelector(".mobile-extras-panel .country-guess-score")).toBeNull();
   });
 
   it("practice Name all can be narrowed to one continent", () => {

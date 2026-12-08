@@ -57,26 +57,37 @@ describe("game engine", () => {
     expect(state.streak).toBe(streakState.streak);
   });
 
-  it("returns a region hint before the border and name-shape hints", () => {
+  it("climbs three hints and ends on the name's spelling", () => {
     const { countryIndex, engine } = createFixtureGame();
     const current = getCurrentCountry(countryIndex, engine.getState());
 
-    const firstHint = engine.dispatch({ type: "REQUEST_HINT", now: 1060 })[0];
-    const secondHint = engine.dispatch({ type: "REQUEST_HINT", now: 1070 })[0];
-    const thirdHint = engine.dispatch({ type: "REQUEST_HINT", now: 1080 })[0];
-
-    expect(firstHint?.type).toBe("HINT_REVEALED");
-    expect(secondHint?.type).toBe("HINT_REVEALED");
-    expect(thirdHint?.type).toBe("HINT_REVEALED");
-    if (firstHint?.type !== "HINT_REVEALED" || secondHint?.type !== "HINT_REVEALED" || thirdHint?.type !== "HINT_REVEALED") return;
-    expect(firstHint.hint.title).toBe("Where in the world");
-    expect(secondHint.hint.title).toBe("Land borders");
-    expect(thirdHint.hint.title).toBe("Name shape");
-    expect(firstHint.hint.message).not.toContain(current!.name);
-    expect(secondHint.hint.message).not.toContain(current!.name);
-    expect(thirdHint.hint.message).toContain(`Starts with “${current!.name.charAt(0).toUpperCase()}”`);
-    expect(thirdHint.hint.message).toContain(`${current!.name.replace(/[^A-Za-z]/g, "").length} letters`);
+    const hints = [1060, 1070, 1080].map((now) => engine.dispatch({ type: "REQUEST_HINT", now })[0]);
+    for (const event of hints) expect(event?.type).toBe("HINT_REVEALED");
+    const messages = hints.map((event) => (event?.type === "HINT_REVEALED" ? event.hint : null)!);
+    expect(new Set(messages.map((hint) => hint.message)).size).toBe(3);
+    expect(messages[0]!.message).not.toContain(current!.name);
+    expect(messages[1]!.message).not.toContain(current!.name);
+    expect(messages[2]!.title).toBe("The name");
+    expect(messages[2]!.message.startsWith(current!.name.charAt(0).toUpperCase())).toBe(true);
     expect(engine.getState().hintLevel).toBe(3);
+  });
+
+  it("leaves facts the hint scope already shares out of the hints", () => {
+    const countryIndex = indexCountries([
+      { name: "Kenya", code: "KE", aliases: [], continent: "Africa", flagSrc: "assets/flags/ke.svg", capital: "Nairobi", capitalAliases: [] },
+      { name: "Ghana", code: "GH", aliases: [], continent: "Africa", flagSrc: "assets/flags/gh.svg", capital: "Accra", capitalAliases: [] },
+      { name: "Egypt", code: "EG", aliases: [], continent: "Africa", flagSrc: "assets/flags/eg.svg", capital: "Cairo", capitalAliases: [] },
+      { name: "Angola", code: "AO", aliases: [], continent: "Africa", flagSrc: "assets/flags/ao.svg", capital: "Luanda", capitalAliases: [] },
+      { name: "Japan", code: "JP", aliases: [], continent: "Asia", flagSrc: "assets/flags/jp.svg", capital: "Tokyo", capitalAliases: [] },
+    ] as const satisfies readonly RawCountry[]);
+    const african = ["KE", "GH", "EG", "AO"].map((code) => countryIndex.byCode.get(code)!.id);
+    const engine = createGameEngine({ countryIndex, categoryIds: ["flags"], seed: "scope", now: 1000, poolCountryIds: [african[0]!], hintScopeCountryIds: african });
+
+    const events = [1, 2, 3].map((now) => engine.dispatch({ type: "REQUEST_HINT", now })[0]);
+    for (const event of events) {
+      expect(event?.type).toBe("HINT_REVEALED");
+      if (event?.type === "HINT_REVEALED") expect(event.hint.message).not.toBe("It's in Africa.");
+    }
   });
 
   it("accepts punctuation-heavy abbreviations and close misspellings on submit", () => {

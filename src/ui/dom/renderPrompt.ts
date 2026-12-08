@@ -63,9 +63,18 @@ export function updatePromptView(view: PromptView, content: PromptContent | null
   }
 
   if (content.kind === "map-click" || content.kind === "map-highlight" || content.kind === "flag-colors") {
-    view.imageSlot.replaceChildren(el("div", { className: "prompt-text", text: content.value }));
+    view.imageSlot.replaceChildren(promptText(content.value));
     return;
   }
 
-  view.imageSlot.replaceChildren(el("div", { className: "prompt-text", text: content.value }));
+  view.imageSlot.replaceChildren(promptText(content.value));
+}
+
+/** A word prompt (a capital, a code) sized to its length so long names fit the card. */
+function promptText(value: string): HTMLElement {
+  const text = el("div", { className: "prompt-text", text: value });
+  // Size to the longest word (names may wrap between words), but keep short names on one line.
+  const longestWord = Math.max(...value.split(/\s+/).map((word) => word.length));
+  text.style.setProperty("--prompt-len", String(Math.max(4, longestWord, Math.ceil(value.length / 2))));
+  return text;
 }

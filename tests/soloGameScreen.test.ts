@@ -133,7 +133,7 @@ describe("SoloGameScreen practice vs timed", () => {
   it("lists passed countries on the results card, each linking to the Atlas", () => {
     const { root, shell, engine, answerCurrent } = setup();
     const skipped = engine.getState().currentCountryId!;
-    root.querySelector<HTMLButtonElement>(".solo-action-grid button[aria-label='Reveal this answer']")!.click();
+    root.querySelector<HTMLButtonElement>(".solo-key-hint button[aria-label='Reveal this answer']")!.click();
     answerCurrent();
     answerCurrent();
     const chip = root.querySelector<HTMLButtonElement>(".shell-results [data-country]");

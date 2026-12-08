@@ -4,6 +4,7 @@ import { el } from "../dom/createElement";
 import { createPreferenceMenuItems } from "./controls";
 import { openGamePicker } from "./GamePicker";
 import { shellIcon, type ShellIconName } from "./icons";
+import { createSiteHeader, type SiteHeaderHandle } from "./SiteHeader";
 import { focusableIn, trapOverlay } from "./layer";
 import { SITE_SECTIONS, type RunType, type ShellContext, type SiteSection } from "./types";
 import "../../styles/shell.css";
@@ -40,6 +41,13 @@ export interface GameBarOptions {
   readonly timedVariant?: () => string | undefined;
   /** Single-run modes: the "Best" badge's value (e.g. "1,240"). Update it with `setBest`. */
   readonly best?: string | null;
+  /**
+   * Put the site header (logo · sections · controls) above the bar, as on the Atlas play screens.
+   * `element` is then a wrapper holding both. Leave it off for full-bleed modes.
+   */
+  readonly withSiteHeader?: boolean;
+  /** Run stats shown at the bar's end (score, streak…); a `.progress-card` inside draws the progress line under the bar. */
+  readonly stats?: HTMLElement;
 }
 
 export interface GameBarHandle {
@@ -63,6 +71,9 @@ async function guarded(ctx: ShellContext, guard: GameBarOptions["leaveGuard"], a
  * the run type (Practice / Timed + clock) · ⋯ menu with how to play, sound, theme, account
  * and the section links. The page-to-page links live in the menu, never across the bar.
  */
+/** Modes drawn edge to edge (Street View, the flight), which keep just the bar. */
+const FULL_WINDOW_MODES: ReadonlySet<string> = new Set(["geoguessr", "flyover"]);
+
 export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameBarHandle {
   const controller = new AbortController();
   const { signal } = controller;
@@ -77,7 +88,7 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
   const back = el("button", {
     className: "shell-icon-btn shell-gamebar-back",
     attrs: { type: "button", "aria-label": options.backLabel ?? "Back", title: options.backLabel ?? "Back" },
-    children: [shellIcon("arrow-left", 20, 2)],
+    children: [shellIcon("arrow-left", 17, 1.8), el("span", { className: "shell-gamebar-back-label", attrs: { "aria-hidden": "true" }, text: timed ? "Boards" : "Games" })],
   });
   back.addEventListener("click", () => void guarded(ctx, options.leaveGuard, options.onBack, leaveTitle), { signal });
 
@@ -239,14 +250,22 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
     else if (event.key === "End") move(list.length - 1);
   }, { signal });
 
-  const element = el("header", {
-    className: `shell-gamebar is-${options.run}`,
+  const bar = el("header", {
+    className: `shell-gamebar is-${options.run}${options.stats ? " has-stats" : ""}`,
     attrs: { "data-mode": options.gameMode },
     children: [
       el("div", { className: "shell-gamebar-start", children: [back, switcher] }),
+      ...(options.stats ? [el("div", { className: "shell-gamebar-stats", children: [options.stats] })] : []),
       el("div", { className: "shell-gamebar-end", children: [pill, el("div", { className: "shell-menu-anchor", children: [menuButton, menu] })] }),
     ],
   });
+  let siteHeader: SiteHeaderHandle | null = null;
+  let element: HTMLElement = bar;
+  // Every play screen sits under the site header (the Atlas play-top), except the two that fill the window.
+  if (options.withSiteHeader ?? !FULL_WINDOW_MODES.has(options.gameMode)) {
+    siteHeader = createSiteHeader(ctx, { section: "play", ...(options.leaveGuard ? { leaveGuard: options.leaveGuard } : {}) });
+    element = el("div", { className: "shell-game-top", children: [siteHeader.element, bar] });
+  }
 
   return {
     element,
@@ -255,6 +274,7 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
     openMenu,
     destroy: () => {
       closeMenu(false);
+      siteHeader?.destroy();
       controller.abort();
     },
   };

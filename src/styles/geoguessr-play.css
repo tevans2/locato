@@ -1,6 +1,6 @@
 /* A dedicated game surface; website preferences live inside its options menu. */
 :root body:has(.geoguessr-screen) .app-shell { width: 100%; height: 100dvh; min-height: 0; padding: 0; overflow: hidden; }
-.geoguessr-screen { --geo-ink: #eef1e8; --geo-muted: #a7b3ad; --geo-accent: #d8ec99; --geo-line: #ffffff20; --geo-panel: #172321; position: relative; width: 100%; height: 100%; overflow: hidden; color: var(--geo-ink); background: #101c1b; animation: none; }
+.geoguessr-screen { --geo-ink: var(--accent-soft); --geo-muted: #a7b3ad; --geo-accent: var(--accent-text); --geo-line: #ffffff20; --geo-panel: #172321; position: relative; width: 100%; height: 100%; overflow: hidden; color: var(--geo-ink); background: #101c1b; animation: none; }
 .geo-panorama { position: absolute; inset: 0; }
 .geo-vignette { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#06110f70,transparent 160px,transparent 75%,#06110f25); }
 .geo-topbar { position: absolute; z-index: 20; top: max(20px,env(safe-area-inset-top)); left: max(24px,env(safe-area-inset-left)); right: max(24px,env(safe-area-inset-right)); display: flex; align-items: center; justify-content: space-between; gap: 22px; pointer-events: none; }
@@ -33,7 +33,7 @@
 .geo-pin-status { color: var(--geo-muted); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 :root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-map-header .geo-button { padding: 5px; min-height: 32px; width: 32px; border: 0; background: transparent; }
 :root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-lock { width: 100%; justify-content: space-between; border: 0; border-top: 1px solid var(--geo-line); border-radius: 0; padding: 11px 16px; color: #15241b; background: var(--geo-accent); font-size: .875rem; }
-:root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-lock:hover:not(:disabled) { background: #e9f7be; }
+:root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-lock:hover:not(:disabled) { background: var(--accent-soft); }
 :root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-lock:disabled { color: #b7c3b5; background: #2b3b33; }
 :root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-open-map { position: absolute; z-index: 9; bottom: max(43px,env(safe-area-inset-bottom)); right: max(24px,env(safe-area-inset-right)); gap: 14px; padding: 13px 16px; min-height: 49px; border-color: #ffffff45; background: var(--geo-panel); }
 .geo-open-map kbd { color: var(--geo-muted); font-size: .75rem; padding: 3px 5px; border: 1px solid var(--geo-line); border-radius: 3px; }
@@ -51,7 +51,7 @@
 [data-phase="loading"] .geo-loading-icon { animation: geo-loading-breathe 1.2s ease-in-out infinite alternate; }
 .geo-loading-actions { display: flex; gap: 10px; margin-top: 10px; }
 :root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-primary { display: flex; justify-content: space-between; width: 100%; min-height: 48px; padding: 13px 16px; border: 0; background: var(--geo-accent); color: #17251b; font-size: .875rem; }
-:root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-primary:hover:not(:disabled) { background: #e9f7be; }
+:root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-primary:hover:not(:disabled) { background: var(--accent-soft); }
 :root body:not(:has(.landing-screen-shell)) .geoguessr-screen .geo-loading-actions .geo-primary { width: auto; }
 .geoguessr-screen:is([data-phase="loading"],[data-phase="error"]) :is(.geo-bottom-tools,.geo-map-panel,.geo-open-map) { visibility: hidden; }
 .geo-result-card { position: absolute; z-index: 12; left: 24px; top: 50%; transform: translateY(-50%); width: 305px; max-height: calc(100% - 135px); padding: 28px; overflow-y: auto; scrollbar-width: thin; border: 1px solid var(--geo-line); border-radius: 10px; color: var(--geo-ink); background: var(--geo-panel); }
@@ -68,7 +68,7 @@
 .geo-result-meter > span { display: block; height: 100%; background: var(--geo-accent); }
 .geo-map-legend { display: none; position: absolute; z-index: 12; bottom: 28px; left: 355px; gap: 24px; color: var(--geo-muted); font-size: .75rem; }
 .geo-map-legend > span { display: flex; align-items: center; gap: 8px; }
-.geo-map-legend > span::before { content: ""; width: 8px; height: 8px; border: 1px solid #fff7; border-radius: 50%; background: #d8ec99; }
+.geo-map-legend > span::before { content: ""; width: 8px; height: 8px; border: 1px solid #fff7; border-radius: 50%; background: var(--accent-text); }
 .geo-map-legend > .geo-legend-target::before { background: #ef6a45; }
 .geoguessr-screen:is([data-phase="result"],[data-phase="complete"]) .geo-vignette { background: #0e1a18ed; }
 .geoguessr-screen:is([data-phase="result"],[data-phase="complete"]) :is(.geo-open-map,.geo-bottom-tools,.geo-map-header > button,.geo-lock) { display: none !important; }

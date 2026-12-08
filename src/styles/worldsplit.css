@@ -1,5 +1,5 @@
 .worldsplit-screen {
-  --worldsplit-a: #86ca3d;
+  --worldsplit-a: var(--accent-text);
   --worldsplit-b: #4c9c9b;
   --worldsplit-line: #f26f43;
 }
@@ -150,7 +150,7 @@
 }
 
 .worldsplit-eyebrow {
-  color: #557932;
+  color: var(--accent-text);
   letter-spacing: .1em;
   text-transform: uppercase;
 }
@@ -299,7 +299,7 @@
   stroke: rgba(12, 20, 17, .68);
 }
 
-:root[data-theme="dark"] .worldsplit-country.is-side-a { fill: #91cf4d; }
+:root[data-theme="dark"] .worldsplit-country.is-side-a { fill: var(--accent-text); }
 :root[data-theme="dark"] .worldsplit-country.is-side-b { fill: #63b5ad; }
 :root[data-theme="dark"] .worldsplit-country.is-outside { fill: #7f9185; }
 

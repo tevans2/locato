@@ -1,7 +1,7 @@
 import { normalizeAnswerVariants, type CountryId, type CountryIndex } from "../countries";
 import { buildPromptSlots, getCategory } from "../categories";
 import { createFameRampQueue } from "./fameRamp";
-import { createHint, isIslandPool, TOTAL_HINTS } from "./hints";
+import { createHint, TOTAL_HINTS, type HintScopeCountry } from "./hints";
 import { createRoundQueue, takeNextCountry } from "./roundQueue";
 import type { CreateGameEngineInput, GameCommand, GameEngine, GameEvent, GameState, Hint } from "./types";
 
@@ -105,6 +105,10 @@ export function createGameEngine(input: CreateGameEngineInput): GameEngine {
     return filterAssignments(assignments, input.poolCountryIds);
   }
   let assignments = assignmentsFor(input.initialState?.seed ?? input.seed);
+  // What the player knows the answer is drawn from: the daily theme if there is one, else the pool.
+  function hintScope(): readonly HintScopeCountry[] {
+    return (input.hintScopeCountryIds ?? state.poolCountryIds).flatMap((id) => countryIndex.byId[id] ?? []);
+  }
   let state = input.initialState ? { ...input.initialState, currentCategoryId: input.initialState.currentCountryId === null ? null : assignments.get(input.initialState.currentCountryId) ?? null }
     : createInitialState(assignments, categoryIds, input.seed, input.now ?? Date.now(), input.countryIndex, input.poolOrdering);
 
@@ -151,9 +155,7 @@ export function createGameEngine(input: CreateGameEngineInput): GameEngine {
       if (!currentCountry || !category) return events;
 
       if (command.type === "REQUEST_HINT") {
-        const hint = createHint(currentCountry, state.hintLevel, category.id, {
-          islandPool: isIslandPool(state.poolCountryIds, countryIndex),
-        });
+        const hint = createHint(currentCountry, state.hintLevel, category.id, { scope: hintScope() });
         state = {
           ...state,
           hintLevel: state.hintLevel + 1,

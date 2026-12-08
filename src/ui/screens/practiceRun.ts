@@ -1,3 +1,4 @@
+import { shellIcon } from "../shell/icons";
 import { el } from "../dom/createElement";
 import { createFocusBar, type FocusBarHandle } from "../shell/FocusBar";
 import { createGameBar, type GameBarHandle, type GameBarMenuItem } from "../shell/GameBar";
@@ -81,6 +82,8 @@ export const DAILY_LEAVE_LABEL = "Leave daily challenge — your progress is sav
  */
 export function createDailyStageBar(root: HTMLElement, options: { readonly stage: string; readonly title?: string; readonly practice?: boolean; readonly progress?: DailyStageProgress; readonly onLeave: () => void }): FocusBarHandle {
   markShellScreen(root, "focus");
+  // Daily map stages stack the question over one wide map (atlas-theme.css).
+  root.classList.add("is-daily-stage");
   const progress = options.progress;
   const count = el("span", { className: "gb-daily-count", text: progress ? `${options.practice ? "Review" : "Round"} ${progress.round} of ${progress.total}` : "Daily challenge" });
   const bar = createFocusBar({
@@ -88,6 +91,7 @@ export function createDailyStageBar(root: HTMLElement, options: { readonly stage
     closeLabel: options.practice ? "Back to daily result" : DAILY_LEAVE_LABEL,
     title: `${options.title ?? "Daily challenge"} · ${options.stage}`,
     progressLabel: "Daily challenge progress",
+    closeIcon: shellIcon("arrow-left", 17, 1.8),
     trailing: count,
   });
   if (progress) bar.setProgress(Math.max(0, progress.round - 1) / Math.max(1, progress.total), count.textContent ?? "");

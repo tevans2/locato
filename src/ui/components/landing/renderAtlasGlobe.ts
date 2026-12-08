@@ -95,15 +95,15 @@ export function createAtlasGlobe(host: HTMLElement, features: readonly WorldCoun
   function paintBase(): void {
     const dark = currentTheme() === "dark";
     const ocean = base.createLinearGradient(0, 0, 0, TEXTURE_HEIGHT);
-    ocean.addColorStop(0, dark ? "#617f99" : "#bad6e2");
-    ocean.addColorStop(0.5, dark ? "#3c586f" : "#98bed2");
-    ocean.addColorStop(1, dark ? "#294256" : "#84aabe");
+    ocean.addColorStop(0, dark ? "#1f1f1e" : "#f6f4ef");
+    ocean.addColorStop(0.5, dark ? "#1a1a19" : "#f1eee8");
+    ocean.addColorStop(1, dark ? "#151515" : "#e9e6df");
     base.fillStyle = ocean;
     base.fillRect(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT);
     base.lineWidth = 2.1;
     base.lineJoin = "round";
-    for (const feature of features) paintFeature(base, feature, dark ? "#e0ddcb" : "#f9f3dd", dark ? "#63829a" : "#587285");
-    base.strokeStyle = dark ? "#f3f1dc25" : "#fffef03c";
+    for (const feature of features) paintFeature(base, feature, dark ? "#3b3a36" : "#d8d4ca", dark ? "#1a1a19" : "#f6f4ef");
+    base.strokeStyle = dark ? "#ffffff12" : "#12121212";
     base.lineWidth = 1.4;
     base.beginPath();
     for (let longitude = -180; longitude < 180; longitude += 20) {
@@ -213,7 +213,7 @@ export function createAtlasGlobe(host: HTMLElement, features: readonly WorldCoun
     const feature = country ? featureByCode.get(country.code) : undefined;
     if (feature) {
       highlight.lineWidth = 2.5;
-      paintFeature(highlight, feature, "#31537a", "#243e58");
+      paintFeature(highlight, feature, currentTheme() === "dark" ? "#8a90ff" : "#2b35ff", currentTheme() === "dark" ? "#c4c7ff" : "#1d26d9");
       localAnchor.copy(position ?? new THREE.Vector3(...atlasPosition(atlasCountryAnchor(feature)))).normalize();
       marker.position.copy(localAnchor).multiplyScalar(1.007);
     }

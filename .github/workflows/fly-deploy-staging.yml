@@ -9,6 +9,8 @@ on:
     paths:
       - "**"
       - "!promo/**"
+      # jetto/ is its own site (jetto-deploy.yml): changes there never redeploy the game.
+      - "!jetto/**"
       - "promo/worker/src/auth.ts"
   pull_request:
     branches:

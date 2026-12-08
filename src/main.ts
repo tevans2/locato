@@ -20,6 +20,8 @@ import "./styles/sfx.css";
 import "./styles/design-system.css";
 import "./styles/landing.css";
 import "./styles/geoguessr-play.css";
+import "./styles/atlas-theme.css";
+import "./styles/atlas-kit.css";
 
 const root = document.getElementById("app");
 
