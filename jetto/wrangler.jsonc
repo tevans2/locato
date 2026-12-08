@@ -17,10 +17,10 @@
     // Everything else is a static file served without running the Worker.
     "run_worker_first": ["/api/*"]
   },
-  // Analytics events. Created once with `npx wrangler d1 create jetto-analytics` (README → Deployment);
-  // the deploy workflow applies worker/migrations before each deploy. The id is not a secret.
+  // Analytics events (created with `npx wrangler d1 create jetto-analytics`, README → Deployment).
+  // The deploy workflow applies worker/migrations before each deploy. The id is not a secret.
   "d1_databases": [
-    { "binding": "DB", "database_name": "jetto-analytics", "database_id": "SET_ME_FROM_WRANGLER_D1_CREATE", "migrations_dir": "worker/migrations" }
+    { "binding": "DB", "database_name": "jetto-analytics", "database_id": "81dc706a-126c-4410-bb03-8295acefd2ff", "migrations_dir": "worker/migrations" }
   ],
   // Secret (not in this file): JETTO_ADMIN_SECRET, set with `npx wrangler secret put JETTO_ADMIN_SECRET`.
   "observability": { "enabled": true }

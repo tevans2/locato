@@ -174,7 +174,7 @@ Static assets on Cloudflare Workers (`wrangler.jsonc`), the same account and pat
 **Analytics and /admin (one-time, before the first deploy that includes `worker/`):**
 
 1. Add **D1 → Edit** (account) to the deploy token's permissions.
-2. Create the database: `npx wrangler d1 create jetto-analytics`, and put the printed `database_id` in `wrangler.jsonc` (it is not a secret). Until then the deploy job stops with a clear error.
+2. Create the database: `npx wrangler d1 create jetto-analytics` (done 2026-12-08; its id is in `wrangler.jsonc`). Answer *no* when Wrangler offers to add the binding itself: the Worker expects the binding `DB`, already configured.
 3. Pick a long random secret (e.g. `openssl rand -base64 32`) and store it in Doppler as `JETTO_ADMIN_SECRET`. Set it on the Worker (`npx wrangler secret put JETTO_ADMIN_SECRET`) and on the game's Fly apps (staging and production) as `JETTO_ADMIN_SECRET`. Optional on the game: `JETTO_URL` (default `https://jetto.locato.quest`).
 4. Verify: Locato admin → **Jetto** opens `/admin` signed in; play a game on Jetto and see it under *All events*.
 
@@ -206,7 +206,7 @@ No ad scripts and no ad code. The layout keeps natural slots that don't touch th
 - [ ] Playtest at least a week of dailies (`bun scripts/solve-route.ts daily YYYY-MM-DD`) with 5–10 people; replace any that feel dull or unfair by regenerating with different pool seeds.
 - [ ] Confirm `LAUNCH_DATE` in `src/engine/daily.ts` (Daily #1) and the calendar length; plan to regenerate before day 120 (it wraps).
 - [ ] Cloudflare token and secret added; first deploy done; `jetto.locato.quest` resolves with HTTPS (see *Deployment*).
-- [ ] Analytics: D1 database created and its id in `wrangler.jsonc`, `JETTO_ADMIN_SECRET` set on the Worker and on Locato (see *Deployment*); open Locato admin → Jetto and see a test game arrive.
+- [ ] Analytics: D1 database created (done) and its id in `wrangler.jsonc` (done), `JETTO_ADMIN_SECRET` set on the Worker and on Locato (see *Deployment*); open Locato admin → Jetto and see a test game arrive.
 - [ ] `npm run social` regenerated `og.png` if branding changed; check the link preview in WhatsApp, Discord, X and Slack.
 - [ ] Decide on a Locato homepage link to Jetto (the admin dashboard already links to Jetto's /admin).
 - [ ] Re-run Core Web Vitals on a real mid-range phone over mobile data.
