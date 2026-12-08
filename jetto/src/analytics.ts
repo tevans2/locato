@@ -3,29 +3,13 @@
  * pseudonymous visitor id lives in localStorage, events carry only non-personal properties, and the
  * whole thing is a no-op when the visitor has opted out or Do Not Track is on.
  *
- * Events are batched and sent with sendBeacon to VITE_JETTO_ANALYTICS_URL (a small collector endpoint, to be
- * provisioned: see docs in the README). With no endpoint configured nothing leaves the browser.
+ * Events are batched and sent with sendBeacon to VITE_JETTO_ANALYTICS_URL: in production the site's own
+ * collector, `/api/events` (worker/index.ts, stored in Cloudflare D1). With no endpoint configured (dev,
+ * PR builds) nothing leaves the browser.
  * Run `localStorage.setItem("jetto.debug", "1")` to log events to the console.
  */
-export type EventName =
-  | "game_page_view"
-  | "daily_game_started"
-  | "practice_game_started"
-  | "flight_attempted"
-  | "flight_completed"
-  | "invalid_answer_submitted"
-  | "flight_out_of_range"
-  | "game_completed"
-  | "game_won"
-  | "game_lost"
-  | "result_shared"
-  | "practice_replayed"
-  | "daily_game_resumed"
-  | "best_route_revealed"
-  | "hint_used"
-  | "map_country_picked"
-  | "flight_held"
-  | "locato_cross_promotion_clicked";
+import type { EventName } from "./analyticsEvents";
+export type { EventName };
 
 type Props = Record<string, string | number | boolean | null>;
 

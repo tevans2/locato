@@ -1,17 +1,27 @@
 {
-  // Jetto: a static site (no server, no database) served by Cloudflare Workers static assets on jetto.locato.quest.
-  // Same pattern as the promo service (promo/worker), but with no Worker code: Cloudflare serves dist/ directly.
+  // Jetto on Cloudflare Workers at jetto.locato.quest: static assets from dist/ (the game, /privacy, /admin) plus a
+  // small Worker (worker/index.ts) that only handles /api/*: the analytics collector and the admin report.
   //   deploy: npm run deploy         preview locally: npm run build && npm run preview
   // `custom_domain` makes Cloudflare create and manage the jetto.locato.quest DNS record and TLS certificate,
   // provided the locato.quest zone is on the same Cloudflare account as the API token used to deploy.
   "name": "jetto",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
   "routes": [{ "pattern": "jetto.locato.quest", "custom_domain": true }],
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "html_handling": "auto-trailing-slash"
+    "html_handling": "auto-trailing-slash",
+    // Everything else is a static file served without running the Worker.
+    "run_worker_first": ["/api/*"]
   },
+  // Analytics events. Created once with `npx wrangler d1 create jetto-analytics` (README → Deployment);
+  // the deploy workflow applies worker/migrations before each deploy. The id is not a secret.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "jetto-analytics", "database_id": "SET_ME_FROM_WRANGLER_D1_CREATE", "migrations_dir": "worker/migrations" }
+  ],
+  // Secret (not in this file): JETTO_ADMIN_SECRET, set with `npx wrangler secret put JETTO_ADMIN_SECRET`.
   "observability": { "enabled": true }
 }

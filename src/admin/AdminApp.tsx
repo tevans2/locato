@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Ban, Clapperboard, Gauge, LayoutDashboard, ListTree, LogOut, Mail, Moon, Radio, ShieldCheck, Sun, TrendingUp, Users } from "lucide-react";
-import { checkSession, createClient, signIn, signOut as endSession, type AdminSessionState } from "./api";
+import { Activity, Ban, Clapperboard, Gauge, LayoutDashboard, ListTree, LogOut, Mail, Moon, Plane, Radio, ShieldCheck, Sun, TrendingUp, Users } from "lucide-react";
+import { checkSession, createClient, signIn, signOut as endSession, type AdminClient, type AdminSessionState } from "./api";
 import { ConfirmDialog, Toasts, type ConfirmRequest, type Toast } from "./ui";
 import { OverviewView } from "./views/Overview";
 import { GrowthView } from "./views/Growth";
@@ -26,6 +26,22 @@ const NAV: readonly { id: ViewId; label: string; icon: typeof Users; description
   { id: "promo", label: "Promo", icon: Clapperboard, description: "Promo videos: queue, posted results, content, voices and music (the separate promo service)" },
   { id: "system", label: "System", icon: Gauge, description: "Server, database and configuration" },
 ];
+
+// Jetto (jetto.locato.quest) has its own analytics page. The server signs a short-lived link for this admin; the tab
+// opens first, synchronously with the click, so browsers don't treat it as a pop-up, and then goes to the link.
+async function openJetto(client: AdminClient, notify: ActionHelpers["notify"]) {
+  const tab = window.open("about:blank", "_blank");
+  try {
+    const { url } = await client.send<{ url: string }>("POST", "/jetto-link");
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else window.location.href = url;
+  } catch (err) {
+    tab?.close();
+    notify(err instanceof Error ? err.message : String(err), "bad");
+  }
+}
 
 interface Route {
   readonly view: ViewId;
@@ -172,6 +188,7 @@ export function AdminApp() {
           <button type="button" className="adm-nav-link" onClick={() => setThemeState(toggleTheme(window.localStorage))}>
             {theme === "dark" ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />} <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
           </button>
+          <button type="button" className="adm-nav-link" onClick={() => void openJetto(client, helpers.notify)} title="Jetto's analytics, in a new tab"><Plane size={17} aria-hidden /> <span>Jetto</span></button>
           <a className="adm-nav-link" href="/" target="_blank" rel="noreferrer"><Activity size={17} aria-hidden /> <span>Open Locato</span></a>
           <button type="button" className="adm-nav-link" onClick={() => void signOut()} title={signedInAs.email}><LogOut size={17} aria-hidden /> <span>Sign out {signedInAs.displayName}</span></button>
         </div>

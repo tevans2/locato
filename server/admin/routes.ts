@@ -4,6 +4,7 @@ import type { AnalyticsService } from "../analytics/AnalyticsService";
 import type { AuthUser } from "../auth/types";
 import { clientIp } from "../clientIp";
 import { mintPromoToken, type PromoConfig } from "./promoToken";
+import { jettoAdminLink, type JettoConfig } from "./jettoLink";
 
 export interface AdminRouteContext {
   readonly service: AdminService;
@@ -13,6 +14,8 @@ export interface AdminRouteContext {
   readonly analytics?: AnalyticsService;
   // The promo service (separate Worker): the admin gets short-lived tokens to call it from the browser.
   readonly promo?: PromoConfig | null;
+  // Jetto (separate static site): the admin gets a signed link to its analytics page.
+  readonly jetto?: JettoConfig | null;
 }
 
 function json(data: unknown, status = 200): Response {
@@ -66,6 +69,12 @@ export async function handleAdminRoutes(request: Request, url: URL, context: Adm
     if (!context.promo) return json({ error: "The promo service isn't configured (set PROMO_API_URL and PROMO_ADMIN_SECRET)." }, 404);
     const minted = mintPromoToken(context.promo.secret, actor);
     return json({ token: minted.token, expiresAt: minted.expiresAt, apiUrl: context.promo.apiUrl });
+  }
+
+  if (pathname === "/api/admin/jetto-link" && method === "POST") {
+    if (!context.jetto) return json({ error: "Jetto's admin isn't configured (set JETTO_ADMIN_SECRET)." }, 404);
+    audit("admin.jetto.open", {});
+    return json(jettoAdminLink(context.jetto, actor));
   }
 
   if (pathname === "/api/admin/system" && method === "GET") return json(context.system ? await context.system() : {});

@@ -671,7 +671,19 @@ export class App {
     save((p) => (p.stats = recordResult(p.stats, this.mode, this.dateKey, summary)));
     this.persisted = load();
     this.renderChrome();
-    track("game_completed", { puzzle: this.puzzle.id, mode: this.mode, won: summary.won, flights: summary.flights, duration_s: Math.round(((this.state.completedAt ?? Date.now()) - this.state.startedAt) / 1000), session_s: sessionSeconds() });
+    track("game_completed", {
+      puzzle: this.puzzle.id,
+      mode: this.mode,
+      won: summary.won,
+      flights: summary.flights,
+      par: summary.parFlights,
+      grade: summary.grade,
+      holds: summary.holds,
+      hints: hintsTaken(this.state),
+      wrong: summary.invalidAttempts,
+      duration_s: Math.round(((this.state.completedAt ?? Date.now()) - this.state.startedAt) / 1000),
+      session_s: sessionSeconds(),
+    });
     track(summary.won ? "game_won" : "game_lost", { puzzle: this.puzzle.id, mode: this.mode, flights: summary.flights });
     window.setTimeout(() => void this.openResult(), this.skipAnimations ? 150 : 700);
   }
