@@ -1,0 +1,81 @@
+/* Jetto admin: one dark theme, matching the game. Tokens mirror src/styles/jetto.css. */
+:root {
+  --surface: #0d2232;
+  --card: #142d40;
+  --line: #284859;
+  --ink: #f9f3e8;
+  --ink-2: #c9d6dc;
+  --muted: #9cb4bf;
+  --accent: #f6bb65;
+  --good: #75b9b0;
+  --bad: #e58a74;
+  --display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  --body: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface); color: var(--ink); font: 15px/1.45 var(--body); }
+a { color: var(--accent); }
+.adm { max-width: 1180px; margin: 0 auto; padding: 20px 16px 64px; }
+.adm-muted { color: var(--muted); }
+
+.adm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 20px; }
+.adm-brand { font: 700 24px/1 var(--display); letter-spacing: -0.02em; margin: 0; }
+.adm-brand i { color: var(--accent); font-style: normal; }
+.adm-brand em { font: 500 13px/1 var(--mono); color: var(--muted); font-style: normal; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.08em; }
+.adm-status { color: var(--muted); font-size: 13px; }
+.adm-status .live { color: var(--good); }
+.adm-status .stale { color: var(--bad); }
+.adm-range { display: flex; gap: 4px; margin-left: auto; background: var(--card); border-radius: 10px; padding: 3px; }
+.adm-range button { border: 0; background: none; color: var(--ink-2); font: 600 13px var(--body); padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+.adm-range button[aria-pressed="true"] { background: var(--line); color: var(--ink); }
+.adm-range button:focus-visible, .adm-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.adm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 24px; }
+.adm-tile { background: var(--card); border-radius: 12px; padding: 14px 16px; }
+.adm-tile .label { color: var(--ink-2); font-size: 13px; }
+.adm-tile .value { font: 600 28px/1.15 var(--body); margin: 4px 0 2px; }
+.adm-tile .sub { color: var(--muted); font-size: 12px; }
+
+.adm-section { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+.adm-section h2 { font: 600 17px/1.2 var(--display); margin: 0 0 4px; }
+.adm-section > p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.adm-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
+.adm-grid2 .adm-section { margin-bottom: 0; }
+
+.adm-chart { position: relative; }
+.adm-chart svg { display: block; width: 100%; height: 220px; overflow: visible; }
+.adm-chart .grid { stroke: var(--line); stroke-width: 1; }
+.adm-chart .tick { fill: var(--muted); font: 11px var(--mono); font-variant-numeric: tabular-nums; }
+.adm-bar { cursor: default; }
+.adm-bar .mark { fill: var(--accent); }
+.adm-bar:hover .mark, .adm-bar:focus .mark { fill: #ffd59a; }
+.adm-tip { position: absolute; pointer-events: none; background: #061520; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; min-width: 150px; z-index: 2; }
+.adm-tip[hidden] { display: none; }
+.adm-tip .day { color: var(--muted); margin-bottom: 4px; }
+.adm-tip .row { display: flex; justify-content: space-between; gap: 12px; }
+.adm-tip .row b { font-variant-numeric: tabular-nums; }
+.adm-tip .row span { color: var(--ink-2); }
+
+.adm-table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+td.left, th.left { text-align: left; }
+tr:last-child td { border-bottom: 0; }
+.adm-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+.adm-delta-low { color: var(--bad); }
+.adm-delta-high { color: var(--good); }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; margin-top: 10px; }
+
+.adm-gate { max-width: 460px; margin: 12vh auto 0; background: var(--card); border-radius: 16px; padding: 28px; }
+.adm-gate h1 { font: 600 22px/1.2 var(--display); margin: 12px 0 8px; }
+.adm-gate p { color: var(--ink-2); }
+.adm-error { color: var(--bad); }
+
+@media (max-width: 560px) {
+  .adm-range { margin-left: 0; }
+  .adm-tile .value { font-size: 24px; }
+}
