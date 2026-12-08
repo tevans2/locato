@@ -41,7 +41,7 @@ Open `/?seed=anything` for a reproducible Free Flight (`?seed=` resumes the same
 
 ## Architecture
 
-Static, client-side, no backend. `src/engine/` is pure TypeScript with no DOM access; `src/ui/` is vanilla DOM + SVG.
+Static and client-side: the game has no backend. `src/engine/` is pure TypeScript with no DOM access; `src/ui/` is vanilla DOM + SVG. A small Cloudflare Worker (`worker/`) handles only `/api/*`: the analytics collector and the admin report (see *Analytics*).
 
 ```
 src/engine/
@@ -63,7 +63,12 @@ src/ui/
   map.ts          SVG map, range ring, flight animation, pan/zoom/pinch
   pass.ts         boarding-pass result image (Canvas), also the shared image
 src/storage.ts    one versioned localStorage key; never throws (in-memory fallback)
-src/analytics.ts  privacy-conscious event queue (see Analytics)
+src/analytics.ts  privacy-conscious event queue (see Analytics); event names in src/analyticsEvents.ts
+src/admin/        /admin: the analytics dashboard for Locato admins (admin.html)
+worker/
+  index.ts        the Worker: POST /api/events, GET /api/admin/stats; everything else is a static file
+  events.ts       validates event batches        stats.ts  the admin report (SQL)
+  auth.ts         checks the admin token Locato signs        migrations/  D1 schema
 src/data/         countries.json, map.json (generated), daily.json (generated)
 ```
 
@@ -122,7 +127,11 @@ Results are a boarding pass (`pass.ts`), which is also the shareable image. The 
 
 ## Analytics
 
-`src/analytics.ts` queues events and sends them with `sendBeacon` to `VITE_JETTO_ANALYTICS_URL` at build time. **No endpoint is provisioned yet** (see *Launch checklist*), so by default nothing leaves the browser. It is a no-op when the visitor opted out (Settings) or has Do Not Track on. `localStorage["jetto.debug"]="1"` logs events to the console.
+`src/analytics.ts` queues events and sends them with `sendBeacon` to `VITE_JETTO_ANALYTICS_URL`, set at build time. Production builds point it at the site's own collector, `/api/events` (the deploy workflow; the repo variable `JETTO_ANALYTICS_URL` can override it). Dev and PR builds have no endpoint, so nothing leaves the browser. It is a no-op when the visitor opted out (Settings) or has Do Not Track on. `localStorage["jetto.debug"]="1"` logs events to the console.
+
+**Collector.** `worker/index.ts` accepts batches from the site's own origin only, validates them (`worker/events.ts`: known event names, a well-formed visitor id, short primitive properties, at most 100 events) and stores them in the D1 database `jetto-analytics` (`worker/migrations/`). It stores no IP addresses. `game_completed` also carries par, grade, holds, hints and wrong answers, for per-puzzle difficulty.
+
+**Admin page.** `/admin` (`admin.html`, `src/admin/`) shows the report from `GET /api/admin/stats` (`worker/stats.ts`): visitors per day, the metrics below with their goals, each daily's real win rate next to the player model's estimate, Free Flight by level, sources, devices, next-day and day-7 return, and raw event counts. It is reached from Locato's admin dashboard (the **Jetto** link in the sidebar): Locato signs a token for the signed-in admin with `JETTO_ADMIN_SECRET`, valid 8 hours, and opens `/admin#token=…`. The fragment never reaches a server; the page keeps the token for that tab only. The Worker checks it with the same secret. The page itself holds no data and is `noindex`.
 
 Events: `game_page_view`, `daily_game_started`, `practice_game_started`, `flight_attempted`, `flight_completed`, `invalid_answer_submitted`, `flight_out_of_range`, `game_completed`, `game_won`, `game_lost`, `result_shared`, `practice_replayed`, `daily_game_resumed`, `best_route_revealed`, `hint_used`, `map_country_picked`, `flight_held`, `locato_cross_promotion_clicked`. Properties are non-personal: mode, puzzle id, flight number, flights/km, won, durations, `device` (mobile/tablet/desktop), and attribution (`utm_source`, `utm_medium`, `utm_campaign`, `ref` captured from the landing URL and kept for the visit). The visitor id is a random UUID in localStorage; no IPs, accounts, cookies or answers are collected.
 
@@ -145,7 +154,7 @@ These targets are experimental, not benchmarks. Avoid optimising for raw page vi
 
 ## Testing
 
-- `npm test` (Vitest, 86 tests): great-circle distance incl. date line and poles; longitude wrapping and unwrapped arcs; answer normalisation and autocomplete; every constraint (including word play, word chain and neighbour questions); holds (game rules, solver routes replayed through the game, hints that recommend holding); the player model and difficulty seeds; the solver (par, unsolvable rejection, dead-end openers, direct hop, last-flight rule, famous-only solve, best route replayed through the game rules); generator determinism and quality gates; every shipped daily re-validated; game rules (wrong vs out-of-range, win, loss, direct-only last flight, saved-state compatibility); scoring and ordering; UTC rollover and daily numbering; streaks; share text; Locato data drift.
+- `npm test` (Vitest, 96 tests): great-circle distance incl. date line and poles; longitude wrapping and unwrapped arcs; answer normalisation and autocomplete; every constraint (including word play, word chain and neighbour questions); holds (game rules, solver routes replayed through the game, hints that recommend holding); the player model and difficulty seeds; the solver (par, unsolvable rejection, dead-end openers, direct hop, last-flight rule, famous-only solve, best route replayed through the game rules); generator determinism and quality gates; every shipped daily re-validated; game rules (wrong vs out-of-range, win, loss, direct-only last flight, saved-state compatibility); scoring and ordering; UTC rollover and daily numbering; streaks; share text; Locato data drift; the analytics Worker (batch validation, admin tokens, the report's SQL run on an in-memory SQLite with the real migrations, route auth and origin checks).
 - `npm run e2e` (Playwright-core + Chromium, 17 scenarios against `vite preview`): wins and losses through the real UI, wrong / out-of-range / unknown answers, keyboard two-step confirm, refresh-resume, daily vs Free Flight separation, replay after a finished game, spoiler-free share text and image download, reduced motion, map tap-to-fly, hints, holding (two-tap confirm, uses a flight), the Free Flight level picker, the phone autocomplete (best match unclipped and tappable above the input), and no horizontal overflow from 320 px to 412 px plus a keyboard-sized viewport. Needs Bun and a Chromium (`npx playwright-core install chromium-headless-shell`, or `CHROMIUM_PATH`).
 - Also checked by hand in a headless browser: production CSP/headers (no violations), and Core Web Vitals under emulated slow 4G + 4× CPU: FCP 0.42 s, LCP 1.66 s, CLS 0.0001, tap-to-paint 31 ms. These are one lab run, not field data; re-measure on real devices.
 
@@ -153,7 +162,7 @@ These targets are experimental, not benchmarks. Avoid optimising for raw page vi
 
 Static assets on Cloudflare Workers (`wrangler.jsonc`), the same account and pattern as `promo.locato.quest`. Hosting cost is effectively zero.
 
-**CI** (`.github/workflows/jetto-deploy.yml`): PRs touching `jetto/**` run secret scan, tests and build only (no deploy, no analytics endpoint, so previews can't pollute stats). Pushes to `main` also deploy and health-check. The game's Fly workflows ignore `jetto/**`.
+**CI** (`.github/workflows/jetto-deploy.yml`): PRs touching `jetto/**` run secret scan, tests and build only (no deploy, no analytics endpoint, so previews can't pollute stats). Pushes to `main` also apply D1 migrations, deploy and health-check (the game, `/admin`, and `/api/admin/stats` refusing a request without a token). The game's Fly workflows ignore `jetto/**`.
 
 **One-time setup (needs your Cloudflare access; nothing here was applied automatically):**
 
@@ -162,7 +171,22 @@ Static assets on Cloudflare Workers (`wrangler.jsonc`), the same account and pat
 3. If you'd rather do the domain by hand: Cloudflare dashboard → Workers & Pages → `jetto` → Settings → Domains & Routes → Add → Custom domain → `jetto.locato.quest`. That adds a proxied record for `jetto` in the `locato.quest` zone. (It is a Workers custom domain, so don't hand-create a CNAME to a `*.workers.dev` name.) No other Locato DNS records are touched.
 4. Verify: `https://jetto.locato.quest/` loads over HTTPS, `/privacy.html`, `/robots.txt`, `/sitemap.xml`, `/og.png` return 200, and a hard refresh works.
 
-Headers and caching are in `public/_headers` (CSP with no third-party origins, `nosniff`, frame denial, immutable hashed assets, `index.html` revalidated). The CSP is `connect-src 'self' https:` so the analytics beacon works without code changes; tighten it to the collector's origin once it exists.
+**Analytics and /admin (one-time, before the first deploy that includes `worker/`):**
+
+1. Add **D1 → Edit** (account) to the deploy token's permissions.
+2. Create the database: `npx wrangler d1 create jetto-analytics` (done 2026-12-08; its id is in `wrangler.jsonc`). Answer *no* when Wrangler offers to add the binding itself: the Worker expects the binding `DB`, already configured.
+3. Set one shared random secret on the Worker and on both of the game's Fly apps. It needn't be kept anywhere else: if it's lost, set a new one in all three.
+   ```sh
+   S=$(openssl rand -hex 32)
+   printf %s "$S" | npx wrangler secret put JETTO_ADMIN_SECRET
+   fly secrets set JETTO_ADMIN_SECRET="$S" -a locato-staging
+   fly secrets set JETTO_ADMIN_SECRET="$S" -a locato
+   unset S
+   ```
+   Optional on the game: `JETTO_URL` (default `https://jetto.locato.quest`).
+4. Verify: Locato admin → **Jetto** opens `/admin` signed in; play a game on Jetto and see it under *All events*.
+
+Headers and caching are in `public/_headers` (CSP with no third-party origins, `nosniff`, frame denial, immutable hashed assets, `index.html` revalidated). The CSP allows `connect-src 'self'` only: the analytics collector is on the same origin. Pointing `JETTO_ANALYTICS_URL` at another origin needs that origin added there.
 
 ## Advertising readiness
 
@@ -179,7 +203,6 @@ No ad scripts and no ad code. The layout keeps natural slots that don't touch th
 
 ## Known limitations and next steps
 
-- **Analytics collector not built.** The client and event schema are done; a tiny Worker + D1 (or Locato's existing `/api/events` with a CORS allowlist, which needs a change in the game server and your approval) would receive them. Until then, set `VITE_JETTO_ANALYTICS_URL` (repo variable `JETTO_ANALYTICS_URL`) once it exists.
 - **No link from Locato to Jetto yet** (that edits the game UI; held back for your go-ahead). Jetto links back to Locato in the result and stats dialogs and the page footer.
 - **Daily puzzle quality is validated, not play-tested by humans.** The solver proves solvability, choice and accessibility, but not fun. Playtest a week of dailies before launch.
 - **Populations are rounded estimates** and a few borderline constraints (transcontinental countries, "no land borders") will draw disagreement; messages show the figures so mistakes are visible.
@@ -191,9 +214,9 @@ No ad scripts and no ad code. The layout keeps natural slots that don't touch th
 - [ ] Playtest at least a week of dailies (`bun scripts/solve-route.ts daily YYYY-MM-DD`) with 5–10 people; replace any that feel dull or unfair by regenerating with different pool seeds.
 - [ ] Confirm `LAUNCH_DATE` in `src/engine/daily.ts` (Daily #1) and the calendar length; plan to regenerate before day 120 (it wraps).
 - [ ] Cloudflare token and secret added; first deploy done; `jetto.locato.quest` resolves with HTTPS (see *Deployment*).
-- [ ] Analytics collector live and `JETTO_ANALYTICS_URL` set; send a test event; check the metric queries.
+- [ ] Analytics: D1 database created (done) and its id in `wrangler.jsonc` (done), `JETTO_ADMIN_SECRET` set on the Worker and on Locato (see *Deployment*); open Locato admin → Jetto and see a test game arrive.
 - [ ] `npm run social` regenerated `og.png` if branding changed; check the link preview in WhatsApp, Discord, X and Slack.
-- [ ] Add the Locato → Jetto link and decide on the Locato homepage placement.
+- [ ] Decide on a Locato homepage link to Jetto (the admin dashboard already links to Jetto's /admin).
 - [ ] Re-run Core Web Vitals on a real mid-range phone over mobile data.
-- [ ] Review the privacy page against whatever analytics endpoint is actually live.
+- [ ] Review the privacy page against the live analytics (it describes the on-site collector).
 - [ ] Post-launch: watch the validation targets above for 7–14 days before adding features or ads.

@@ -50,8 +50,9 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # Only the production deploy gets a collector URL; PR builds send no analytics anywhere.
-          VITE_JETTO_ANALYTICS_URL: ${{ github.event_name == 'push' && vars.JETTO_ANALYTICS_URL || '' }}
+          # Only production builds send analytics, to the site's own collector (worker/index.ts -> D1).
+          # PR builds send nothing anywhere. The repo variable JETTO_ANALYTICS_URL can point it elsewhere.
+          VITE_JETTO_ANALYTICS_URL: ${{ github.event_name != 'pull_request' && (vars.JETTO_ANALYTICS_URL || '/api/events') || '' }}
 
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -88,6 +89,16 @@ jobs:
           name: jetto-dist
           path: jetto/dist
 
+      - name: Check the analytics database is configured
+        run: |
+          if grep -q SET_ME_FROM_WRANGLER_D1_CREATE wrangler.jsonc; then
+            echo "::error::wrangler.jsonc has no D1 database id yet. Run 'npx wrangler d1 create jetto-analytics' and put its id in wrangler.jsonc (README → Deployment)."
+            exit 1
+          fi
+
+      - name: Apply analytics database migrations
+        run: npx wrangler d1 migrations apply jetto-analytics --remote
+
       - name: Deploy
         run: npx wrangler deploy
 
@@ -95,3 +106,6 @@ jobs:
         run: |
           curl --fail --silent --show-error --retry 8 --retry-delay 5 https://jetto.locato.quest/ | grep -q "Jetto"
           curl --fail --silent --show-error https://jetto.locato.quest/robots.txt > /dev/null
+          curl --fail --silent --show-error https://jetto.locato.quest/admin | grep -q "Jetto admin"
+          # The Worker is answering /api/*: the report refuses a request without an admin token.
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' https://jetto.locato.quest/api/admin/stats)" = 401

@@ -6,7 +6,7 @@ export default defineConfig({
   base: "/",
   build: {
     target: "es2022",
-    rollupOptions: { input: { main: path.resolve(__dirname, "index.html"), privacy: path.resolve(__dirname, "privacy.html") } },
+    rollupOptions: { input: { main: path.resolve(__dirname, "index.html"), privacy: path.resolve(__dirname, "privacy.html"), admin: path.resolve(__dirname, "admin.html") } },
   },
   server: { host: "127.0.0.1", port: 5180 },
 });
