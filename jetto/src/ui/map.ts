@@ -46,6 +46,8 @@ export class FlightMap {
   private readonly routes: SVGGElement;
   private readonly markers: SVGGElement;
   private readonly plane: SVGGElement;
+  /** The plane's body and smoke, inside `plane` (whose transform places it), so it can shake on its own. */
+  private readonly airframe: SVGGElement;
   private readonly trail: SVGPathElement;
   private readonly label: HTMLDivElement;
   private capitals!: SVGGElement;
@@ -103,7 +105,11 @@ export class FlightMap {
     this.reject = el("g", { class: "reject" }, this.overlay);
     this.markers = el("g", { class: "markers" }, this.overlay);
     this.plane = el("g", { class: "plane", visibility: "hidden" }, this.overlay);
-    el("path", { class: "plane-body", d: "M0,-12 C1.2,-12 2,-10 2,-8 L2,-3 L11,2 L11,4.5 L2,2.5 L2,8 L5,10 L5,12 L0,11 L-5,12 L-5,10 L-2,8 L-2,2.5 L-11,4.5 L-11,2 L-2,-3 L-2,-8 C-2,-10 -1.2,-12 0,-12 Z" }, this.plane);
+    this.airframe = el("g", { class: "airframe" }, this.plane);
+    // Smoke from the tail (the plane points up, its tail at y = 12): shown once the engine is damaged.
+    const smoke = el("g", { class: "smoke" }, this.airframe);
+    for (const [cx, cy, r, delay] of [[0, 17, 3.4, 0], [2, 25, 4.4, 0.5], [-1.5, 34, 5.4, 1]] as const) el("circle", { cx, cy, r, style: `animation-delay: ${delay}s` }, smoke);
+    el("path", { class: "plane-body", d: "M0,-12 C1.2,-12 2,-10 2,-8 L2,-3 L11,2 L11,4.5 L2,2.5 L2,8 L5,10 L5,12 L0,11 L-5,12 L-5,10 L-2,8 L-2,2.5 L-11,4.5 L-11,2 L-2,-3 L-2,-8 C-2,-10 -1.2,-12 0,-12 Z" }, this.airframe);
 
     this.label = document.createElement("div");
     this.label.className = "map-label";
@@ -149,7 +155,23 @@ export class FlightMap {
     this.destination = { lat: puzzle.destination.lat, lng: nearestLng(puzzle.destination.lng, this.current.lng) };
     this.visited = new Set([puzzle.start.countryCode, ...state.flights.map((f) => f.to.countryCode)]);
     this.drawStatic(state);
+    this.setDamage(state.invalidAttempts, state.grounded === true, false);
     if (this.auto) this.fit(animateView);
+  }
+
+  /**
+   * Show the engine's condition on the plane: smoke after the first wrong answer, more after the second,
+   * and a red, smoking plane once it's grounded. `jolt` gives it a shake for a fresh hit.
+   */
+  setDamage(strikes: number, grounded: boolean, jolt: boolean): void {
+    const level = grounded ? 0 : Math.min(strikes, 2);
+    this.plane.classList.toggle("dmg-1", level === 1);
+    this.plane.classList.toggle("dmg-2", level === 2);
+    this.plane.classList.toggle("grounded", grounded);
+    if (!jolt) return;
+    this.airframe.classList.remove("jolt");
+    void this.airframe.getBoundingClientRect();
+    this.airframe.classList.add("jolt");
   }
 
   /** Animate one flight. `before` is the state prior to the flight; call setState afterwards to settle. */

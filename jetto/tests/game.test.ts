@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CITIES } from "../src/engine/cities";
-import { canFlyDirect, commitCountry, commitDirect, currentConstraintIndex, evaluate, flightsRemaining, isCompatible, kmFlown, startGame } from "../src/engine/game";
+import { canFlyDirect, commitCountry, commitDirect, commitHold, currentConstraintIndex, evaluate, flightsRemaining, isCompatible, kmFlown, startGame, strikesLeft } from "../src/engine/game";
+import { MAX_STRIKES } from "../src/engine/rules";
 import { compareResults, gradeFor, routeEfficiency, summarize } from "../src/engine/scoring";
 import { dailyIndex, dailyNumber, formatCountdown, LAUNCH_DATE, msUntilNextUtcMidnight, previousDateKey, utcDateKey } from "../src/engine/daily";
 import { distanceKm } from "../src/engine/geo";
@@ -48,6 +49,38 @@ describe("committing flights", () => {
     expect(r.ok).toBe(false);
     expect(r.state.invalidAttempts).toBe(1);
     expect(flightsRemaining(r.state, puzzle)).toBe(5);
+  });
+  it("each wrong answer damages the engine; the third grounds the plane where it is", () => {
+    expect(MAX_STRIKES).toBe(3);
+    let s = startGame(puzzle, "daily", T);
+    s = commitCountry(s, puzzle, "KE", T).state; // Nairobi
+    expect(strikesLeft(s)).toBe(3);
+    s = commitCountry(s, puzzle, "BR", T + 1).state;
+    s = commitCountry(s, puzzle, "FR", T + 2).state;
+    expect(s.status).toBe("playing");
+    expect(strikesLeft(s)).toBe(1);
+    expect(flightsRemaining(s, puzzle)).toBe(4);
+    const third = commitCountry(s, puzzle, "BR", T + 3);
+    expect(third.ok).toBe(false);
+    expect(third.state).toMatchObject({ status: "lost", grounded: true, invalidAttempts: 3, completedAt: T + 3 });
+    expect(third.state.position.countryCode).toBe("KE");
+    expect(strikesLeft(third.state)).toBe(0);
+    const sum = summarize(third.state, puzzle);
+    expect(sum).toMatchObject({ won: false, grounded: true, flights: 1, grade: null });
+    expect(sum.remainingKm).toBeGreaterThan(0);
+    // Nothing more can happen once grounded.
+    const after = commitCountry(third.state, puzzle, "IN", T + 4);
+    expect(!after.ok && after.evaluation).toEqual({ kind: "finished" });
+    expect(commitHold(third.state, puzzle, T + 4).ok).toBe(false);
+  });
+  it("out-of-range answers, the current country and holds never damage the engine", () => {
+    let s = startGame(puzzle, "daily", T);
+    for (let i = 0; i < 5; i++) s = commitCountry(s, puzzle, "EC", T).state;
+    s = commitCountry(s, puzzle, "ZA", T).state;
+    s = commitHold(s, puzzle, T).state;
+    expect(strikesLeft(s)).toBe(3);
+    expect(s.status).toBe("playing");
+    expect(summarize(s, puzzle).grounded).toBe(false);
   });
   it("an out-of-range answer is not counted as a wrong answer", () => {
     const r = commitCountry(startGame(puzzle, "daily", T), puzzle, "EC", T);
@@ -135,7 +168,7 @@ describe("scoring", () => {
     expect(gradeFor(2, 3)).toBe("Captain");
   });
   it("a win always outranks a loss; then flights, distance, mistakes", () => {
-    const base = { maxFlights: 5, efficiency: 0.5, remainingKm: 0, invalidAttempts: 0, holds: 0, grade: null, parFlights: 3 };
+    const base = { maxFlights: 5, efficiency: 0.5, remainingKm: 0, invalidAttempts: 0, grounded: false, holds: 0, grade: null, parFlights: 3 };
     const win4 = { ...base, won: true, flights: 4, km: 15000 };
     const win3far = { ...base, won: true, flights: 3, km: 20000 };
     const win3near = { ...base, won: true, flights: 3, km: 16000 };

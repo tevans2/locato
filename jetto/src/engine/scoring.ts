@@ -14,6 +14,8 @@ export interface Summary {
   /** If not won: how far the plane ended from the destination. */
   readonly remainingKm: number;
   readonly invalidAttempts: number;
+  /** The trip ended in an emergency landing after too many wrong answers. */
+  readonly grounded: boolean;
   /** Flights spent holding position (skipped questions); they count toward `flights`. */
   readonly holds: number;
   readonly grade: Grade | null;
@@ -54,6 +56,7 @@ export function summarize(s: GameState, p: Puzzle): Summary {
     efficiency: routeEfficiency(p, km),
     remainingKm: won ? 0 : Math.round(kmToDestination(s, p)),
     invalidAttempts: s.invalidAttempts,
+    grounded: s.grounded === true,
     holds: holdsUsed(s),
     grade: won ? gradeFor(flights, p.validation.parFlights) : null,
     parFlights: p.validation.parFlights,

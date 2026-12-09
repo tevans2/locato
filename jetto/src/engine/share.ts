@@ -10,16 +10,18 @@ export function flightDots(used: number, max: number): string {
 }
 
 /**
- * One emoji per flight: ✈️ a hop, 🔁 a hold, 🛬 the arrival, ⬜ a flight left unused. It shows how
- * the trip went without saying where it went.
+ * One emoji per flight: ✈️ a hop, 🔁 a hold, 🛬 the arrival, 💥 the emergency landing (in place of the
+ * flight it never took), ⬜ a flight left unused. It shows how the trip went without saying where it went.
  */
 export function flightEmoji(summary: Summary): string {
   const hops = summary.flights - summary.holds - (summary.won ? 1 : 0);
+  const crash = summary.grounded && summary.flights < summary.maxFlights ? 1 : 0;
   return [
     ...Array<string>(Math.max(0, hops)).fill("✈️"),
     ...Array<string>(summary.holds).fill("🔁"),
     ...(summary.won ? ["🛬"] : []),
-    ...Array<string>(Math.max(0, summary.maxFlights - summary.flights)).fill("⬜"),
+    ...(crash ? ["💥"] : []),
+    ...Array<string>(Math.max(0, summary.maxFlights - summary.flights - crash)).fill("⬜"),
   ].join("");
 }
 
@@ -34,8 +36,10 @@ export function shareText(puzzle: Puzzle, summary: Summary, dailyNumber: number 
     const flights = `${summary.flights} ${summary.flights === 1 ? "flight" : "flights"}`;
     lines.push(summary.grade ? `${summary.grade} · ${flights}, par ${summary.parFlights}` : `Arrived in ${flights}`);
     if (summary.efficiency !== null) lines.push(`Route efficiency ${Math.round(summary.efficiency * 100)}%`);
+    if (summary.invalidAttempts) lines.push(`⚠️ ${summary.invalidAttempts} wrong ${summary.invalidAttempts === 1 ? "answer" : "answers"}`);
     lines.push("", summary.flights <= summary.parFlights ? "Can you match it?" : "Can you beat it?");
   } else {
+    if (summary.grounded) lines.push("Engine failure: emergency landing");
     lines.push(`Fell ${summary.remainingKm.toLocaleString("en-US")} km short`);
     lines.push("", "Think you can get there?");
   }

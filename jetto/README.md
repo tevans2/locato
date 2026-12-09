@@ -28,10 +28,10 @@ Open `/?seed=anything` for a reproducible Free Flight (`?seed=` resumes the same
 | Range | 5,000 / 6,000 / 7,000 km per hop, per puzzle. Great-circle (haversine) distance. |
 | Landing | The chosen country's capital. Arriving within 60 km of the destination city counts as arriving. |
 | Direct flight | Whenever the destination is within range and a flight remains, fly straight there; no question. |
-| Wrong answer | Explained, counted, but **never costs a flight**. |
+| Wrong answer | Explained and counted. It never costs a flight, but it **damages the engine**: the Engine meter has 3 lights and each wrong answer puts one out (the plane trails smoke). The third forces an *emergency landing* where the plane is, and the trip is lost (`MAX_STRIKES` in `rules.ts`, `state.grounded`). Without it, players could name countries until one fits. |
 | Hold | Skip the current question and stay put. **Uses a flight**, needs a second tap, and is always available while a question is open, so a player is never stuck (no country fits within range, or they can't think of one). The confirm warns when holding would leave the destination out of reach. |
-| Right country, out of range | Reported as a range problem, not a knowledge failure. Not counted as wrong. |
-| Win / lose | Reach the destination within the flights, or the plane ends short. A loss is lost only once the last hop can't be made. |
+| Right country, out of range | Reported as a range problem, not a knowledge failure. Not counted as wrong, and no engine damage. |
+| Win / lose | Reach the destination within the flights, or the plane ends short. A loss is lost once the last hop can't be made, or on the third wrong answer. |
 
 **Scoring** is stats, not an opaque number, in this order: reached the destination → fewest flights → shortest distance → fewest wrong answers. A failed run ranks by how close it ended and can never outrank a win (`compareResults`). *Route efficiency* = direct great-circle distance start→destination ÷ distance flown (≤ 100%). *Grades* are relative to what the puzzle allows, using the solver's par: **Captain** = par flights (or fewer), **First Officer** = par+1, **Navigator** = par+2, **Cadet** = more. Time never counts.
 
@@ -129,7 +129,7 @@ Results are a boarding pass (`pass.ts`), which is also the shareable image. The 
 
 `src/analytics.ts` queues events and sends them with `sendBeacon` to `VITE_JETTO_ANALYTICS_URL`, set at build time. Production builds point it at the site's own collector, `/api/events` (the deploy workflow; the repo variable `JETTO_ANALYTICS_URL` can override it). Dev and PR builds have no endpoint, so nothing leaves the browser. It is a no-op when the visitor opted out (Settings) or has Do Not Track on. `localStorage["jetto.debug"]="1"` logs events to the console.
 
-**Collector.** `worker/index.ts` accepts batches from the site's own origin only, validates them (`worker/events.ts`: known event names, a well-formed visitor id, short primitive properties, at most 100 events) and stores them in the D1 database `jetto-analytics` (`worker/migrations/`). It stores no IP addresses. `game_completed` also carries par, grade, holds, hints and wrong answers, for per-puzzle difficulty.
+**Collector.** `worker/index.ts` accepts batches from the site's own origin only, validates them (`worker/events.ts`: known event names, a well-formed visitor id, short primitive properties, at most 100 events) and stores them in the D1 database `jetto-analytics` (`worker/migrations/`). It stores no IP addresses. `game_completed` also carries par, grade, holds, hints, wrong answers and `grounded` (an emergency landing), for per-puzzle difficulty.
 
 **Admin page.** `/admin` (`admin.html`, `src/admin/`) shows the report from `GET /api/admin/stats` (`worker/stats.ts`): visitors per day, the metrics below with their goals, each daily's real win rate next to the player model's estimate, Free Flight by level, sources, devices, next-day and day-7 return, and raw event counts. It is reached from Locato's admin dashboard (the **Jetto** link in the sidebar): Locato signs a token for the signed-in admin with `JETTO_ADMIN_SECRET`, valid 8 hours, and opens `/admin#token=…`. The fragment never reaches a server; the page keeps the token for that tab only. The Worker checks it with the same secret. The page itself holds no data and is `noindex`.
 
@@ -194,7 +194,7 @@ No ad scripts and no ad code. The layout keeps natural slots that don't touch th
 
 ## Deviations from the brief, and why
 
-- **Wrong answers don't change the grade.** They are counted and are the last tie-breaker (as specified), and only a deliberately confirmed wrong country counts (browsing autocomplete never does), but I judged a grade that typos can lower to feel punitive. Revisit with data.
+- **Wrong answers don't change the grade, but three end the trip.** They are counted and are the last tie-breaker (as specified), and only a deliberately confirmed wrong country counts (browsing autocomplete never does, and a name that isn't in the list is refused before it counts). The engine damage (three strikes) stops players naming countries until one fits; the share text shows ⚠️ wrong answers and 💥 for an emergency landing. The difficulty model's player never answers wrongly, so `playerWin` estimates are unchanged.
 - **Streak counts completed dailies (won or lost).** A loss still keeps the streak; I think a streak that rewards showing up retains better than one that punishes a hard puzzle. Easy to flip in `stats.ts`.
 - **The last flight is always the direct hop.** The brief allows a direct flight at any time; making flight 5 the guaranteed direct hop keeps the rule simple (4 questions, then go).
 - **Free Flight puzzles are generated in the browser, not shipped.** Same generator and solver as the daily calendar, so every practice puzzle is validated; a rare unlucky seed falls through to the next derived seed.
