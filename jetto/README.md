@@ -95,7 +95,7 @@ Prompts are data, not strings: `initial`, `capitalInitial`, `popOver`/`popUnder`
 
 Population and area thresholds are restricted to round values that sit in a real gap in the data (re-checked at load with a 3% margin), because those figures are rounded estimates.
 
-`npm run puzzles` writes the 120-day daily calendar to `src/data/daily.json` (first three days gentle, then by weekday from a Monday launch: gentle Mon–Tue, medium Wed–Fri and Sun, tricky Sat; no repeated cities/constraint types in neighbouring days). `tests/solver.test.ts` re-validates **every shipped puzzle** against the current data and solver, and replays each solver's best route through the real game rules. Free Flight needs no shipped list: it runs the same generator in the browser (tens of milliseconds; a cached capital-to-capital distance matrix in `distances.ts` keeps the solver fast).
+`npm run puzzles` writes the 120-day daily calendar to `src/data/daily.json` (first three days gentle, then by weekday: gentle Mon–Tue, medium Wed–Fri and Sun, tricky Sat; no repeated cities/constraint types in neighbouring days). `tests/solver.test.ts` re-validates **every shipped puzzle** against the current data and solver, and replays each solver's best route through the real game rules. Free Flight needs no shipped list: it runs the same generator in the browser (tens of milliseconds; a cached capital-to-capital distance matrix in `distances.ts` keeps the solver fast).
 
 `bun scripts/solve-route.ts daily|seed <seed>` prints today's questions, a shortest route and a losing route. It's a QA tool and what the end-to-end tests drive.
 
@@ -212,7 +212,7 @@ No ad scripts and no ad code. The layout keeps natural slots that don't touch th
 ## Launch checklist
 
 - [ ] Playtest at least a week of dailies (`bun scripts/solve-route.ts daily YYYY-MM-DD`) with 5–10 people; replace any that feel dull or unfair by regenerating with different pool seeds.
-- [ ] Confirm `LAUNCH_DATE` in `src/engine/daily.ts` (Daily #1) and the calendar length; plan to regenerate before day 120 (it wraps).
+- [x] `LAUNCH_DATE` in `src/engine/daily.ts` is 2026-12-08, the day the site went live (Daily #1). Regenerate the calendar before day 120 (2027-04-06); it wraps.
 - [ ] Cloudflare token and secret added; first deploy done; `jetto.locato.quest` resolves with HTTPS (see *Deployment*).
 - [ ] Analytics: D1 database created (done) and its id in `wrangler.jsonc` (done), `JETTO_ADMIN_SECRET` set on the Worker and on Locato (see *Deployment*); open Locato admin → Jetto and see a test game arrive.
 - [ ] `npm run social` regenerated `og.png` if branding changed; check the link preview in WhatsApp, Discord, X and Slack.
