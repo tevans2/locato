@@ -3,8 +3,11 @@
  * everywhere. All functions take an explicit `now` so they are trivially testable.
  */
 
-/** Daily #1. Move this only before launch. */
-export const LAUNCH_DATE = "2026-12-14";
+/**
+ * Daily #1: the day jetto.locato.quest went live. Dates before it show #1. Don't move it now: that renumbers every
+ * daily and changes which puzzle is "today" for players mid-streak.
+ */
+export const LAUNCH_DATE = "2026-12-08";
 
 const DAY_MS = 86_400_000;
 
