@@ -155,13 +155,14 @@ describe("daily scheduling (UTC)", () => {
   });
   it("numbers days from launch and clamps earlier dates to #1", () => {
     expect(dailyNumber(LAUNCH_DATE)).toBe(1);
-    expect(dailyNumber("2026-12-15")).toBe(2);
+    expect(dailyNumber("2026-12-08")).toBe(1); // the site went live
+    expect(dailyNumber("2026-12-09")).toBe(2); // so the next day is a new puzzle
     expect(dailyNumber("2026-01-01")).toBe(1);
   });
   it("wraps through the shipped list", () => {
     expect(dailyIndex(LAUNCH_DATE, 30)).toBe(0);
-    expect(dailyIndex("2027-01-12", 30)).toBe(29); // #30 is the last of 30
-    expect(dailyIndex("2027-01-13", 30)).toBe(0); // #31 wraps
+    expect(dailyIndex("2027-01-06", 30)).toBe(29); // #30 is the last of 30
+    expect(dailyIndex("2027-01-07", 30)).toBe(0); // #31 wraps
   });
   it("formats the countdown", () => {
     expect(formatCountdown(3_723_000)).toBe("01:02:03");
