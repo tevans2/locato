@@ -284,6 +284,59 @@ a {
 .dot.left {
   background: var(--sunset);
 }
+/* The header plane carries the engine warning lights, hung just below it so the plane stays on the
+   route line: lit while healthy; a wrong answer puts one out (hollow, struck through). */
+.engine {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.engine.grounded .plane-icon {
+  fill: var(--alert);
+}
+.lights {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 3px;
+  display: flex;
+  gap: 4px;
+}
+.light {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ocean);
+  background: var(--ocean);
+}
+.light.hit {
+  background: transparent;
+  border-color: var(--alert);
+}
+.light.hit::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: var(--alert);
+  transform: rotate(45deg);
+}
+/* One light left: it turns red and pulses. */
+.engine.dmg-2 .light.ok {
+  border-color: var(--alert);
+  background: var(--alert);
+  animation: warn-light 1.1s ease-in-out infinite;
+}
+@keyframes warn-light {
+  50% {
+    opacity: 0.35;
+  }
+}
 
 /* ---------- stage: map + panel ---------- */
 
@@ -407,6 +460,67 @@ a {
 }
 .plane {
   pointer-events: none;
+}
+.smoke {
+  display: none;
+}
+.plane.dmg-1 .smoke,
+.plane.dmg-2 .smoke,
+.plane.grounded .smoke {
+  display: inline;
+}
+.smoke circle {
+  fill: #c9d3d8;
+  opacity: 0.75; /* the resting look, also what reduced motion shows */
+  animation: smoke 1.5s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.plane.dmg-1 .smoke circle:nth-child(n + 2) {
+  display: none;
+}
+.plane.dmg-2 .smoke circle {
+  fill: #9aa8b0;
+}
+.plane.grounded .smoke circle {
+  fill: #56636b;
+}
+.plane.grounded .plane-body {
+  fill: var(--alert);
+}
+@keyframes smoke {
+  0% {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.5);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(5px) scale(1.7);
+  }
+}
+.airframe.jolt {
+  animation: jolt 0.5s ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes jolt {
+  20% {
+    transform: translateX(-2px) rotate(-10deg);
+  }
+  45% {
+    transform: translateX(2px) rotate(8deg);
+  }
+  70% {
+    transform: translateX(-1px) rotate(-4deg);
+  }
+}
+.grounded-why {
+  margin: -4px 0 10px;
+  color: var(--alert-ink);
+  font-size: 14px;
 }
 .plane-body {
   fill: var(--sunset);

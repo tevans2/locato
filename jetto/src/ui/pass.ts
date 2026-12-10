@@ -192,7 +192,7 @@ export function renderPass(canvas: HTMLCanvasElement, o: PassOptions): void {
   ctx.translate(px + 52, stampY);
   ctx.font = `700 46px ${DISPLAY}`;
   // A win is stamped with the grade it earned: the thing worth showing off.
-  const stampText = won ? `${summary.grade ? summary.grade.toUpperCase() : "ARRIVED"} ✓` : "SHORT OF DESTINATION";
+  const stampText = won ? `${summary.grade ? summary.grade.toUpperCase() : "ARRIVED"} ✓` : summary.grounded ? "EMERGENCY LANDING" : "SHORT OF DESTINATION";
   const tw = ctx.measureText(stampText).width + 48;
   ctx.strokeStyle = won ? "#2F7F76" : C.alert;
   ctx.lineWidth = 6;

@@ -6,10 +6,11 @@ import { dailyIndex, dailyNumber, formatCountdown, msUntilNextUtcMidnight, utcDa
 import { puzzleFromSeed, seedDifficulty } from "../engine/generator";
 import { solve } from "../engine/solver";
 import {
-  acceptedAnswers, canFlyDirect, commitCountry, commitDirect, commitHold, contextFor, currentConstraintIndex, flightsRemaining, hintsTaken, holdsUsed, isCompatible, kmToDestination, previewKm, startGame, withHint,
+  acceptedAnswers, canFlyDirect, commitCountry, commitDirect, commitHold, contextFor, currentConstraintIndex, flightsRemaining, hintsTaken, holdsUsed, isCompatible, kmToDestination, previewKm, startGame, strikesLeft, withHint,
   type CommitResult, type GameMode, type GameState,
 } from "../engine/game";
 import { formatKm } from "../engine/geo";
+import { MAX_STRIKES } from "../engine/rules";
 import { summarize, type Summary } from "../engine/scoring";
 import { shareText } from "../engine/share";
 import { activeStreak, recordResult } from "../engine/stats";
@@ -53,6 +54,8 @@ export class App {
   private revealRoute = false;
   private hintLevel = 0;
   private picked: string | null = null;
+  /** Why the last trip was grounded (the final wrong answer), shown on the finished panel. Not saved. */
+  private groundedReason = "";
   /** The next Free Flight route, generated ahead of time in idle moments so "Another flight" is instant. */
   private nextFree: { seed: string; puzzle: Puzzle } | null = null;
   private pregenTimer = 0;
@@ -179,6 +182,7 @@ export class App {
     this.revealRoute = false;
     this.selected = null;
     this.hintLevel = 0;
+    this.groundedReason = "";
     this.root.querySelectorAll<HTMLButtonElement>(".mode").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === this.mode)));
     this.render(false);
     this.pregenerate();
@@ -259,7 +263,7 @@ export class App {
         <span class="code">${esc(p.start.code)}</span>
         <span class="city">${esc(p.start.city)}</span>
       </div>
-      <div class="between" aria-hidden="true"><span class="line"></span>${PLANE_ICON}<span class="line"></span></div>
+      <div class="between"><span class="line" aria-hidden="true"></span>${this.engineHtml()}<span class="line" aria-hidden="true"></span></div>
       <div class="stop dest ${inRange ? "in-range" : ""}">
         <span class="k">Destination</span>
         <span class="code">${esc(p.destination.code)}</span>
@@ -276,6 +280,18 @@ export class App {
           <span class="num">${s.status === "won" ? "0 km" : formatKm(remaining)}</span>
         </div>
       </div>`;
+  }
+
+  /** Your plane, with its engine warning lights under it: one goes out per wrong answer; the last grounds the plane. */
+  private engineHtml(): string {
+    const s = this.state;
+    const left = strikesLeft(s);
+    const lights = Array.from({ length: MAX_STRIKES }, (_, i) => `<span class="light ${i < left ? "ok" : "hit"}"></span>`).join("");
+    const label = s.grounded
+      ? "Engine failed: emergency landing after three wrong answers."
+      : `Engine: ${left} of ${MAX_STRIKES} lights on. Each wrong answer puts one out; lose them all and the plane makes an emergency landing.`;
+    const damage = s.grounded ? "grounded" : left < MAX_STRIKES ? `dmg-${MAX_STRIKES - left}` : "";
+    return `<span class="engine ${damage}" role="img" aria-label="${label}" title="${label}">${PLANE_ICON}<span class="lights" aria-hidden="true">${lights}</span></span>`;
   }
 
   /** A compact "what am I answering" bar on the map, so the question is never off-screen. */
@@ -411,11 +427,19 @@ export class App {
   private renderFinished(panel: HTMLElement): void {
     const sum = summarize(this.state, this.puzzle);
     const daily = this.mode === "daily";
+    const status = sum.won ? "Destination reached" : sum.grounded ? "Emergency landing" : "Short of destination";
+    const headline = sum.won
+      ? `You made it to ${esc(this.puzzle.destination.city)}${sum.grade ? ` as ${esc(sum.grade)}` : ""}.`
+      : sum.grounded
+        ? `Engine failure. You made an emergency landing in ${esc(this.state.position.label)}, ${formatKm(sum.remainingKm)} from ${esc(this.puzzle.destination.city)}.`
+        : `You ended ${formatKm(sum.remainingKm)} from ${esc(this.puzzle.destination.city)}.`;
+    const lossLine = `${sum.grounded ? `${MAX_STRIKES} wrong answers grounded the plane. ` : ""}Par for this route was ${sum.parFlights} flights. ${daily ? "A new route arrives tomorrow." : "Another route is one tap away."}`;
     panel.innerHTML = `
       ${this.dailyLineHtml()}
-      <div class="flightno"><span>${daily ? `Daily #${three(dailyNumber(this.dateKey))}` : `Free Flight${levelName(this.freeSeed) ? ` · ${levelName(this.freeSeed)}` : ""}`}</span><span class="range ${sum.won ? "good" : "bad"}">${sum.won ? "Destination reached" : "Short of destination"}</span></div>
-      <h2 class="question">${sum.won ? `You made it to ${esc(this.puzzle.destination.city)}${sum.grade ? ` as ${esc(sum.grade)}` : ""}.` : `You ended ${formatKm(sum.remainingKm)} from ${esc(this.puzzle.destination.city)}.`}</h2>
-      <p class="hint">${sum.won ? `${sum.flights} of ${sum.maxFlights} flights · ${formatKm(sum.km)}${sum.efficiency !== null ? ` · ${Math.round(sum.efficiency * 100)}% route efficiency` : ""}${hintsTaken(this.state) ? ` · ${hintsTaken(this.state)} ${hintsTaken(this.state) === 1 ? "hint" : "hints"}` : ""}` : `Par for this route was ${sum.parFlights} flights. ${daily ? "A new route arrives tomorrow." : "Another route is one tap away."}`}</p>
+      <div class="flightno"><span>${daily ? `Daily #${three(dailyNumber(this.dateKey))}` : `Free Flight${levelName(this.freeSeed) ? ` · ${levelName(this.freeSeed)}` : ""}`}</span><span class="range ${sum.won ? "good" : "bad"}">${status}</span></div>
+      <h2 class="question">${headline}</h2>
+      ${this.groundedReason && sum.grounded ? `<p class="grounded-why">${esc(this.groundedReason)}</p>` : ""}
+      <p class="hint">${sum.won ? `${sum.flights} of ${sum.maxFlights} flights · ${formatKm(sum.km)}${sum.efficiency !== null ? ` · ${Math.round(sum.efficiency * 100)}% route efficiency` : ""}${hintsTaken(this.state) ? ` · ${hintsTaken(this.state)} ${hintsTaken(this.state) === 1 ? "hint" : "hints"}` : ""}` : lossLine}</p>
       ${daily ? "" : this.levelPickerHtml()}
       <div class="finish-actions">
         <button type="button" class="go primary" data-act="result">View boarding pass</button>
@@ -622,9 +646,13 @@ export class App {
       this.persist();
       const e = result.evaluation;
       if (e.kind === "wrong") {
-        track("invalid_answer_submitted", { puzzle: this.puzzle.id, flight: this.state.flights.length + 1, mode: this.mode });
-        this.feedback(`${e.reason} No flight used.`, "bad");
+        track("invalid_answer_submitted", { puzzle: this.puzzle.id, flight: this.state.flights.length + 1, mode: this.mode, strikes: this.state.invalidAttempts });
+        if (this.state.status === "lost") return this.emergencyLanding(e.reason);
+        const left = strikesLeft(this.state);
+        this.feedback(`${e.reason} ${left === 1 ? "Engine smoking: one more wrong answer and you're grounded." : `Engine damaged: ${left} more wrong answers and you're grounded.`} No flight used.`, "bad");
         if (country) this.map.showReject(country.code, "wrong");
+        this.renderJourney();
+        this.map.setDamage(this.state.invalidAttempts, false, !this.skipAnimations);
         this.cue("wrong");
       } else if (e.kind === "outOfRange") {
         track("flight_out_of_range", { puzzle: this.puzzle.id, flight: this.state.flights.length + 1, mode: this.mode });
@@ -666,6 +694,18 @@ export class App {
     else if (!window.matchMedia("(pointer: coarse)").matches) this.root.querySelector<HTMLInputElement>("#answer")?.focus({ preventScroll: true });
   }
 
+  /** The last wrong answer: the plane comes down where it is and the trip ends. */
+  private emergencyLanding(reason: string): void {
+    this.groundedReason = `Last answer: ${reason}`;
+    this.selected = null;
+    this.render(false);
+    this.map.setDamage(this.state.invalidAttempts, true, !this.skipAnimations);
+    this.announce(`${reason} Engine failure. Emergency landing in ${this.state.position.label}. The trip is over.`);
+    this.toast(`Engine failure. Emergency landing in ${this.state.position.label}.`);
+    this.cue("lose");
+    this.onFinished();
+  }
+
   private onFinished(): void {
     const summary = summarize(this.state, this.puzzle);
     save((p) => (p.stats = recordResult(p.stats, this.mode, this.dateKey, summary)));
@@ -681,10 +721,11 @@ export class App {
       holds: summary.holds,
       hints: hintsTaken(this.state),
       wrong: summary.invalidAttempts,
+      grounded: summary.grounded,
       duration_s: Math.round(((this.state.completedAt ?? Date.now()) - this.state.startedAt) / 1000),
       session_s: sessionSeconds(),
     });
-    track(summary.won ? "game_won" : "game_lost", { puzzle: this.puzzle.id, mode: this.mode, flights: summary.flights });
+    track(summary.won ? "game_won" : "game_lost", { puzzle: this.puzzle.id, mode: this.mode, flights: summary.flights, ...(summary.grounded ? { grounded: true } : {}) });
     window.setTimeout(() => void this.openResult(), this.skipAnimations ? 150 : 700);
   }
 
@@ -753,12 +794,13 @@ export class App {
        <p class="lead">Reach your destination in ${p.maxFlights} flights. Each answer determines where you land.</p>
        <ol class="steps">
          <li><b>Answer the question.</b> Name a country that fits. Your plane flies to its capital.</li>
-         <li><b>Mind your range.</b> No hop can be longer than ${p.rangeKm.toLocaleString("en-US")} km. A correct country that's too far away won't count, but it won't cost you a flight either.</li>
+         <li><b>Mind your range.</b> No hop can be longer than ${p.rangeKm.toLocaleString("en-US")} km. A correct country that's too far away won't count, but it costs you nothing.</li>
+         <li><b>Don't guess blindly.</b> A wrong answer damages your engine. After ${MAX_STRIKES} wrong answers you make an emergency landing and the trip is over.</li>
          <li><b>Think ahead.</b> Every valid answer isn't an equally good one. The next question is shown on the map: land somewhere that sets it up.</li>
          <li><b>Shortcut home.</b> Once the destination is within range, fly straight there, with no question needed.</li>
          <li><b>Stuck?</b> Take a hint, or hold position to skip a question. Holding uses a flight.</li>
        </ol>
-       <p class="fine">Match <b>par</b>, the fewest flights the route allows, to fly as Captain. Wrong answers never use up a flight, but they're counted.</p>
+       <p class="fine">Match <b>par</b>, the fewest flights the route allows, to fly as Captain. Watch the engine lights: each wrong answer puts one out.</p>
        <button type="button" class="go primary wide" data-close>${first ? "Take off" : "Got it"}</button>`,
     ).addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest("[data-close]")) (e.currentTarget as HTMLDialogElement).close();
@@ -877,6 +919,7 @@ export class App {
 
   /** One line above the pass: celebrate a par run, nudge toward par otherwise. */
   private verdict(s: Summary): string {
+    if (s.grounded) return `Engine failure. ${MAX_STRIKES} wrong answers brought your plane down.`;
     if (!s.won) return `So close. Par for this route was ${s.parFlights} flights.`;
     if (s.flights <= s.parFlights) return `Captain! You matched par: ${s.flights} flights is the best this route allows.`;
     return `You made it! Par was ${s.parFlights} flights. Can you find the shorter way?`;
@@ -885,7 +928,7 @@ export class App {
   private passAlt(s: Summary): string {
     return s.won
       ? `Boarding pass: ${this.puzzle.start.city} to ${this.puzzle.destination.city}. Destination reached in ${s.flights} of ${s.maxFlights} flights, ${s.km} kilometres${s.efficiency !== null ? `, ${Math.round(s.efficiency * 100)} percent route efficiency` : ""}.`
-      : `Boarding pass: ${this.puzzle.start.city} to ${this.puzzle.destination.city}. Ended ${s.remainingKm} kilometres short after ${s.flights} flights.`;
+      : `Boarding pass: ${this.puzzle.start.city} to ${this.puzzle.destination.city}. ${s.grounded ? `Emergency landing after ${s.invalidAttempts} wrong answers, ` : "Ended "}${s.remainingKm} kilometres short after ${s.flights} flights.`;
   }
 
   private async share(kind: "text" | "image", canvas: HTMLCanvasElement, summary: Summary): Promise<void> {

@@ -1,7 +1,7 @@
 import { explain, test, type ConstraintContext } from "./constraints";
 import { COUNTRIES, COUNTRY_BY_CODE } from "./countries";
 import { distanceKm, type LatLng } from "./geo";
-import { arrives, landing } from "./rules";
+import { arrives, landing, MAX_STRIKES } from "./rules";
 import type { Country, Puzzle } from "./types";
 
 export const STATE_VERSION = 1;
@@ -36,8 +36,10 @@ export interface GameState {
   readonly status: GameStatus;
   readonly position: Position;
   readonly flights: readonly Flight[];
-  /** Wrong answers that were deliberately submitted (not autocomplete browsing). */
+  /** Wrong answers that were deliberately submitted (not autocomplete browsing). Each one damages the engine. */
   readonly invalidAttempts: number;
+  /** True when the trip ended in an emergency landing: MAX_STRIKES wrong answers. Absent otherwise. */
+  readonly grounded?: boolean;
   /** Right answers that were out of range (not counted as wrong). */
   readonly outOfRangeAttempts: number;
   /** Hints taken. Free for scoring, but recorded. Absent in games saved before hints existed. */
@@ -67,6 +69,8 @@ export function startGame(puzzle: Puzzle, mode: GameMode, now: number): GameStat
 }
 
 export const flightsUsed = (s: GameState): number => s.flights.length;
+/** Wrong answers the engine can still take before an emergency landing (0 once grounded). */
+export const strikesLeft = (s: GameState): number => Math.max(0, MAX_STRIKES - s.invalidAttempts);
 export const flightsRemaining = (s: GameState, p: Puzzle): number => p.maxFlights - s.flights.length;
 export const kmFlown = (s: GameState): number => s.flights.reduce((sum, f) => sum + f.km, 0);
 export const kmToDestination = (s: GameState, p: Puzzle): number => distanceKm(s.position, p.destination);
@@ -122,13 +126,16 @@ function finish(s: GameState, p: Puzzle, now: number, reachedDestination: boolea
 
 export type CommitResult = { readonly ok: true; readonly state: GameState; readonly flight: Flight } | { readonly ok: false; readonly state: GameState; readonly evaluation: Evaluation };
 
-/** Commit a flight to a country. Wrong answers are recorded; they never consume a flight. */
+/**
+ * Commit a flight to a country. A wrong answer never consumes a flight, but it damages the engine:
+ * the MAX_STRIKES-th ends the trip where the plane is (lost, grounded).
+ */
 export function commitCountry(s: GameState, p: Puzzle, countryCode: string, now: number): CommitResult {
   const evaluation = evaluate(s, p, countryCode);
   if (evaluation.kind !== "ok") {
     const state =
       evaluation.kind === "wrong"
-        ? { ...s, invalidAttempts: s.invalidAttempts + 1 }
+        ? strike(s, now)
         : evaluation.kind === "outOfRange"
           ? { ...s, outOfRangeAttempts: s.outOfRangeAttempts + 1 }
           : s;
@@ -139,6 +146,11 @@ export function commitCountry(s: GameState, p: Puzzle, countryCode: string, now:
   const flight: Flight = { from: s.position, to, km: evaluation.km, kind: "country", constraintIndex: s.flights.length };
   const moved: GameState = { ...s, position: to, flights: [...s.flights, flight] };
   return { ok: true, state: finish(moved, p, now, arrives(to, p.destination)), flight };
+}
+
+function strike(s: GameState, now: number): GameState {
+  const invalidAttempts = s.invalidAttempts + 1;
+  return invalidAttempts >= MAX_STRIKES ? { ...s, invalidAttempts, status: "lost", grounded: true, completedAt: now } : { ...s, invalidAttempts };
 }
 
 /** Fly straight to the destination. Always allowed when it's in range; ignores the constraint. */

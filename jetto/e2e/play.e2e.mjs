@@ -106,6 +106,36 @@ await scenario("wrong answers explain themselves and cost no flight; out-of-rang
   assert.equal(state.outOfRangeAttempts, 1);
 });
 
+await scenario("three wrong answers damage the engine and force an emergency landing", async (page) => {
+  const wrong = async () => {
+    await page.fill("#answer", puzzle.probe.wrong);
+    await page.click(".go.primary[type=submit]");
+  };
+  assert.equal(await page.locator(".engine .light.ok").count(), 3);
+  await wrong();
+  assert.match(await page.locator("#feedback").innerText(), /Engine damaged: 2 more wrong answers .* No flight used/s);
+  assert.equal(await page.locator(".engine .light.hit").count(), 1);
+  assert.equal(await page.locator(".plane.dmg-1").count(), 1);
+  await page.fill("#answer", puzzle.probe.far); // out of range: no damage
+  await page.click(".go.primary[type=submit]");
+  assert.equal(await page.locator(".engine .light.hit").count(), 1);
+  await wrong();
+  assert.match(await page.locator("#feedback").innerText(), /Engine smoking: one more wrong answer/);
+  assert.equal(await page.locator(".plane.dmg-2").count(), 1);
+  await wrong();
+  await page.waitForSelector(".dlg.result");
+  assert.match(await page.locator(".dlg.result .verdict").innerText(), /Engine failure/);
+  assert.match(await page.locator(".panel .question").innerText(), /Engine failure\. You made an emergency landing in .* km from/);
+  assert.match(await page.locator(".panel .grounded-why").innerText(), /^Last answer: /);
+  assert.equal(await page.locator(".plane.grounded").count(), 1);
+  assert.equal(await page.locator(".engine .light.hit").count(), 3);
+  assert.equal(await page.locator(".dot.used").count(), 0);
+  const state = (await stored(page)).free.state;
+  assert.equal(state.status, "lost");
+  assert.equal(state.grounded, true);
+  assert.equal(state.invalidAttempts, 3);
+});
+
 await scenario("keyboard: Enter picks a suggestion, a second Enter confirms the flight", async (page) => {
   const first = puzzle.routes[0][0];
   await page.focus("#answer");
