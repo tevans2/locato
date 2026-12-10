@@ -56,6 +56,7 @@ export class App {
   private picked: string | null = null;
   /** Why the last trip was grounded (the final wrong answer), shown on the finished panel. Not saved. */
   private groundedReason = "";
+  private alertTimer = 0;
   /** The next Free Flight route, generated ahead of time in idle moments so "Another flight" is instant. */
   private nextFree: { seed: string; puzzle: Puzzle } | null = null;
   private pregenTimer = 0;
@@ -84,6 +85,7 @@ export class App {
           <div class="map-host" id="map"></div>
           <div class="map-q" id="quest" aria-hidden="true"></div>
           <div class="pick" id="pick" role="group" aria-label="Fly to this country" hidden></div>
+          <div class="map-alert" id="map-alert" aria-hidden="true"></div>
           <div class="map-tools">
             <button type="button" class="tool" data-act="range" aria-pressed="true" title="Show flight range">${icon("ring")}<span>Range</span></button>
             <button type="button" class="tool" data-act="recenter" title="Recentre map" aria-label="Recentre map">${icon("target")}</button>
@@ -283,6 +285,39 @@ export class App {
   }
 
   /** Your plane, with its engine warning lights under it: one goes out per wrong answer; the last grounds the plane. */
+  /**
+   * The engine gauge under the answer box, where the player is looking when they answer: three segments,
+   * one lost per wrong answer, with a plain-words status. Green, then amber, then a pulsing red.
+   */
+  private engineRowHtml(hit = false): string {
+    const left = strikesLeft(this.state);
+    const segments = Array.from({ length: MAX_STRIKES }, (_, i) => `<i class="${i < left ? "on" : "off"}"></i>`).join("");
+    const status = left >= MAX_STRIKES ? "Healthy" : left === 1 ? "Critical: 1 wrong answer left" : `Damaged: ${left} wrong answers left`;
+    const level = left >= MAX_STRIKES ? "ok" : left === 1 ? "critical" : "damaged";
+    const label = left >= MAX_STRIKES ? `Engine healthy. ${MAX_STRIKES} wrong answers and the plane is grounded.` : `Engine ${status.toLowerCase()} before an emergency landing.`;
+    return `<div class="engine-row ${level} ${hit ? "hit" : ""}" id="engine-row" role="img" aria-label="${label}" title="${label}">
+        <span class="eng-k">${icon("engine")}Engine</span><span class="eng-bar" aria-hidden="true">${segments}</span><span class="eng-status" aria-hidden="true">${status}</span>
+      </div>`;
+  }
+
+  /** A wrong answer, made visible: the map flashes red and a banner says what happened. */
+  private engineHit(left: number): void {
+    const row = this.root.querySelector<HTMLElement>("#engine-row");
+    if (row) row.outerHTML = this.engineRowHtml(!this.skipAnimations);
+    const wrap = this.root.querySelector<HTMLElement>(".map-wrap");
+    const banner = this.root.querySelector<HTMLElement>("#map-alert");
+    if (!wrap || !banner) return;
+    banner.innerHTML = left > 0
+      ? `${icon("engine")}<b>Engine damaged</b><span>${left === 1 ? "1 wrong answer left" : `${left} wrong answers left`}</span>`
+      : `${icon("engine")}<b>Engine failure</b><span>Emergency landing</span>`;
+    banner.className = `map-alert show ${left <= 1 ? "critical" : ""}`;
+    wrap.classList.remove("hit");
+    void wrap.offsetWidth;
+    if (!this.skipAnimations) wrap.classList.add("hit");
+    window.clearTimeout(this.alertTimer);
+    this.alertTimer = window.setTimeout(() => banner.classList.remove("show"), left > 0 ? 2200 : 3200);
+  }
+
   private engineHtml(): string {
     const s = this.state;
     const left = strikesLeft(s);
@@ -379,6 +414,7 @@ export class App {
           </div>
           <button type="submit" class="go primary">Take flight</button>
         </form>
+        ${this.engineRowHtml()}
         <div class="preview" id="preview" aria-live="polite"></div>
         <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
         <div class="aids">
@@ -653,6 +689,7 @@ export class App {
         if (country) this.map.showReject(country.code, "wrong");
         this.renderJourney();
         this.map.setDamage(this.state.invalidAttempts, false, !this.skipAnimations);
+        this.engineHit(left);
         this.cue("wrong");
       } else if (e.kind === "outOfRange") {
         track("flight_out_of_range", { puzzle: this.puzzle.id, flight: this.state.flights.length + 1, mode: this.mode });
@@ -700,8 +737,8 @@ export class App {
     this.selected = null;
     this.render(false);
     this.map.setDamage(this.state.invalidAttempts, true, !this.skipAnimations);
+    this.engineHit(0);
     this.announce(`${reason} Engine failure. Emergency landing in ${this.state.position.label}. The trip is over.`);
-    this.toast(`Engine failure. Emergency landing in ${this.state.position.label}.`);
     this.cue("lose");
     this.onFinished();
   }
@@ -1066,6 +1103,7 @@ function icon(name: string): string {
     bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     hold: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
+    engine: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 7 12 4.5 14.5 3.6M13.8 12c3.2-1 5.7 0 6.6 2.5M12 13.8c1 3.2 0 5.7-2.5 6.6M10.2 12c-3.2 1-5.7 0-6.6-2.5"/>',
   };
   return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? ""}</svg>`;
 }
