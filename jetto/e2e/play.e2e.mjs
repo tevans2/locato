@@ -112,7 +112,11 @@ await scenario("three wrong answers damage the engine and force an emergency lan
     await page.click(".go.primary[type=submit]");
   };
   assert.equal(await page.locator(".engine .light.ok").count(), 3);
+  assert.match(await page.locator("#engine-row").innerText(), /Healthy/);
   await wrong();
+  assert.match(await page.locator("#engine-row").innerText(), /Damaged: 2 wrong answers left/);
+  assert.equal(await page.locator("#map-alert.show").count(), 1);
+  assert.match(await page.locator("#map-alert").innerText(), /Engine damaged/i);
   assert.match(await page.locator("#feedback").innerText(), /Engine damaged: 2 more wrong answers .* No flight used/s);
   assert.equal(await page.locator(".engine .light.hit").count(), 1);
   assert.equal(await page.locator(".plane.dmg-1").count(), 1);
@@ -121,6 +125,8 @@ await scenario("three wrong answers damage the engine and force an emergency lan
   assert.equal(await page.locator(".engine .light.hit").count(), 1);
   await wrong();
   assert.match(await page.locator("#feedback").innerText(), /Engine smoking: one more wrong answer/);
+  assert.match(await page.locator("#engine-row").innerText(), /Critical: 1 wrong answer left/);
+  assert.equal(await page.locator(".map-wrap.critical").count(), 1);
   assert.equal(await page.locator(".plane.dmg-2").count(), 1);
   await wrong();
   await page.waitForSelector(".dlg.result");
@@ -134,6 +140,41 @@ await scenario("three wrong answers damage the engine and force an emergency lan
   assert.equal(state.status, "lost");
   assert.equal(state.grounded, true);
   assert.equal(state.invalidAttempts, 3);
+});
+
+await scenario("a rejected answer is marked exactly on its capital", async (page) => {
+  await page.fill("#answer", puzzle.probe.wrong);
+  await page.click(".go.primary[type=submit]");
+  await page.waitForTimeout(700);
+  const [cross, capital] = await page.evaluate(() => {
+    const g = document.querySelector(".reject-mark");
+    const c = g.querySelector("circle").getBoundingClientRect();
+    const svg = document.querySelector(".map-top");
+    const pt = svg.createSVGPoint();
+    pt.x = Number(g.dataset.x);
+    pt.y = Number(g.dataset.y);
+    const s = pt.matrixTransform(svg.getScreenCTM());
+    return [[c.x + c.width / 2, c.y + c.height / 2], [s.x, s.y]];
+  });
+  assert.ok(Math.hypot(cross[0] - capital[0], cross[1] - capital[1]) < 2, `cross at ${cross}, capital at ${capital}`);
+});
+
+await scenario("a range ring that takes in a pole wraps the globe, filled toward it, with no straight edge", async (page) => {
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("jetto.v1"));
+    const g = s.free.state;
+    const to = { lat: 64.15, lng: -21.94, label: "Reykjavík", countryCode: "IS" };
+    g.flights = [{ from: g.position, to, km: 7000, kind: "country", constraintIndex: 0 }];
+    g.position = to;
+    localStorage.setItem("jetto.v1", JSON.stringify(s));
+  });
+  await page.reload();
+  await page.waitForSelector(".panel .question");
+  const [ring, fill] = await page.evaluate(() => [document.querySelector(".range-ring").getAttribute("d"), document.querySelector(".range-fill").getAttribute("d")]);
+  assert.ok(ring.length > 1000 && !ring.includes("Z"), "the ring is an open wave");
+  assert.ok(fill.startsWith(ring) && fill.endsWith("Z"), "the fill closes along the map's top edge");
+  const box = await page.locator(".range-ring").boundingBox();
+  assert.ok(box && box.width >= 390, "the wave spans the whole map");
 });
 
 await scenario("keyboard: Enter picks a suggestion, a second Enter confirms the flight", async (page) => {

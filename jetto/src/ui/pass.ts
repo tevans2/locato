@@ -204,18 +204,31 @@ export function renderPass(canvas: HTMLCanvasElement, o: PassOptions): void {
 
   // Grade / streak line
   ctx.fillStyle = C.ink;
-  ctx.font = `500 30px ${MONO}`;
   const bits: string[] = [];
   if (won) bits.push(`ARRIVED · PAR ${summary.parFlights}`);
   if (summary.holds) bits.push(`${summary.holds} ${summary.holds === 1 ? "HOLD" : "HOLDS"}`);
   if (o.streak && o.streak > 1) bits.push(`${o.streak}-DAY STREAK`);
   if (summary.invalidAttempts) bits.push(`${summary.invalidAttempts} WRONG ${summary.invalidAttempts === 1 ? "ANSWER" : "ANSWERS"}`);
-  ctx.fillText(bits.join("  ·  "), px + 52, stampY + 74);
+  // Up to two lines, never wider than the card: wrap at the dots, then shrink the type if it still won't fit.
+  const maxW = pw - 104;
+  let size = 30;
+  let lines: string[] = [];
+  for (; size >= 20; size -= 2) {
+    ctx.font = `500 ${size}px ${MONO}`;
+    lines = [];
+    for (const bit of bits) {
+      const last = lines[lines.length - 1];
+      if (last !== undefined && ctx.measureText(`${last}  ·  ${bit}`).width <= maxW) lines[lines.length - 1] = `${last}  ·  ${bit}`;
+      else lines.push(bit);
+    }
+    if (lines.length <= 2 && lines.every((l) => ctx.measureText(l).width <= maxW)) break;
+  }
+  lines.slice(0, 2).forEach((line, i) => ctx.fillText(line, px + 52, stampY + 70 + i * (size + 8)));
 
   // Barcode
   const seed = hashSeed(`${puzzle.id}|${summary.flights}|${summary.km}`);
   let x = px + 52;
-  const barY = py + ph - 124;
+  const barY = py + ph - 100;
   let n = seed;
   ctx.fillStyle = C.ink;
   while (x < px + pw - 360) {

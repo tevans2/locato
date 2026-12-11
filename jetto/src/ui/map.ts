@@ -37,9 +37,19 @@ const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2
  * The map is the game: a dark stylised world with the current position, the destination, the
  * flown route and a range ring. Everything is SVG in "degree units" (see engine/projection), so
  * it repeats every 360 units and routes that cross the date line just keep going east or west.
+ *
+ * Two stacked SVGs share one camera: the base (ocean, graticule, countries: thousands of paths) and the
+ * overlay on top (capitals, range, routes, markers, plane). Camera animations move the base as a GPU
+ * layer (a CSS transform, committed to its viewBox when they end) while the light overlay follows
+ * frame by frame, and the plane's flight only repaints the overlay. Redrawing the whole world every
+ * frame is what made animations stutter on large, high-density screens.
  */
 export class FlightMap {
   private readonly svg: SVGSVGElement;
+  /** The overlay layer, above `svg`; it never takes pointer events (taps reach the countries below). */
+  private readonly top: SVGSVGElement;
+  /** The range ring: a filled area and its dashed edge (the edge never runs along the map's top or bottom). */
+  private readonly rangeFill: SVGPathElement;
   private readonly world: SVGGElement;
   private readonly overlay: SVGGElement;
   private readonly rangeRing: SVGPathElement;
@@ -51,11 +61,17 @@ export class FlightMap {
   private readonly trail: SVGPathElement;
   private readonly label: HTMLDivElement;
   private capitals!: SVGGElement;
+  /** The capital dots themselves, drawn on the base layer: ~1,000 dots are too costly to redraw every frame. */
+  private capitalDots!: SVGGElement;
+  /** Visited countries and the destination, outlined on the overlay so the base layer never repaints mid-game. */
+  private highlights!: SVGGElement;
   private reach!: SVGPathElement;
   private reject!: SVGGElement;
   private lastTap = { t: 0, x: 0, y: 0 };
 
   private view: View = { cx: 0, cy: 0, w: 200 };
+  /** The view the base layer is actually drawn at; during a camera animation it lags `view` and a transform covers the difference. */
+  private baseView: View = { cx: 0, cy: 0, w: 200 };
   private pixelWidth = 1;
   private pixelHeight = 1;
   private auto = true;
@@ -78,6 +94,8 @@ export class FlightMap {
     this.svg = el("svg", { class: "map-svg", role: "img", preserveAspectRatio: "xMidYMid slice" });
     this.svg.setAttribute("aria-label", "World map showing your flight path");
     host.appendChild(this.svg);
+    this.top = el("svg", { class: "map-svg map-top", "aria-hidden": "true", preserveAspectRatio: "xMidYMid slice" });
+    host.appendChild(this.top);
 
     // Ocean, graticule and equator are drawn once, wide enough for any pan.
     el("rect", { class: "ocean", x: -1200, y: WORLD_TOP - 200, width: 2400, height: WORLD_BOTTOM - WORLD_TOP + 400 }, this.svg);
@@ -97,9 +115,12 @@ export class FlightMap {
       }
     }
 
-    this.overlay = el("g", { class: "overlay" }, this.svg);
+    this.overlay = el("g", { class: "overlay" }, this.top);
+    this.highlights = el("g", { class: "highlights" }, this.overlay);
     this.drawCapitals();
-    this.rangeRing = el("path", { class: "range-ring" }, this.overlay);
+    const range = el("g", { class: "range" }, this.overlay);
+    this.rangeFill = el("path", { class: "range-fill" }, range);
+    this.rangeRing = el("path", { class: "range-ring" }, range);
     this.routes = el("g", { class: "routes" }, this.overlay);
     this.trail = el("path", { class: "trail" }, this.overlay);
     this.reject = el("g", { class: "reject" }, this.overlay);
@@ -108,7 +129,10 @@ export class FlightMap {
     this.airframe = el("g", { class: "airframe" }, this.plane);
     // Smoke from the tail (the plane points up, its tail at y = 12): shown once the engine is damaged.
     const smoke = el("g", { class: "smoke" }, this.airframe);
-    for (const [cx, cy, r, delay] of [[0, 17, 3.4, 0], [2, 25, 4.4, 0.5], [-1.5, 34, 5.4, 1]] as const) el("circle", { cx, cy, r, style: `animation-delay: ${delay}s` }, smoke);
+    for (const [cx, cy, r, delay] of [[0, 18, 4, 0], [2.5, 28, 5.5, 0.35], [-2, 39, 7, 0.7], [1, 51, 8.5, 1.05]] as const) el("circle", { cx, cy, r, style: `animation-delay: ${delay}s` }, smoke);
+    // Flames from the engines (under the wings) once it's critical.
+    const fire = el("g", { class: "fire" }, this.airframe);
+    for (const x of [-6, 6]) el("path", { d: `M${x - 2.2} 3 Q${x} 14 ${x} 16 Q${x} 14 ${x + 2.2} 3 Z`, class: "flame" }, fire);
     el("path", { class: "plane-body", d: "M0,-12 C1.2,-12 2,-10 2,-8 L2,-3 L11,2 L11,4.5 L2,2.5 L2,8 L5,10 L5,12 L0,11 L-5,12 L-5,10 L-2,8 L-2,2.5 L-11,4.5 L-11,2 L-2,-3 L-2,-8 C-2,-10 -1.2,-12 0,-12 Z" }, this.airframe);
 
     this.label = document.createElement("div");
@@ -165,6 +189,7 @@ export class FlightMap {
    */
   setDamage(strikes: number, grounded: boolean, jolt: boolean): void {
     const level = grounded ? 0 : Math.min(strikes, 2);
+    this.svg.closest(".map-wrap")?.classList.toggle("critical", level === 2);
     this.plane.classList.toggle("dmg-1", level === 1);
     this.plane.classList.toggle("dmg-2", level === 2);
     this.plane.classList.toggle("grounded", grounded);
@@ -193,7 +218,7 @@ export class FlightMap {
 
     this.plane.classList.remove("parked");
     this.plane.setAttribute("visibility", "visible");
-    this.rangeRing.style.opacity = "0";
+    (this.rangeRing.parentNode as SVGGElement).style.opacity = "0";
     await new Promise<void>((resolve) => {
       const t0 = performance.now();
       const step = (now: number): void => {
@@ -218,7 +243,7 @@ export class FlightMap {
       requestAnimationFrame(step);
     });
     this.trail.setAttribute("d", "");
-    this.rangeRing.style.opacity = "";
+    (this.rangeRing.parentNode as SVGGElement).style.opacity = "";
   }
 
   /** A holding pattern: one loop around the current position, ending where it started. */
@@ -287,11 +312,13 @@ export class FlightMap {
   // ---- drawing ----------------------------------------------------------------------------------------
 
   private drawStatic(state: GameState): void {
-    this.world.querySelectorAll<SVGPathElement>(".land").forEach((p) => {
-      const code = p.getAttribute("data-code")!;
-      p.classList.toggle("visited", this.visited.has(code));
-      p.classList.toggle("home", code === this.puzzle?.destination.countryCode);
-    });
+    this.highlights.replaceChildren();
+    const home = this.puzzle?.destination.countryCode;
+    for (const shape of mapData.shapes) {
+      const kind = [this.visited.has(shape.code) ? "visited" : "", shape.code === home ? "home" : ""].filter(Boolean).join(" ");
+      if (!kind) continue;
+      for (const copy of COPIES) el("path", { d: shape.d, class: `hl ${kind}`, transform: `translate(${copy * WORLD_WIDTH} 0)`, "fill-rule": "evenodd" }, this.highlights);
+    }
 
     this.routes.replaceChildren();
     this.track.forEach((arc, i) => {
@@ -349,10 +376,12 @@ export class FlightMap {
 
   /**
    * Every capital is a dot (a zero-length round-capped line with a non-scaling stroke, so one path
-   * covers all of them at a constant on-screen size). Names appear once you zoom in.
+   * covers all of them at a constant on-screen size). Names appear once you zoom in. The dots are on the
+   * base layer (static); the reachable ones and the names are on the overlay.
    */
   private drawCapitals(): void {
     const group = el("g", { class: "capitals" }, this.overlay);
+    const base = el("g", { class: "capitals" }, this.svg);
     const labels = el("g", { class: "capital-labels" }, group);
     let d = "";
     for (const copy of COPIES) {
@@ -364,9 +393,10 @@ export class FlightMap {
         t.textContent = c.capital;
       }
     }
-    el("path", { class: "capital-dots", d }, group);
+    el("path", { class: "capital-dots", d }, base);
     this.reach = el("path", { class: "capital-dots reach" }, group);
     this.capitals = group;
+    this.capitalDots = base;
   }
 
   private pathOf(points: LatLng[]): string {
@@ -377,6 +407,7 @@ export class FlightMap {
   private drawReach(): void {
     const on = !!this.puzzle && this.showRange;
     this.capitals.classList.toggle("reach-on", on);
+    this.capitalDots.classList.toggle("reach-on", on);
     if (!on) {
       this.reach.setAttribute("d", "");
       return;
@@ -417,22 +448,44 @@ export class FlightMap {
     if (!inside) void this.animateViewTo(this.boundsView([this.current, this.destination, at]), 500);
   }
 
+  /**
+   * The range ring: every point exactly one range away. Normally a closed loop. When it takes in a pole
+   * (from Iceland or Moldova at 5,000 km, say), the loop wraps the whole globe instead: drawn as a wavy
+   * line repeated across every copy of the map, filled toward that pole, and with no edge along the
+   * map's top or bottom.
+   */
   private drawRange(): void {
     if (!this.puzzle || !this.showRange) {
+      this.rangeFill.setAttribute("d", "");
       this.rangeRing.setAttribute("d", "");
       return;
     }
+    const range = this.puzzle.rangeKm;
     const pts: LatLng[] = [];
     let prev = this.current.lng;
-    for (let b = 0; b <= 360; b += 4) {
-      const p = destinationPoint(this.current, b, this.puzzle.rangeKm);
-      let lng = p.lng;
-      while (lng - prev > 180) lng -= 360;
-      while (lng - prev < -180) lng += 360;
-      prev = lng;
-      pts.push({ lat: p.lat, lng });
+    // Half-degree steps keep longitudes continuous even where the ring passes close to a pole.
+    for (let b = 0; b <= 720; b++) {
+      const p = destinationPoint(this.current, b / 2, range);
+      prev = nearestLng(p.lng, prev);
+      pts.push({ lat: p.lat, lng: prev });
     }
-    this.rangeRing.setAttribute("d", this.pathOf(pts) + "Z");
+    const north = distanceKm(this.current, { lat: 90, lng: 0 }) < range;
+    const south = distanceKm(this.current, { lat: -90, lng: 0 }) < range;
+    if (!north && !south) {
+      const d = this.pathOf(pts) + "Z";
+      this.rangeFill.setAttribute("d", d);
+      this.rangeRing.setAttribute("d", d);
+      return;
+    }
+    if (pts[pts.length - 1]!.lng < pts[0]!.lng) pts.reverse();
+    const wave: LatLng[] = [];
+    for (const copy of COPIES) for (const p of pts) wave.push({ lat: p.lat, lng: p.lng + copy * WORLD_WIDTH });
+    const line = this.pathOf(wave);
+    const [x0] = project(wave[0]!);
+    const [x1] = project(wave[wave.length - 1]!);
+    const edge = north ? WORLD_TOP : WORLD_BOTTOM;
+    this.rangeRing.setAttribute("d", line);
+    this.rangeFill.setAttribute("d", `${line}L${x1.toFixed(2)} ${edge.toFixed(2)}L${x0.toFixed(2)} ${edge.toFixed(2)}Z`);
   }
 
   // ---- camera -----------------------------------------------------------------------------------------
@@ -454,13 +507,42 @@ export class FlightMap {
     return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, w));
   }
 
-  private setView(v: View): void {
+  private clampView(v: View): View {
     const w = this.clampW(v.w);
     const h = (w * this.pixelHeight) / this.pixelWidth;
     // Keep the camera over the map vertically.
-    const cy = Math.max(WORLD_TOP + h / 4, Math.min(WORLD_BOTTOM - h / 4, v.cy));
-    this.view = { cx: v.cx, cy, w };
-    this.svg.setAttribute("viewBox", `${v.cx - w / 2} ${cy - h / 2} ${w} ${h}`);
+    return { cx: v.cx, cy: Math.max(WORLD_TOP + h / 4, Math.min(WORLD_BOTTOM - h / 4, v.cy)), w };
+  }
+
+  private viewBoxOf(v: View): string {
+    const h = (v.w * this.pixelHeight) / this.pixelWidth;
+    return `${v.cx - v.w / 2} ${v.cy - h / 2} ${v.w} ${h}`;
+  }
+
+  /** Move the camera now: both layers redraw at the new view. */
+  private setView(v: View): void {
+    this.view = this.clampView(v);
+    this.baseView = this.view;
+    const box = this.viewBoxOf(this.view);
+    this.svg.setAttribute("viewBox", box);
+    this.svg.style.transform = "";
+    this.top.setAttribute("viewBox", box);
+    this.applyScale();
+  }
+
+  /**
+   * One frame of a camera animation: the overlay redraws, the base layer is only moved and scaled as a
+   * bitmap (no repaint). setView at the end redraws it sharp.
+   */
+  private stageView(v: View): void {
+    this.view = this.clampView(v);
+    this.top.setAttribute("viewBox", this.viewBoxOf(this.view));
+    const b = this.baseView;
+    const s = this.pixelWidth / this.view.w;
+    const ratio = this.pixelHeight / this.pixelWidth;
+    const tx = (b.cx - b.w / 2 - (this.view.cx - this.view.w / 2)) * s;
+    const ty = (b.cy - (b.w * ratio) / 2 - (this.view.cy - (this.view.w * ratio) / 2)) * s;
+    this.svg.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${(b.w / this.view.w).toFixed(5)})`;
     this.applyScale();
   }
 
@@ -473,9 +555,13 @@ export class FlightMap {
       const m = /translate\(([^ ]+) ([^)]+)\) rotate\(([^)]+)\)/.exec(this.plane.getAttribute("transform") ?? "");
       if (m) this.plane.setAttribute("transform", `translate(${m[1]} ${m[2]}) rotate(${m[3]}) scale(${k * 0.9})`);
     }
-    this.svg.style.setProperty("--u", String(k));
-    this.capitals?.classList.toggle("zoomed", this.view.w < 40);
+    // Only the capital names use --u, and only once they show (zoomed in): set it on them alone, so a
+    // camera frame doesn't restyle every element on the map.
+    const zoomed = this.view.w < 40;
+    if (zoomed) this.capitals?.style.setProperty("--u", String(k));
+    this.capitals?.classList.toggle("zoomed", zoomed);
     this.capitals?.classList.toggle("far", this.view.w > 160);
+    this.capitalDots?.classList.toggle("far", this.view.w > 160);
   }
 
   private boundsView(points: LatLng[]): View {
@@ -522,9 +608,13 @@ export class FlightMap {
         const t = ease(Math.min(1, (now - t0) / ms));
         // Interpolate zoom in log space so it feels even.
         const w = Math.exp(Math.log(from.w) + (Math.log(target.w) - Math.log(from.w)) * t);
-        this.setView({ cx: from.cx + (target.cx - from.cx) * t, cy: from.cy + (target.cy - from.cy) * t, w });
-        if (t < 1) this.viewAnim = requestAnimationFrame(step);
-        else resolve();
+        if (t < 1) {
+          this.stageView({ cx: from.cx + (target.cx - from.cx) * t, cy: from.cy + (target.cy - from.cy) * t, w });
+          this.viewAnim = requestAnimationFrame(step);
+        } else {
+          this.setView(target);
+          resolve();
+        }
       };
       this.viewAnim = requestAnimationFrame(step);
     });

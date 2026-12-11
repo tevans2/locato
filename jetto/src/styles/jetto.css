@@ -367,6 +367,15 @@ a {
   height: 100%;
   display: block;
   cursor: grab;
+  /* Each layer is composited on its own: camera animations move the base as a bitmap, and the plane
+     moving on the overlay never repaints the countries underneath. */
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.map-top {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .map-svg:active {
   cursor: grabbing;
@@ -394,11 +403,19 @@ a {
 .land:hover {
   fill: #33596e;
 }
-.land.visited {
+/* Highlights sit on the overlay layer (see map.ts), drawn over the base country shape. */
+.hl {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.hl.visited {
   fill: #2f6a66;
   stroke: var(--ocean);
+  stroke-width: 0.8;
 }
-.land.home {
+.hl.home {
   stroke: var(--paper);
   stroke-width: 1.4;
 }
@@ -430,8 +447,16 @@ a {
 .capitals.zoomed .capital-label {
   display: block;
 }
-.range-ring {
+.range {
+  transition: opacity 0.3s;
+}
+.range-fill {
   fill: rgba(246, 187, 101, 0.08);
+  stroke: none;
+  pointer-events: none;
+}
+.range-ring {
+  fill: none;
   stroke: var(--sunset);
   stroke-width: 1.5;
   stroke-dasharray: 6 5;
@@ -470,14 +495,38 @@ a {
   display: inline;
 }
 .smoke circle {
-  fill: #c9d3d8;
+  fill: #d7dee2;
   opacity: 0.75; /* the resting look, also what reduced motion shows */
   animation: smoke 1.5s ease-out infinite;
   transform-box: fill-box;
   transform-origin: center;
 }
-.plane.dmg-1 .smoke circle:nth-child(n + 2) {
+.plane.dmg-1 .smoke circle:nth-child(n + 3) {
   display: none;
+}
+.fire {
+  display: none;
+}
+.plane.dmg-2 .fire,
+.plane.grounded .fire {
+  display: inline;
+}
+.flame {
+  fill: #ff8a3d;
+  stroke: #ffd27a;
+  stroke-width: 0.8;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: flame 0.18s ease-in-out infinite alternate;
+}
+@keyframes flame {
+  to {
+    transform: scaleY(0.6);
+  }
+}
+.plane.dmg-2 .plane-body {
+  stroke: var(--alert);
+  stroke-width: 1.8;
 }
 .plane.dmg-2 .smoke circle {
   fill: #9aa8b0;
@@ -515,6 +564,160 @@ a {
   }
   70% {
     transform: translateX(-1px) rotate(-4deg);
+  }
+}
+/* The engine gauge under the answer box. */
+.engine-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 2px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(47, 127, 118, 0.1);
+  border: 1.5px solid rgba(47, 127, 118, 0.35);
+  font-size: 13px;
+  line-height: 1.2;
+}
+.eng-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.eng-k .ico {
+  width: 18px;
+  height: 18px;
+}
+.eng-bar {
+  display: flex;
+  gap: 4px;
+}
+.eng-bar i {
+  width: 22px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ocean-ink);
+}
+.eng-bar i.off {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(168, 67, 45, 0.55) 3px 5px);
+  box-shadow: inset 0 0 0 1.5px var(--alert-ink);
+}
+.eng-status {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--ocean-ink);
+  text-align: right;
+}
+.engine-row.damaged {
+  background: rgba(246, 187, 101, 0.16);
+  border-color: rgba(194, 120, 20, 0.55);
+}
+.engine-row.damaged .eng-bar i.on {
+  background: #c27814;
+}
+.engine-row.damaged .eng-status {
+  color: #8a5208;
+}
+.engine-row.critical {
+  background: rgba(217, 107, 83, 0.14);
+  border-color: var(--alert-ink);
+}
+.engine-row.critical .eng-bar i.on {
+  background: var(--alert-ink);
+  animation: warn-light 0.9s ease-in-out infinite;
+}
+.engine-row.critical .eng-status,
+.engine-row.critical .eng-k {
+  color: var(--alert-ink);
+}
+.engine-row.hit {
+  animation: jolt-row 0.45s ease-out;
+}
+@keyframes jolt-row {
+  20% {
+    transform: translateX(-6px);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+}
+
+/* A wrong answer on the map: a red flash at the edges, and a banner. */
+.map-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 0 3px var(--alert), inset 0 0 60px 10px rgba(217, 107, 83, 0.55);
+}
+.map-wrap.hit::after {
+  animation: map-hit 0.9s ease-out;
+}
+/* Critical: the edge glows red for as long as one wrong answer is left. */
+.map-wrap.critical::after {
+  opacity: 0.45;
+  box-shadow: inset 0 0 0 2px var(--alert), inset 0 0 40px 4px rgba(217, 107, 83, 0.35);
+}
+@keyframes map-hit {
+  15% {
+    opacity: 1;
+  }
+}
+.map-alert {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 14px;
+  background: #b8452f;
+  color: var(--paper);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.9);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.map-alert.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.map-alert .ico {
+  grid-row: span 2;
+  width: 30px;
+  height: 30px;
+}
+.map-alert b {
+  white-space: nowrap;
+  font-family: var(--display);
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.map-alert span {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.map-alert.show .ico {
+  animation: spin-down 1.2s ease-out;
+}
+@keyframes spin-down {
+  from {
+    transform: rotate(-540deg);
   }
 }
 .grounded-why {
@@ -1408,9 +1611,10 @@ a {
 .reject-label {
   fill: #ffb3a3;
 }
+/* No transform-box here: it would move the origin of the marker's own transform (translate + scale)
+   to the corner of its box, which drew the cross about 8 degrees north-west of the capital. */
 .reject-mark {
   animation: pop 0.35s ease-out;
-  transform-box: fill-box;
 }
 @keyframes pop {
   from {
