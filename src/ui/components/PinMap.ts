@@ -1,4 +1,5 @@
 import type { MapTapGuessResult } from "../../core/maptap";
+import { el } from "../dom/createElement";
 import { createWorldMap } from "../map/worldMap";
 import type { LngLat } from "../map/projection";
 
@@ -29,9 +30,75 @@ export interface PinMap {
   readonly destroy: () => void;
 }
 
+/** Keep MapLibre out of unrelated games. A multiplayer reveal can arrive while it loads. */
+export function createPinMap(options: PinMapOptions): PinMap {
+  const element = el("div", { className: "maptap-globe", attrs: { "aria-busy": "true" } });
+  let view: PinMap | null = null;
+  let accepting = true;
+  let reveal: ((map: PinMap) => void) | null = null;
+  let destroyed = options.signal.aborted;
+
+  function mount(map: PinMap): void {
+    view = map;
+    element.replaceChildren(map.element);
+    element.removeAttribute("aria-busy");
+    map.setAcceptingGuesses(accepting);
+    reveal?.(map);
+  }
+
+  function fallback(): void {
+    if (destroyed) return;
+    view?.destroy();
+    mount(createFlatPinMap(options));
+  }
+
+  void import("./MapTapGlobe").then(({ createMapTapGlobe }) => {
+    if (destroyed) return;
+    // MapLibre needs WebGL 2. Keep the game playable on devices without it.
+    let globe: PinMap;
+    try { globe = createMapTapGlobe(options, fallback); }
+    catch { fallback(); return; }
+    mount(globe);
+  }, fallback);
+
+  function destroy(): void {
+    if (destroyed) return;
+    destroyed = true;
+    options.signal.removeEventListener("abort", destroy);
+    view?.destroy();
+    view = null;
+    reveal = null;
+  }
+  options.signal.addEventListener("abort", destroy, { once: true });
+
+  return {
+    element,
+    reset() {
+      accepting = true;
+      reveal = null;
+      view?.reset();
+    },
+    reveal(result) {
+      accepting = false;
+      reveal = (map) => map.reveal(result);
+      if (view) reveal(view);
+    },
+    revealMultiplayer(target, guesses) {
+      accepting = false;
+      reveal = (map) => map.revealMultiplayer(target, guesses);
+      if (view) reveal(view);
+    },
+    setAcceptingGuesses(next) {
+      accepting = next;
+      view?.setAcceptingGuesses(next);
+    },
+    destroy,
+  };
+}
+
 const PLAY_LABEL = "World map. Click where you think the place is. Arrow keys move, plus and minus zoom, Enter drops the pin in the middle.";
 
-export function createPinMap(options: PinMapOptions): PinMap {
+function createFlatPinMap(options: PinMapOptions): PinMap {
   let accepting = true;
   let destroyed = false;
   const world = createWorldMap({
@@ -55,7 +122,6 @@ export function createPinMap(options: PinMapOptions): PinMap {
     destroyed = true;
     world.destroy();
   }
-  options.signal.addEventListener("abort", destroy);
   map.whole({ now: true });
 
   return {

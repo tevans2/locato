@@ -1331,7 +1331,10 @@ export function createApp(options: AppOptions): App {
     if (navigateOptions?.replace) replaceRoute(route);
     else if (navigateOptions?.push !== false) pushRoute(route);
     if (route.type === "landing") {
-      mount(createLandingScreen({ shell, storage: options.storage, countryIndex: options.countryIndex }));
+      mount(createLandingScreen({
+        shell, storage: options.storage, countryIndex: options.countryIndex, academyProgress,
+        onOpenGroup: (groupId) => navigate({ type: "academy", groupId }),
+      }));
       return;
     }
     if (route.type === "games") {

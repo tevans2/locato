@@ -45,19 +45,26 @@ function controlButton(label: string, path: string, onClick: () => void): HTMLBu
   return button;
 }
 
+export function createMapControls(zoomIn: () => void, zoomOut: () => void, reset: () => void, resetLabel = "Show the whole world") {
+  return el("div", {
+    className: "map-controls",
+    children: [
+      controlButton("Zoom in", ZOOM_IN, zoomIn),
+      controlButton("Zoom out", ZOOM_OUT, zoomOut),
+      controlButton(resetLabel, WHOLE, reset),
+    ],
+  });
+}
+
 /** The world map with everything needed to use it: drag, pinch, wheel, buttons, arrow keys and picking. */
 export function createWorldMap(options: WorldMapOptions): WorldMap {
   const canvas = el("canvas", { className: "world-map-canvas", attrs: { role: "img", "aria-label": options.label, tabindex: "0" } });
   const map = createWorldCanvas(canvas);
   let still = false;
-  const controls = el("div", {
-    className: "map-controls",
-    children: [
-      controlButton("Zoom in", ZOOM_IN, () => map.zoom(1.8)),
-      controlButton("Zoom out", ZOOM_OUT, () => map.zoom(1 / 1.8)),
-      controlButton(options.recentre?.label ?? "Show the whole world", WHOLE, () => (options.recentre ? options.recentre.onClick() : map.whole())),
-    ],
-  });
+  const controls = createMapControls(
+    () => map.zoom(1.8), () => map.zoom(1 / 1.8),
+    options.recentre?.onClick ?? (() => map.whole()), options.recentre?.label,
+  );
   const element = el("div", { className: "world-map", children: [canvas, controls] });
   const stop = new AbortController();
   const { signal } = stop;

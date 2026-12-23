@@ -64,6 +64,15 @@ describe("Overland (single-run: every run counts)", () => {
       const ui = setup();
       await Promise.resolve();
       expect(document.activeElement).toBe(ui.input);
+      const fold = ui.$<HTMLButtonElement>(".map-fold")!;
+      ui.input.value = "Fra";
+      fold.click();
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).not.toBe(ui.input);
+      fold.click();
+      expect(fold.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(ui.input);
+      expect(ui.input.value).toBe("Fra");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -80,6 +89,10 @@ describe("Overland (single-run: every run counts)", () => {
     expect(barStats(ui.screen.element)).toEqual([`1 of ${OVERLAND_ATTEMPT_ROUTES}`, "0"]);
     expect(ui.$(".overland-route")?.textContent).toBe(`${nameOf(first!.start)} to ${nameOf(first!.end)}`);
     expect(ui.$(".overland-route-detail")?.textContent).toBe(`Name at least ${first!.minimum} countries in between.`);
+    expect(ui.input.placeholder).toContain(`${first!.minimum}+ countries`);
+    expect(ui.input.getAttribute("aria-describedby")).toBe(ui.$(".overland-route-detail")?.id);
+    expect(ui.$(".overland-add")?.getAttribute("aria-label")).toBe("Add");
+    expect(ui.$(".overland-give-up")?.getAttribute("aria-label")).toBe("Give up");
     expect(ui.$(".overland-meter-label")?.textContent).toBe(`0 of ${first!.guessesAllowed}`);
     expect(ui.all(".world-map-country.is-ov-start, .world-map-country.is-ov-end")).toHaveLength(2);
     ui.$<HTMLButtonElement>(".shell-gamebar-more")!.click();
@@ -133,6 +146,35 @@ describe("Overland (single-run: every run counts)", () => {
     expect(ui.$<HTMLElement>(".overland-suggestions")!.hidden).toBe(true);
   });
 
+  it("keeps earlier guesses available on demand and closes the list for the next answer", () => {
+    const ui = setup();
+    const history = ui.$<HTMLButtonElement>(".guess-meter")!;
+    const list = ui.$(".overland-guesses")!;
+    expect(history.disabled).toBe(true);
+    ui.guess("Japan");
+    expect(list.hidden).toBe(true);
+    expect(ui.feedback()).toContain("Japan");
+    ui.input.value = "Sa";
+    ui.input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(ui.$(".overland-suggestions")?.hidden).toBe(false);
+    history.click();
+    expect(ui.$(".overland-suggestions")?.hidden).toBe(true);
+    expect(ui.input.value).toBe("Sa");
+    expect(history.getAttribute("aria-controls")).toBe(list.id);
+    expect(history.getAttribute("aria-expanded")).toBe("true");
+    expect(list.hidden).toBe(false);
+    expect(list.textContent).toContain("Japan");
+    ui.input.value = "Sa";
+    ui.input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(list.hidden).toBe(true);
+    expect(history.getAttribute("aria-expanded")).toBe("false");
+    const pick = ui.$(".overland-suggestion")!;
+    pick.dispatchEvent(new PointerEvent("pointerdown"));
+    expect(ui.all(".overland-guess")).toHaveLength(1);
+    pick.click();
+    expect(ui.all(".overland-guess")).toHaveLength(2);
+  });
+
   it("gives three hints in order — an outline, every missing outline, then initials — at a cost", () => {
     const ui = setup();
     const route = routes[0]!;
@@ -140,7 +182,8 @@ describe("Overland (single-run: every run counts)", () => {
     expect(hint.textContent).toBe("Hint 1 of 3: outline the next country−15");
     hint.click();
     expect(ui.all(".world-map-country.is-ov-hinted")).toHaveLength(1);
-    expect(ui.$(".overland-hint-note")?.textContent).toBe("Dashed outline on the map: a country you still need.");
+    expect(ui.feedback()).toBe("The next country is outlined on the map.");
+    expect(ui.$(".overland-hint-note")?.textContent).toBe("");
     hint.click();
     expect(ui.all(".world-map-country.is-ov-hinted")).toHaveLength(route.minimum);
     hint.click();
@@ -302,7 +345,7 @@ describe("Overland in the daily challenge (round 8)", () => {
     expect(screen.element.querySelector(".shell-focusbar")).not.toBeNull();
     expect(screen.element.querySelector(".shell-gamebar")).toBeNull();
     expect($(".daily-round-label").textContent).toBe("Round 8 of 10");
-    expect($(".overland-eyebrow").textContent).toBe("Worth 10 points");
+    expect($(".daily-bar .overland-eyebrow").textContent).toBe("Worth 10 points");
     for (const name of ["Italy", "Spain", "France", "Germany"]) {
       $<HTMLInputElement>("#overland-guess-input").value = name;
       $(".overland-guess-form").dispatchEvent(new Event("submit", { cancelable: true }));
@@ -312,14 +355,23 @@ describe("Overland in the daily challenge (round 8)", () => {
     expect($(".overland-outcome-points").textContent).toBe("+8 points");
     // The bar keeps the points once the route is over.
     expect($(".daily-score").textContent).toBe("8");
+    expect($(".daily-bar .overland-eyebrow").hidden).toBe(true);
     expect($(".overland-next").textContent).toBe("Next");
     $(".overland-next").click();
     expect(onComplete).toHaveBeenCalledOnce();
   });
 
-  it("says Continue practice when replaying a missed round", () => {
+  it("uses the daily scale for the hint cost and remaining points", () => {
+    const screen = mountDaily({ onComplete: vi.fn() });
+    expect(screen.element.querySelector(".overland-hint-cost")?.textContent).toBe("−3");
+    screen.element.querySelector<HTMLButtonElement>(".overland-hint")!.click();
+    expect(screen.element.querySelector(".overland-eyebrow")?.textContent).toBe("Worth 7 points");
+  });
+
+  it("shows practice without a point penalty when replaying a missed round", () => {
     const screen = mountDaily({ practice: true, onComplete: vi.fn() });
     expect(screen.element.querySelector(".overland-eyebrow")?.textContent).toBe("Practice, nothing is scored");
+    expect(screen.element.querySelector(".overland-hint-cost")).toBeNull();
   });
 });
 

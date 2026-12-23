@@ -11,6 +11,12 @@ import { getLocalAvatar } from "../../../core/auth/avatars";
 import { el } from "../../dom/createElement";
 import { shellIcon, type ShellContext } from "../../shell";
 import { ROOM_KIND_INFO } from "./roomModes";
+import quiz from "./postcards/quiz.svg";
+import mapTap from "./postcards/map-tap.svg";
+import geoguessr from "./postcards/geoguessr.svg";
+import flyover from "./postcards/flyover.svg";
+
+const POSTCARDS: Record<RoomKind, string> = { quiz, "map-tap": mapTap, geoguessr, flyover };
 
 export interface HomeUser {
   readonly displayName: string;
@@ -54,15 +60,15 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
   const nameId = "mp-name";
   const nameInput = el("input", {
     className: "mp-input",
-    attrs: { id: nameId, type: "text", autocomplete: "nickname", maxlength: String(MAX_PLAYER_NAME_LENGTH), placeholder: "What friends call you", enterkeyhint: "done", value: readPlayerName(options.storage) ?? "" },
+    attrs: { id: nameId, type: "text", autocomplete: "nickname", maxlength: String(MAX_PLAYER_NAME_LENGTH), placeholder: "Enter a nickname", enterkeyhint: "done", value: readPlayerName(options.storage) ?? "" },
   });
   const nameError = el("p", { className: "mp-field-error", attrs: { id: `${nameId}-error`, role: "alert", hidden: "" } });
   const nameField = el("div", {
     className: "mp-name-field",
     children: [
       el("label", { className: "mp-field-label", text: "Your name", attrs: { for: nameId } }),
-      nameInput,
-      el("span", { className: "mp-field-hint", text: "Everyone in the room sees this. You don’t need an account." }),
+      el("div", { className: "mp-name-input", children: [shellIcon("user-round", 18), nameInput] }),
+      el("span", { className: "mp-field-hint", text: "Visible to everyone in the room." }),
       nameError,
     ],
   });
@@ -86,7 +92,7 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     if (user) return user.displayName;
     const value = nameInput.value.trim();
     if (!value) {
-      nameError.textContent = "Pick a name first, so friends know who’s who.";
+      nameError.textContent = "Enter a name to play.";
       nameError.hidden = false;
       nameInput.setAttribute("aria-invalid", "true");
       nameInput.setAttribute("aria-describedby", `${nameId}-error`);
@@ -111,10 +117,9 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
       className: `mp-kind is-${info.kind}`,
       attrs: { type: "button", "data-kind": info.kind },
       children: [
-        el("span", { className: "mp-kind-icon", children: [shellIcon(info.icon, 26, 1.75)] }),
-        el("span", { className: "mp-kind-copy", children: [el("strong", { className: "mp-kind-label", text: info.label }), el("span", { className: "mp-kind-pitch", text: info.pitch })] }),
-        status,
-        el("span", { className: "mp-kind-go", children: [shellIcon("arrow-right", 22, 2)] }),
+        el("span", { className: "mp-kind-art", children: [el("img", { attrs: { src: POSTCARDS[info.kind], alt: "" } })] }),
+        el("span", { className: "mp-kind-copy", children: [el("strong", { className: "mp-kind-label", text: info.label }), el("span", { className: "mp-kind-pitch", text: info.pitch }), status] }),
+        el("span", { className: "mp-kind-go", children: [shellIcon("arrow-right", 20, 2)] }),
       ],
       on: {
         click: () => {
@@ -133,10 +138,8 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     className: "mp-start",
     attrs: { "aria-labelledby": "mp-start-title" },
     children: [
-      el("h2", { className: "sr-only", text: "Start a game", attrs: { id: "mp-start-title" } }),
-      nameField,
-      playingAs,
-      el("div", { className: "mp-kinds", attrs: { role: "group", "aria-label": "Games" }, children: kindButtons.map((entry) => entry.button) }),
+      el("h2", { className: "sr-only", text: "Create a room", attrs: { id: "mp-start-title" } }),
+      el("div", { className: "mp-kinds", children: kindButtons.map((entry) => entry.button) }),
     ],
   });
 
@@ -145,21 +148,18 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
   const joinId = "mp-join-code";
   const joinInput = el("input", {
     className: "mp-input mp-join-input",
-    attrs: { id: joinId, type: "text", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxlength: "64", placeholder: "ABCDE", enterkeyhint: "go", "aria-describedby": `${joinId}-hint` },
+    attrs: { id: joinId, type: "text", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxlength: "64", placeholder: "Room code", enterkeyhint: "go", "aria-describedby": `${joinId}-hint` },
   });
-  const joinHint = el("span", { className: "mp-field-hint", text: "Five letters and numbers, or paste the whole link.", attrs: { id: `${joinId}-hint` } });
+  const joinHelp = "Enter the 5-character code or paste a link.";
+  const joinHint = el("span", { className: "mp-field-hint", text: joinHelp, attrs: { id: `${joinId}-hint`, "aria-live": "polite" } });
   const joinButton = el("button", { className: "shell-btn mp-join-button", attrs: { type: "submit" }, children: [el("span", { text: "Join" })] });
-  const joinTitle = el("h2", { className: "mp-card-title", text: "Have a code?", attrs: { id: "mp-join-title" } });
-  const joinLede = el("p", { className: "mp-muted", attrs: { hidden: "" } });
-  const joinNameSlot = el("div", { className: "mp-join-name" });
+  const joinTitle = el("h2", { className: "mp-card-title", text: "Join a room", attrs: { id: "mp-join-title" } });
   const joinForm = el("form", {
     className: "mp-join",
     attrs: { "aria-labelledby": "mp-join-title" },
     children: [
       joinTitle,
-      joinLede,
-      joinNameSlot,
-      el("label", { className: "mp-field-label", text: "Room code", attrs: { for: joinId } }),
+      el("label", { className: "sr-only", text: "Room code", attrs: { for: joinId } }),
       el("div", { className: "mp-join-row", children: [joinInput, joinButton] }),
       joinHint,
     ],
@@ -182,7 +182,7 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     options.onJoin(code, name);
   }, { signal });
   joinInput.addEventListener("input", () => {
-    joinHint.textContent = "Five letters and numbers, or paste the whole link.";
+    joinHint.textContent = joinHelp;
     joinHint.classList.remove("is-error");
     joinInput.removeAttribute("aria-invalid");
   }, { signal });
@@ -207,8 +207,10 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     onlineCount.textContent = String(online.length);
     if (!user) {
       onlineBody.replaceChildren(
-        el("p", { className: "mp-muted", text: "Sign in to see who’s online and invite them." }),
-        el("button", { className: "shell-btn shell-btn-quiet mp-signin", text: "Sign in", attrs: { type: "button" }, on: { click: () => options.shell.openAccount() } }),
+        el("p", { className: "mp-muted", children: [
+          el("button", { className: "text-link mp-signin", text: "Sign in", attrs: { type: "button" }, on: { click: () => options.shell.openAccount() } }),
+          document.createTextNode(" to invite friends directly."),
+        ] }),
       );
       return;
     }
@@ -255,7 +257,7 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
           }),
         ),
       }),
-      el("p", { className: "mp-muted mp-small", text: "This opens a quiz race and sends them the link. You can change the game once you’re in." }),
+      el("p", { className: "mp-muted mp-small", text: "Invites start a quiz race. You can switch games in the room." }),
     );
   }
 
@@ -283,20 +285,29 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     const button = el("button", {
       className: "mp-rating-kind",
       attrs: { type: "button", role: "radio", "aria-checked": "false", "data-kind": info.kind },
-      children: [el("span", { className: "mp-rating-label", text: info.label }), value],
+      children: [shellIcon(info.icon, 16), el("span", { className: "mp-rating-label", text: info.label }), value],
       on: { click: () => { ratingKind = info.kind; renderRatings(); void loadTop(); } },
     });
     return { info, button, value };
   });
   const ratingsBody = el("div", { className: "mp-ratings-body", attrs: { "aria-live": "polite" } });
+  const ratingPicker = el("div", { className: "mp-rating-kinds", attrs: { role: "radiogroup", "aria-label": "Game" }, children: ratingButtons.map((entry) => entry.button) });
+  ratingPicker.addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const index = ratingButtons.findIndex((entry) => entry.info.kind === ratingKind);
+    const next = ratingButtons[(index + step + ratingButtons.length) % ratingButtons.length]!;
+    next.button.focus();
+    next.button.click();
+  }, { signal });
   const ratingsCard = el("section", {
     className: "mp-ratings",
     attrs: { "aria-labelledby": "mp-ratings-title" },
     children: [
-      el("header", { className: "mp-card-head", children: [el("h2", { className: "mp-card-title", text: "Ratings", attrs: { id: "mp-ratings-title" } })] }),
-      el("p", { className: "mp-muted mp-small", text: "Games with two or more signed-in players are rated, each game on its own. Leaving early counts as finishing last." }),
-      el("div", { className: "mp-rating-kinds", attrs: { role: "radiogroup", "aria-label": "Game" }, children: ratingButtons.map((entry) => entry.button) }),
+      el("header", { className: "mp-card-head", children: [el("h2", { className: "mp-card-title", text: "Ratings", attrs: { id: "mp-ratings-title" } }), ratingPicker] }),
       ratingsBody,
+      el("p", { className: "mp-muted mp-small", text: "Each game has its own rating. Matches count when at least two players sign in. Leaving early counts as finishing last." }),
     ],
   });
 
@@ -305,6 +316,7 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     for (const entry of ratingButtons) {
       const active = entry.info.kind === ratingKind;
       entry.button.classList.toggle("is-active", active);
+      entry.button.tabIndex = active ? 0 : -1;
       entry.button.setAttribute("aria-checked", String(active));
       const mine = myRatings?.find((rating) => rating.game === entry.info.kind);
       entry.value.textContent = user ? String(mine?.rating ?? RATING_START) : "";
@@ -312,7 +324,7 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     }
     const top = topCache.get(ratingKind);
     ratingsBody.replaceChildren(
-            el("ol", {
+      el("ol", {
         className: "mp-rating-top",
         children: top === undefined
           ? [el("li", { className: "mp-muted", text: "Loading…" })]
@@ -330,7 +342,7 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
                   ],
                 })),
       }),
-      ...(user ? [] : [el("button", { className: "shell-btn shell-btn-quiet mp-signin", text: "Sign in to be rated", attrs: { type: "button" }, on: { click: () => options.shell.openAccount() } })]),
+      ...(user ? [] : [el("button", { className: "text-link mp-signin", text: "Sign in to be rated", attrs: { type: "button" }, on: { click: () => options.shell.openAccount() } })]),
     );
   }
 
@@ -348,12 +360,12 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     if (!signal.aborted) renderRatings();
   }
 
-  const homeMain = el("div", { className: "mp-home-main", children: [startCard] });
   const element = el("div", {
     className: "mp-home",
     children: [
-      homeMain,
-      el("div", { className: "mp-home-side", children: [joinForm, onlineCard] }),
+      el("div", { className: "mp-access", children: [nameField, playingAs, joinForm] }),
+      startCard,
+      onlineCard,
       ratingsCard,
     ],
   });
@@ -384,14 +396,13 @@ export function createMultiplayerHome(options: MultiplayerHomeOptions): Multipla
     element,
     update,
     prepareJoin: (roomCode) => {
-      // Someone opened an invite link: joining is the point, so it goes first and carries the name.
+      // Enter submits an invitation straight from the pre-focused name field.
       joinInput.value = roomCode;
-      joinTitle.textContent = `Join room ${roomCode}`;
-      joinLede.textContent = "Pick a name so the others know who you are.";
-      joinLede.hidden = false;
+      joinTitle.textContent = "Your invitation";
       joinForm.classList.add("is-invite");
-      joinNameSlot.append(nameField);
-      homeMain.prepend(joinForm);
+      joinForm.id = "mp-invite";
+      nameInput.setAttribute("form", joinForm.id);
+      nameInput.setAttribute("enterkeyhint", "go");
       joinButton.firstElementChild!.textContent = "Join room";
       if (!options.getUser() && !nameInput.value.trim()) {
         nameError.textContent = `Pick a name to join room ${roomCode}.`;

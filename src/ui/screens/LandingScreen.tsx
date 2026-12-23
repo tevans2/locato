@@ -2,9 +2,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { fetchDailyLeaderboard, fetchDailySummary, type DailyLeaderboardEntry, type DailySummary } from "../../core/auth";
 import { suggestNextGroup, countryMastery, groupCompletion, masteredCount } from "../../core/academy/mastery";
-import { LEARNING_GROUPS } from "../../core/academy/groups";
+import { groupForCountry, LEARNING_GROUPS } from "../../core/academy/groups";
 import type { CountryIndex } from "../../core/countries";
-import { createDailyShareText, DAILY_COUNTRY_COUNT, DAILY_MAX_SCORE, DAILY_POINTS_PER_ROUND, getLocalDailyDate, type DailyRoundMark } from "../../core/dailyChallenge";
+import { createDailyShareText, DAILY_COUNTRY_COUNT, DAILY_MAX_SCORE, DAILY_POINTS_PER_ROUND, formatDailyDate, getLocalDailyDate, type DailyRoundMark } from "../../core/dailyChallenge";
 import { dailyThemeForDate } from "../../core/dailyThemes";
 import { GAME_MODE_GROUPS, gameModeCatalogueEntry, isPromptGameModeId, type GameModeCatalogueEntry, type GameModeId } from "../../core/gameModes";
 import { mysteryDailyNumber } from "../../core/mystery/round";
@@ -17,10 +17,11 @@ import { readDailyOnDevice, type DailyResultSave } from "../../storage/dailySave
 import { isSoloSaveResumable, readLatestSoloSave, readSoloSave } from "../../storage/localSave";
 import { createFlagShelf, type FlagShelf } from "../games/flagShelf";
 import { GAME_SIGNS } from "../games/signs";
-import type { WorldCanvas } from "../map/worldCanvas";
+import type { AcademyProgressStore } from "../../app/academyProgress";
+import type { AcademyProgress, LearningGroup } from "../../core/academy/types";
 import { MapPicture } from "../map/MapPicture";
 import { showCountries } from "../components/mapHero";
-import { earnedColour, MAP_COLOURS } from "../map/palette";
+import { earnedColour, MAP_COLOURS, MASTERY_COLOURS } from "../map/palette";
 import { shellIcon, type ShellIconName } from "../shell/icons";
 import { shareResult } from "../shell/ResultsCard";
 import { ShellElementMount, SiteHeaderMount } from "../shell/react";
@@ -34,6 +35,8 @@ export interface LandingScreenOptions {
   readonly shell: ShellContext;
   readonly countryIndex: CountryIndex;
   readonly storage?: Storage;
+  readonly academyProgress?: AcademyProgressStore;
+  readonly onOpenGroup?: (groupId: string) => void;
   /** Clock override for tests. */
   readonly now?: () => Date;
 }
@@ -98,7 +101,7 @@ export function readDailyStatus(storage: Storage | undefined, now = new Date()):
   return { done, roundsPlayed: done ? 0 : onDevice.roundsPlayed, streak, result: onDevice.result };
 }
 
-const MARK_LABELS: Readonly<Record<DailyRoundMark, string>> = { correct: "correct", hint: "with a hint", miss: "missed" };
+const MARK_LABELS: Readonly<Record<DailyRoundMark, string>> = { correct: "correct", hint: "partial credit", miss: "missed" };
 
 /** "9h 12m" until the next local midnight, when a new daily starts. */
 export function untilNextDaily(now: Date): string {
@@ -109,13 +112,10 @@ export function untilNextDaily(now: Date): string {
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
-
 const formatTime = (ms: number): string => {
   const seconds = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
-const longDate = (date: Date): string => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(date);
-const days = (count: number): string => `${count} ${count === 1 ? "day" : "days"}`;
 
 function Icon({ name, size = 20 }: { readonly name: ShellIconName; readonly size?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -146,6 +146,25 @@ function useToday({ shell, storage, now }: LandingScreenOptions) {
 }
 type Today = ReturnType<typeof useToday>;
 
+function DailyScore({ result }: { readonly result: DailyResultSave }) {
+  return <>
+    <div className="hero-stats">
+      <strong><span className="sr-only">Score </span>{result.score}<small>/{DAILY_MAX_SCORE}</small></strong>
+      <span><Icon name="timer" size={18} /><span className="sr-only">Time </span>{formatTime(result.timeMs)}</span>
+    </div>
+    <ol className="landing-daily-grid" aria-label="Points by round">
+      {result.marks.map((mark, index) => {
+        const points = result.rounds?.[index]?.points;
+        const detail = points === undefined ? MARK_LABELS[mark] : `${points} of ${DAILY_POINTS_PER_ROUND} points`;
+        const label = `Round ${index + 1}: ${detail}`;
+        return <li key={index} className={`is-${mark}`} aria-label={label} title={label}>
+          {points ?? <Icon name={mark === "hint" ? "lightbulb" : mark === "correct" ? "check" : "x"} size={16} />}
+        </li>;
+      })}
+    </ol>
+  </>;
+}
+
 /** The day's ten, on a card over the part of the world they are about. Once played, the answers are on the map. */
 function Hero({ options, today }: { readonly options: LandingScreenOptions; readonly today: Today }) {
   const { shell, countryIndex } = options;
@@ -169,7 +188,7 @@ function Hero({ options, today }: { readonly options: LandingScreenOptions; read
     return name && won !== undefined ? `${name}, ${won} ${won === 1 ? "point" : "points"}` : name ?? null;
   };
 
-  return <section className="hero" data-map-stage="" data-testid="landing-daily" data-state={state} aria-labelledby="landing-daily-title">
+  return <section className="hero daily-card" data-map-stage="" data-testid="landing-daily" data-state={state} aria-labelledby="landing-daily-title">
     <MapPicture
       className="hero-map"
       label={`Map for today’s challenge, ${theme.title}`}
@@ -178,6 +197,7 @@ function Hero({ options, today }: { readonly options: LandingScreenOptions; read
       nameOf={nameOf}
       show={(map, first) => {
         map.set({
+          dots: [...points.keys()],
           fills: Object.fromEntries([...points].map(([code, won]) => [code, earnedColour(won, DAILY_POINTS_PER_ROUND)])),
           names: [...points.keys()].flatMap((code) => {
             const at = map.labelPlace(code);
@@ -189,30 +209,37 @@ function Hero({ options, today }: { readonly options: LandingScreenOptions; read
       }}
     />
     <div className="hero-words" data-map-card="">
-      <p className="hero-when"><time dateTime={date}>{longDate(clock)}</time></p>
+      <p className="hero-when">
+        <b><Icon name="calendar-days" size={17} />Daily challenge</b>
+        <time dateTime={date}>{formatDailyDate(date, "short")}</time>
+      </p>
       <h1 id="landing-daily-title">{theme.title}</h1>
       {state === "done"
-        ? <p className="lead">You’ve finished today’s challenge.{result ? <> You scored <b className="nowrap">{result.score}/{DAILY_MAX_SCORE}</b> in {formatTime(result.timeMs)}.</> : null}</p>
-        : <p className="lead">A new geography quiz every day. Ten questions on flags, capitals, outlines and maps, ten points each.</p>}
-      {result ? <ol className="marks landing-daily-grid" aria-label="Your rounds">
-        {result.marks.map((mark, index) => <li key={index} className={`is-${mark}`} aria-label={`Round ${index + 1}: ${MARK_LABELS[mark]}`} />)}
-      </ol> : null}
+        ? <>
+          <p className={result ? "sr-only" : "lead"}>You’ve finished today’s challenge.</p>
+          {result && <DailyScore result={result} />}
+        </>
+        : <p className="lead">{DAILY_COUNTRY_COUNT} questions on flags, capitals, outlines and maps. Up to {DAILY_POINTS_PER_ROUND} points each.</p>}
       <div className="hero-actions">
         {state === "done"
           ? <>
-            <button type="button" className="shell-btn shell-btn-primary btn-big" data-testid="button-daily-result" onClick={open}>See how you did</button>
-            {result ? <button type="button" className="shell-btn shell-btn-quiet btn-big" data-testid="button-daily-share" onClick={share}>{shareNote ?? "Share"}</button> : null}
-          </>
-          : <>
-            <button type="button" className="shell-btn shell-btn-primary btn-big" data-testid="button-daily-play" onClick={() => (shell.playDaily ? shell.playDaily() : open())}>
-              {state === "in-progress" ? `Continue · round ${daily.roundsPlayed + 1} of ${DAILY_COUNTRY_COUNT}` : "Play today’s ten"}
+            <button type="button" className="shell-btn shell-btn-primary" data-testid="button-daily-result" onClick={open}>
+              View results <Icon name="arrow-right" size={18} />
             </button>
-            {state === "new" ? <span className="note">About four minutes</span> : null}
-          </>}
+            {result && <button type="button" className="shell-btn shell-btn-quiet" data-testid="button-daily-share" onClick={share}>
+              <Icon name="share-2" size={16} /><span aria-live="polite">{shareNote ?? "Share"}</span>
+            </button>}
+          </>
+          : <button type="button" className="shell-btn shell-btn-primary" data-testid="button-daily-play" onClick={() => (shell.playDaily ? shell.playDaily() : open())}>
+            {state === "in-progress" ? `Continue · round ${daily.roundsPlayed + 1} of ${DAILY_COUNTRY_COUNT}` : "Play today’s challenge"}
+            <Icon name="arrow-right" size={18} />
+          </button>}
       </div>
       <p className="hero-foot note">
-        {daily.streak > 0 ? <><b data-testid="daily-streak">{days(daily.streak)} running</b>. </> : null}
-        Next in {untilNextDaily(clock)}.
+        {daily.streak > 0
+          ? <b data-testid="daily-streak"><Icon name="trophy" size={16} />{daily.streak} {daily.streak === 1 ? "day" : "days"} running</b>
+          : state === "new" && <span><Icon name="timer" size={16} />About 4 min</span>}
+        <span>Next in {untilNextDaily(clock)}</span>
       </p>
     </div>
   </section>;
@@ -306,40 +333,73 @@ function Friends({ shell }: LandingScreenOptions) {
 }
 
 /** The next groups to learn: those already started, furthest along first, then the suggested one. */
-function learnRows(storage?: Storage) {
-  const progress = readAcademyProgress(storage);
+function learnRows(progress: AcademyProgress) {
   const rows = LEARNING_GROUPS.map((group) => ({ group, done: groupCompletion(progress, group) }));
   const started = rows.filter(({ done }) => done.percent > 0 && done.percent < 100).sort((a, b) => b.done.percent - a.done.percent || a.group.order - b.group.order);
   const next = suggestNextGroup(progress);
   const rest = rows.filter((row) => row.done.percent === 0).sort((a, b) => Number(b.group === next) - Number(a.group === next) || a.group.order - b.group.order);
-  return [...started, ...rest, ...rows].slice(0, 3);
+  return [...started, ...rest, ...rows.filter((row) => row.done.percent === 100)].slice(0, 3);
 }
 
-function Known({ shell, storage, countryIndex }: LandingScreenOptions) {
-  const progress = useMemo(() => readAcademyProgress(storage), [storage]);
-  const rows = useMemo(() => learnRows(storage), [storage]);
-  const known = masteredCount(progress);
+function Known({ shell, storage, countryIndex, academyProgress, onOpenGroup }: LandingScreenOptions) {
+  const [progress, setProgress] = useState(() => academyProgress?.get() ?? readAcademyProgress(storage));
+  useEffect(() => {
+    if (!academyProgress) return;
+    setProgress(academyProgress.get());
+    return academyProgress.subscribe(setProgress);
+  }, [academyProgress]);
+  const rows = useMemo(() => learnRows(progress), [progress]);
+  const [preview, setPreview] = useState<LearningGroup | null>(null);
+  const knowledge = useMemo(() => Object.fromEntries(countryIndex.countries.flatMap(({ code }): [string, string][] => {
+    const colour = MASTERY_COLOURS[countryMastery(progress, code)];
+    return colour ? [[code, colour]] : [];
+  })), [progress, countryIndex]);
+  const known = useMemo(() => masteredCount(progress), [progress]);
   const total = countryIndex.countries.length;
+  const open = (group?: LearningGroup) => {
+    if (group && onOpenGroup) onOpenGroup(group.id);
+    else shell.openSection("learn");
+  };
   return <section className="home-known" aria-labelledby="landing-known-title">
     <MapPicture
       className="home-known-map"
-      label={`World map with the ${known} countries you know filled in`}
-      deps={[progress]}
-      show={(map) => {
-        map.set({ single: true, dots: false, base: Object.fromEntries(countryIndex.countries.flatMap(({ code }): [string, string][] => {
-          const level = countryMastery(progress, code);
-          return level === "new" ? [] : [[code, level === "mastered" ? MAP_COLOURS.right : MAP_COLOURS.part]];
-        })) });
-        map.whole({ now: true });
+      label={`Learning map. ${known} of ${total} countries mastered. Select a country to open its region.`}
+      deps={[rows, preview, knowledge]}
+      onPick={(code) => open(groupForCountry(code))}
+      nameOf={(code) => countryIndex.byCode.get(code)?.name ?? null}
+      show={(map, first) => {
+        const regions = preview ? [preview] : rows.map(({ group }) => group);
+        map.set({
+          single: true,
+          dots: preview?.countryCodes ?? Object.keys(knowledge),
+          pins: regions.flatMap((group) => {
+            const countryCode = group.countryCodes[0]!;
+            const at = map.labelPlace(countryCode);
+            return at ? [{ at, countryCode }] : [];
+          }),
+          fills: Object.fromEntries((preview?.countryCodes ?? []).map((code) => [code, MAP_COLOURS.ask])),
+          base: knowledge,
+        });
+        if (first) map.whole({ now: true });
       }}
     />
-    <div className="home-words">
-      <h2 id="landing-known-title">You know {known} of {total} countries</h2>
-      <p>Learn a country’s flag, capital, outline and place, and it fills in on your map.</p>
-      <ul className="next">{rows.map(({ group, done }) => <li key={group.id}>
-        <button type="button" className="learn-r" onClick={() => shell.openSection("learn")}><b>{group.title}</b><small>{done.percent}%</small><Icon name="arrow-right" /></button>
+    <div className="home-lessons">
+      <h2 id="landing-known-title">Learn by region</h2>
+      <p>{known > 0 ? `${known} of ${total} countries mastered` : "Practise flags, capitals, outlines and locations."}</p>
+      <ul>{rows.map(({ group, done }) => <li key={group.id}>
+        <button type="button" className="learn-r" onClick={() => open(group)}
+          onPointerEnter={() => setPreview(group)} onPointerLeave={() => setPreview(null)}
+          onFocus={() => setPreview(group)} onBlur={() => setPreview(null)}>
+          <span className="region-flags" aria-hidden="true">{group.countryCodes.slice(0, 3).map((code) =>
+            <img key={code} alt="" src={countryIndex.byCode.get(code)?.flagSrc} loading="lazy" />
+          )}</span>
+          <span><b>{group.title}</b><small>{done.total} countries{done.started && ` · ${done.percent}% complete`}</small></span>
+          <Icon name="chevron-down" size={18} />
+        </button>
       </li>)}</ul>
-      <button type="button" className="shell-btn shell-btn-quiet" data-testid="button-academy" onClick={() => shell.openSection("learn")}>Open your map</button>
+      <button type="button" className="home-all-regions" data-testid="button-academy" onClick={() => open()}>
+        All {LEARNING_GROUPS.length} regions <Icon name="arrow-right" size={18} />
+      </button>
     </div>
   </section>;
 }

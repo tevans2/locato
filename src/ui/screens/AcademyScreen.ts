@@ -10,6 +10,7 @@ import {
   groupCompletion,
   groupForCountry,
   LEARNING_GROUPS,
+  PLACEMENT_LENGTH,
   skipPlacement,
   studyStreak,
   resumeGroup,
@@ -18,13 +19,16 @@ import {
   type AcademyProgress,
 } from "../../core/academy";
 import type { Continent, CountryCode, CountryIndex } from "../../core/countries";
+import { allCountryProfiles } from "../../core/countries/profiles";
 import type { WorldCountryFeature } from "../../core/map";
 import { el } from "../dom/createElement";
 import { shellIcon } from "../shell/icons";
 import { createSiteHeader, markShellScreen, type SiteHeaderHandle } from "../shell";
 import { createMasteryMap } from "../components/academy/MasteryMap";
-import { groupCard, masteryDots } from "../components/academy/hubCards";
+import { groupCard, regionFlags } from "../components/academy/hubCards";
 import { groupPanel } from "../components/academy/hubGroupPanel";
+import { createProfileSearch } from "../components/academy/profileSearch";
+import "../../styles/country-search.css";
 import "../../styles/academy.css";
 
 export interface AcademyScreenOptions {
@@ -41,7 +45,7 @@ export interface AcademyScreenOptions {
   readonly onStartLesson: (lessonId: string) => void;
   readonly onStartPlacement: () => void;
   readonly onOpenCountry: (code: string) => void;
-  /** The heading's "Atlas →" link (the index of every country). */
+  /** The map toolbar's link to the index of every country. */
   readonly onOpenAtlas?: () => void;
   /** Called when the open group changes so the URL can follow (replaces, not pushes). */
   readonly onGroupChange: (groupId: string | null) => void;
@@ -76,14 +80,42 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
     onSelectCountry: (code) => selectCountry(code, map.element),
   });
 
-  // ---------- Header ----------
-  // Shared SiteHeader (Learn) + the page title with a small link to the Atlas.
-  const siteHeader: SiteHeaderHandle | null = options.shell ? createSiteHeader(options.shell, { section: "learn" }) : null;
-  const title = el("h1", { className: "academy-title" });
+  // Keep the finder available while a group is open, so a second lookup can jump straight there.
+  const search = createProfileSearch({
+    profiles: allCountryProfiles(),
+    countryIndex,
+    placeholder: "Country or capital",
+    label: "Find a country on the map",
+    onSelect: (code) => selectCountry(code, search.input),
+    maxResults: 5,
+  });
+  search.element.classList.add("academy-search");
+  search.input.classList.add("academy-search-input");
+  search.element.prepend(shellIcon("map-pin", 18, 2));
+  const toolbar = el("div", {
+    className: "academy-map-toolbar",
+    children: [
+      search.element,
+      ...(options.onOpenAtlas ? [el("button", {
+        className: "academy-atlas-link",
+        attrs: { type: "button", "aria-label": "Country atlas" },
+        children: [shellIcon("book-open", 18), document.createTextNode("Atlas")],
+        on: { click: options.onOpenAtlas },
+      })] : []),
+    ],
+  });
 
-  // ---------- Continents and the country finder ----------
+  const siteHeader: SiteHeaderHandle | null = options.shell ? createSiteHeader(options.shell, { section: "learn" }) : null;
+
   // Choosing a continent moves the map there and shortens the list to it.
+  const filterLabel = el("span", { text: "All continents" });
+  const filterButton = el("summary", { children: [shellIcon("globe", 16), filterLabel, shellIcon("chevron-down", 16, 2)] });
   const chips = el("div", { className: "academy-chips", attrs: { role: "group", "aria-label": "Zoom the map to a continent" } });
+  const filter = el("details", { className: "academy-filter", children: [filterButton, chips] });
+  const regionCount = el("h2", { attrs: { id: "academy-trail-title" } });
+  filter.addEventListener("toggle", () => {
+    if (filter.open) chips.scrollIntoView?.({ block: "nearest" });
+  });
   function renderChips(progress: AcademyProgress): void {
     const tiles = ([null, ...TRAIL_CONTINENTS] as (Continent | null)[]).map((continent) => {
       const summaries = (continent ? [continent] : TRAIL_CONTINENTS).map((key) => continentSummary(progress, key));
@@ -97,44 +129,18 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
         attrs: {
           type: "button",
           "aria-pressed": String(continent === continentFilter),
-          "aria-label": `${continent ?? "Whole world"}: ${cleared} of ${stops} stops cleared, ${percent}%`,
+          "aria-label": `${continent ?? "All continents"}: ${cleared} of ${stops} regions cleared, ${percent}%`,
         },
-        text: continent ?? "World",
+        children: [
+          document.createTextNode(continent ?? "All continents"),
+          el("small", { text: `${cleared} / ${stops}` }),
+          shellIcon("check", 16, 2.4),
+        ],
         on: { click: () => setContinent(continent) },
       });
     });
     chips.replaceChildren(...tiles);
   }
-
-  const datalistId = "academy-country-options";
-  const namesToCodes = new Map<string, CountryCode>();
-  const datalist = el("datalist", {
-    attrs: { id: datalistId },
-    children: ACADEMY_COUNTRY_CODES.map((code) => countryIndex.byCode.get(code))
-      .filter((country) => country !== undefined)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((country) => {
-        namesToCodes.set(country.name.toLowerCase(), country.code);
-        return el("option", { attrs: { value: country.name } });
-      }),
-  });
-  const searchInput = el("input", {
-    className: "academy-search-input",
-    attrs: { type: "search", list: datalistId, placeholder: "Look up a country", "aria-label": "Find a country on the map", autocomplete: "off", spellcheck: "false" },
-  });
-  function trySearch(): boolean {
-    const code = namesToCodes.get(searchInput.value.trim().toLowerCase());
-    if (!code) return false;
-    searchInput.value = "";
-    searchInput.blur();
-    selectCountry(code, searchInput);
-    return true;
-  }
-  searchInput.addEventListener("change", () => void trySearch());
-  searchInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && trySearch()) event.preventDefault();
-  });
-  const search = el("label", { className: "academy-search", children: [searchInput, datalist] });
 
   // ---------- Side column: where you are, then every group, or the one that's open ----------
   const summaryHost = el("div", { className: "academy-summary" });
@@ -142,7 +148,6 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
   const browse = el("div", {
     className: "academy-browse",
     children: [
-      title,
       summaryHost,
       el("section", {
         className: "academy-trail",
@@ -150,13 +155,8 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
         children: [
           el("div", {
             className: "academy-trail-head",
-            children: [
-              el("h2", { attrs: { id: "academy-trail-title" }, text: `${LEARNING_GROUPS.length} regions` }),
-              ...(options.onOpenAtlas ? [el("button", { className: "text-link academy-atlas-link", attrs: { type: "button" }, text: "Every country, A to Z", on: { click: () => options.onOpenAtlas?.() } })] : []),
-            ],
+            children: [regionCount, filter],
           }),
-          search,
-          chips,
           trailHost,
         ],
       }),
@@ -164,7 +164,7 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
   });
   const panelHost = el("div", { className: "academy-panel-host" });
   const side = el("aside", { className: "academy-side", attrs: { "aria-label": "Your progress" }, children: [browse, panelHost] });
-  const hero = el("main", { className: "academy-main", children: [el("div", { className: "academy-map-stage", children: [map.element] }), side] });
+  const hero = el("main", { className: "academy-main", children: [el("div", { className: "academy-map-stage", children: [map.element, toolbar] }), side] });
 
   const element = el("section", {
     className: "academy-screen",
@@ -172,6 +172,11 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
     children: [...(siteHeader ? [siteHeader.element] : []), hero],
   });
   if (siteHeader) markShellScreen(element, "site");
+  function dismissFilter(event: Event): void {
+    if (filter.open && event.target instanceof Node && !filter.contains(event.target)) filter.open = false;
+  }
+  element.addEventListener("pointerdown", dismissFilter);
+  element.addEventListener("focusin", dismissFilter);
 
   // ---------- Rendering ----------
   function rankCard(progress: AcademyProgress): HTMLElement {
@@ -183,7 +188,18 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
       className: "academy-rank",
       attrs: { "aria-label": "Your rank" },
       children: [
-        el("p", { className: "academy-rank-name", children: [el("strong", { className: "academy-rank-title", text: status.level.title }), el("span", { text: status.next ? `${plural(toNext, "more country", "more countries")} to ${status.next.title}` : "The top rank" })] }),
+        el("h1", { className: "academy-title", text: "Learn the world" }),
+        el("p", {
+          className: "academy-mastery",
+          children: [el("strong", { text: `${status.mastered} of ${totalCountries}` }), document.createTextNode(" countries mastered")],
+        }),
+        el("div", {
+          className: "academy-rank-name",
+          children: [
+            el("strong", { className: "academy-rank-title", children: [shellIcon("compass", 18, 2), document.createTextNode(status.level.title)] }),
+            el("span", { text: status.next ? `${plural(toNext, "more country", "more countries")} to ${status.next.title}` : "Top rank reached" }),
+          ],
+        }),
         el("div", {
           className: "academy-rank-bar",
           attrs: {
@@ -195,7 +211,7 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
             style: `--v:${status.progressToNext.toFixed(3)}`,
           },
         }),
-        ...(streak > 0 ? [el("p", { className: "academy-streak", text: `Learning ${plural(streak, "day")} running` })] : []),
+        ...(streak > 0 ? [el("p", { className: "academy-streak", children: [shellIcon("calendar-days", 16), document.createTextNode(`Learning ${plural(streak, "day")} running`)] })] : []),
       ],
     });
   }
@@ -207,7 +223,8 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
       className: "academy-review-button",
       attrs: { type: "button", "aria-label": `Review due: ${plural(due, "card")}` },
       children: [
-        el("span", { className: "academy-review-text", children: [el("strong", { text: "Review due" }), el("span", { children: [el("span", { className: "academy-review-count", text: String(due) }), el("span", { text: ` ${due === 1 ? "card" : "cards"} to go over again` })] })] }),
+        shellIcon("rotate-ccw", 18, 2),
+        el("strong", { children: [document.createTextNode("Review "), el("span", { className: "academy-review-count", text: String(due) }), document.createTextNode(due === 1 ? " card" : " cards")] }),
         shellIcon("arrow-right", 20, 2),
       ],
       on: { click: () => options.onStartLesson("review") },
@@ -215,23 +232,32 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
   }
 
   function welcomeCard(): HTMLElement {
+    const passport = el("span", {
+      className: "academy-passport",
+      attrs: { "aria-hidden": "true" },
+      children: [
+        el("span", { className: "academy-ticket", children: [shellIcon("plane", 14, 2)] }),
+        el("span", { className: "academy-cover", children: [shellIcon("globe", 26, 1.4)] }),
+      ],
+    });
     return el("section", {
       className: "academy-welcome",
       attrs: { "aria-labelledby": "academy-welcome-title" },
       children: [
-        el("h2", { attrs: { id: "academy-welcome-title" }, text: "Find your starting point" }),
-        el("p", { text: "Twenty quick questions, and what you already know is filled in on the map." }),
+        passport,
+        el("h2", { attrs: { id: "academy-welcome-title" }, text: "Find your level" }),
+        el("p", { text: `Answer ${PLACEMENT_LENGTH} questions to fill in the places you already know.` }),
         el("div", {
           className: "academy-welcome-actions",
           children: [
             el("button", {
               className: "primary-action academy-find-level",
               attrs: { type: "button" },
-              text: "Find your level",
+              children: [document.createTextNode("Take the quiz"), shellIcon("arrow-right", 17, 2)],
               on: { click: () => options.onStartPlacement() },
             }),
             el("button", {
-              className: "secondary-action academy-from-scratch",
+              className: "ghost-action academy-from-scratch",
               attrs: { type: "button" },
               text: "Start from scratch",
               on: { click: startFromScratch },
@@ -258,17 +284,17 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
       className: "academy-continue",
       attrs: { "aria-labelledby": "academy-continue-title" },
       children: [
-        el("p", { className: "academy-continue-when", text: resume ? "Carry on with" : "Up next" }),
+        regionFlags(next, countryIndex),
+        el("p", { className: "academy-continue-when", text: resume ? "Continue learning" : "Up next" }),
         el("h2", { attrs: { id: "academy-continue-title" }, text: next.title }),
-        masteryDots(next, progress),
         el("div", {
           className: "academy-continue-actions",
           children: [
-            el("button", { className: "primary-action academy-continue-start", attrs: { type: "button" }, text: resume ? "Continue lesson" : "Start lesson", on: { click: () => options.onStartLesson(next.id) } }),
+            el("button", { className: "primary-action academy-continue-start", attrs: { type: "button" }, children: [document.createTextNode(resume ? "Resume lesson" : "Start lesson"), shellIcon("arrow-right", 17, 2)], on: { click: () => options.onStartLesson(next.id) } }),
             el("button", {
-              className: "secondary-action",
+              className: "ghost-action",
               attrs: { type: "button", "data-group-id": next.id },
-              text: "See its countries",
+              text: "View countries",
               on: { click: (event) => openGroup(next.id, { returnFocus: event.currentTarget as HTMLElement }) },
             }),
           ],
@@ -280,8 +306,6 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
   function renderSummary(progress: AcademyProgress): void {
     const firstRun = progress.placementCompletedAt === null;
     const review = reviewButton(progress);
-    const { mastered } = academyLevel(progress);
-    title.textContent = mastered === 0 ? `Learn all ${totalCountries} countries` : `You've mastered ${mastered} of ${totalCountries}`;
     summaryHost.replaceChildren(rankCard(progress), ...(review ? [review] : []), firstRun ? welcomeCard() : continueCard(progress));
     element.classList.toggle("is-first-run", firstRun);
   }
@@ -289,6 +313,7 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
   function renderTrail(progress: AcademyProgress): void {
     const focusedGroup = document.activeElement instanceof HTMLElement && trailHost.contains(document.activeElement) ? document.activeElement.dataset.groupId : undefined;
     const nextId = suggestNextGroup(progress)?.id ?? null;
+    regionCount.textContent = plural(LEARNING_GROUPS.filter((group) => !continentFilter || group.continent === continentFilter).length, "region");
     trailHost.replaceChildren(
       ...TRAIL_CONTINENTS.filter((continent) => continentFilter === null || continent === continentFilter).map((continent) => {
         const summary = continentSummary(progress, continent);
@@ -310,7 +335,7 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
               children: groups.map((group) =>
                 groupCard({
                   group,
-                  progress,
+                  countryIndex,
                   summary: groupCompletion(progress, group),
                   isNext: group.id === nextId,
                   isOpen: group.id === openGroupId,
@@ -360,14 +385,18 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
   // ---------- Actions ----------
   let returnFocusTo: HTMLElement | null = null;
 
-  /** Where the list was when a group was opened from it. */
+  /** The sidebar scrolls on desktop, the whole page on a phone. */
   let listScroll = 0;
+  let pageScroll = 0;
 
   function openGroup(groupId: string, openOptions: { readonly initial?: boolean; readonly fromMap?: boolean; readonly returnFocus?: HTMLElement | null } = {}): void {
     const group = findGroup(groupId);
     if (!group) return;
     const changed = openGroupId !== group.id;
-    if (!openGroupId) listScroll = side.scrollTop;
+    if (!openGroupId) {
+      listScroll = side.scrollTop;
+      pageScroll = element.scrollTop;
+    }
     openGroupId = group.id;
     if (!openOptions.fromMap) pickedCode = null;
     if (openOptions.returnFocus !== undefined) returnFocusTo = openOptions.returnFocus;
@@ -407,6 +436,7 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
     renderPanel(progress);
     renderTrail(progress);
     side.scrollTop = listScroll;
+    element.scrollTop = pageScroll;
     options.onGroupChange(null);
     const target = returnFocusTo?.isConnected ? returnFocusTo : trailHost.querySelector<HTMLElement>(`.academy-group-open[data-group-id="${closedId}"]`);
     returnFocusTo = null;
@@ -423,6 +453,9 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
 
   function setContinent(continent: Continent | null): void {
     continentFilter = continent;
+    filterLabel.textContent = continent ?? "All continents";
+    filter.open = false;
+    filterButton.focus({ preventScroll: true });
     chips.querySelectorAll("button").forEach((button, index) => button.setAttribute("aria-pressed", String(index === (continent ? TRAIL_CONTINENTS.indexOf(continent) + 1 : 0))));
     if (openGroupId) {
       const group = findGroup(openGroupId);
@@ -438,6 +471,12 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
   }
 
   function onKeyDown(event: KeyboardEvent): void {
+    if (event.key === "Escape" && filter.open) {
+      event.preventDefault();
+      filter.open = false;
+      filterButton.focus();
+      return;
+    }
     if (event.key === "Escape" && openGroupId && !(event.target instanceof HTMLInputElement)) {
       event.preventDefault();
       closeGroup();
@@ -458,6 +497,9 @@ export function createAcademyScreen(options: AcademyScreenOptions): Screen {
     element,
     destroy: () => {
       unsubscribe();
+      search.destroy();
+      element.removeEventListener("pointerdown", dismissFilter);
+      element.removeEventListener("focusin", dismissFilter);
       element.removeEventListener("keydown", onKeyDown);
       map.destroy();
       siteHeader?.destroy();

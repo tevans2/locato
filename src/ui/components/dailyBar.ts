@@ -5,6 +5,8 @@ import { createFocusBar, type FocusBarHandle } from "../shell/FocusBar";
 export interface DailyBarOptions {
   /** The day's theme. */
   readonly title: string;
+  /** Optional live value alongside the round number, e.g. the route's remaining points. */
+  readonly roundDetail?: HTMLElement;
   /** Replaying the rounds that lost points: nothing is scored. */
   readonly practice?: boolean;
   readonly onClose: () => void;
@@ -34,7 +36,9 @@ export function createDailyBar(options: DailyBarOptions): DailyBarHandle {
     onClose: options.onClose,
     closeLabel: options.practice ? "Back to daily result" : "Leave the daily challenge (progress is saved)",
     title: options.title,
-    detail: label,
+    detail: options.roundDetail
+      ? el("div", { className: "daily-round-info", children: [label, options.roundDetail] })
+      : label,
     progress: marks,
     ...(options.practice ? {} : { trailing: score }),
   });

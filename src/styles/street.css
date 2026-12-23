@@ -12,13 +12,26 @@
 .streetview-missing-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .is-unconfigured .play-layout { grid-template-columns: 1fr; }
 .streetview-country-screen .play-layout { padding-bottom: 24px; }
-/* The picture over the whole screen. The card goes on the right: Google's name is bottom left. */
+/* Keep Street View navigation and attribution clear at the bottom of the picture. */
 .is-streetview-fullscreen .play-layout { display: block; padding: 0; overflow: hidden; }
 .is-streetview-fullscreen .streetview-stage { position: absolute; inset: 0; border-radius: 0; }
-.is-streetview-fullscreen .answer-panel { position: absolute; z-index: 2; top: 24px; right: 24px; display: block; width: 380px; padding: 24px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
-.is-streetview-fullscreen .panel-top { padding-bottom: 16px; }
+.is-streetview-fullscreen .answer-panel {
+  position: absolute; z-index: 2; inset: 16px 0 auto; margin-inline: auto;
+  width: min(368px, 100% - 20px); max-height: calc(100% - 48px); overflow-y: auto;
+  grid-template: auto auto / minmax(0, 1fr) auto; align-items: center;
+  padding: 8px; border-radius: 14px; background: var(--plate); box-shadow: var(--map-shadow);
+}
+.is-streetview-fullscreen :is(.panel-top, .panel-rest) { display: contents; }
+.is-streetview-fullscreen .panel-title { grid-area: 1 / 1; padding-left: 6px; }
+.is-streetview-fullscreen .panel-title h1 { font-size: 18px; }
+.is-streetview-fullscreen .round-line { grid-area: 2 / 1; color: var(--soft); font-size: 14px; margin: 0 6px 6px; white-space: normal; }
+.is-streetview-fullscreen .round-tools { grid-area: 1 / 2 / 3; justify-content: end; gap: 0; }
+.is-streetview-fullscreen .round-tools button { padding: 0 6px; font-size: 14px; min-height: 36px; }
 .is-streetview-fullscreen .streetview-rules { display: none; }
-.is-streetview-fullscreen .input-row { background: var(--tint); }
+.is-streetview-fullscreen .answer-panel :is(form, .next-action, .round-about-slot, .feedback) { grid-area: auto / 1 / auto / -1; }
+.is-streetview-fullscreen .feedback:not(:empty) { font-size: 14px; margin-inline: 6px; }
+.is-streetview-fullscreen .next-action { min-height: 42px; order: 1; margin-top: 8px; }
+.is-streetview-fullscreen .round-about-slot:empty { display: none; }
 
 .private-street-image { width: 100%; height: 100%; object-fit: cover; }
 .private-street-controls { position: absolute; left: 50%; bottom: 24px; display: flex; translate: -50% 0; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); overflow: hidden; }
@@ -63,8 +76,7 @@
 
 @media (max-width: 799px), (max-width: 999px) and (orientation: portrait) {
   .streetview-stage { margin-inline: calc(-1 * var(--edge)); border-radius: 0; }
-  .is-streetview-fullscreen .answer-panel { top: 12px; right: 12px; left: 12px; width: auto; padding: 14px; }
-  .is-streetview-fullscreen .panel-title h1 { font-size: 18px; }
+  .is-streetview-fullscreen .answer-panel { top: 10px; }
   .geo-map-panel, [data-map-size="expanded"] .geo-map-panel { left: 12px; right: 12px; bottom: 32px; width: auto; height: min(62%, 480px); }
   .geo-open-map { right: 60px; bottom: 32px; }
   .geo-bottom-tools { left: 12px; bottom: 32px; }

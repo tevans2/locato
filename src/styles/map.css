@@ -6,7 +6,7 @@
 .world-map-canvas.is-held { cursor: grabbing; }
 .world-map.is-still .world-map-canvas { touch-action: auto; cursor: default; }
 .world-map.is-still.is-pickable .world-map-canvas.is-over { cursor: pointer; }
-.world-map.is-aim .world-map-canvas:is(*, .is-over, .is-held) { cursor: crosshair; }
+.world-map.is-aim, .world-map.is-aim .world-map-canvas:is(*, .is-over, .is-held) { cursor: crosshair; }
 .map-controls { position: absolute; right: 24px; bottom: 24px; display: flex; overflow: hidden; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
 .world-map.is-still .map-controls { display: none; }
 .map-control { display: grid; place-items: center; width: 44px; height: 44px; transition: background var(--fast); }

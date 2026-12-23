@@ -169,6 +169,18 @@ describe("Academy hub", () => {
     expect(ui.q(".academy-country-list li.is-picked .academy-country-row")?.dataset.country).toBe("FR");
   });
 
+  it("looks up capitals and opens the corresponding country in its region", () => {
+    const ui = setup(emptyProgress());
+    const input = ui.q<HTMLInputElement>(".academy-search-input")!;
+    input.value = "Paris";
+    input.dispatchEvent(new Event("input"));
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+    expect(ui.onGroupChange).toHaveBeenLastCalledWith("europe-big-names");
+    expect(ui.q(".academy-country-list li.is-picked .academy-country-row")?.dataset.country).toBe("FR");
+  });
+
   it("filters the trail by continent", () => {
     const ui = setup(emptyProgress());
     expect(ui.root.querySelectorAll(".academy-leg").length).toBe(6);

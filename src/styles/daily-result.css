@@ -10,12 +10,13 @@
 .daily-scoring p + p { margin-top: 12px; }
 
 .hero.finish { min-height: max(560px, calc(100dvh - 292px)); }
-.finish .daily-result-theme { font-size: 22px; }
+.hero.finish .daily-result-theme { font-size: 30px; }
 .finish .daily-result-score { display: flex; align-items: baseline; gap: 12px; margin: 8px 0 0 -4px; }
-.daily-result-score strong { font-size: 96px; line-height: .9; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.daily-result-score span { font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
+.daily-result-score strong { font-size: 72px; line-height: .9; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.daily-result-score span { color: var(--soft); font-size: 20px; font-weight: 500; letter-spacing: -.01em; }
 .daily-result-rank { margin-top: 4px; font-size: 18px; }
 .finish .hero-actions { margin-top: 20px; }
+.finish .hero-actions .shell-btn { flex: 1 1 auto; }
 
 .daily-recap { padding: 24px var(--side) 32px; background: var(--plate); box-shadow: 0 -1px 0 var(--hair); }
 .daily-recap-list { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 32px 16px; }

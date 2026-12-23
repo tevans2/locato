@@ -19,6 +19,7 @@ import type { AuthControls } from "../components/AuthPanel";
 import { createDailyBar } from "../components/dailyBar";
 import { createRoundAbout, nameInSentence } from "../components/roundAbout";
 import { createFlagPoolSelector } from "../dom/flagPoolSelector";
+import { createGuessSubmit, createMapFold } from "../components/mapQuestion";
 import { el } from "../dom/createElement";
 import { createAtlasView, setAtlasOpen, updateAtlasView, type AtlasView } from "../dom/renderAtlas";
 import { appendFeedbackAction, createFeedbackView, hideFeedback, showFeedback, type FeedbackView } from "../dom/renderFeedback";
@@ -180,12 +181,13 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     attrs: { id: "guess-input", name: "guess", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", inputmode: "text", enterkeyhint: "done", placeholder: "Type a country…" },
   });
   const guessLabel = el("label", { text: "Your guess", attrs: { for: "guess-input" } });
+  const fold = createMapFold();
   const panelHeading = el("h1", { text: "Name the country" });
   /** Above the question: which one this is, what it is worth, or how it went. */
   const roundLine = el("p", { className: "round-line" });
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const mod = isMac ? "⌘" : "Ctrl";
-  const submitButton = el("button", { className: "primary-action guess-submit-action", text: "Guess", attrs: { type: "submit" } });
+  const submitButton = createGuessSubmit();
   const hintButton = el("button", { className: "secondary-action hint-action", text: "Hint", attrs: { type: "button", "aria-label": "Get a hint" } });
   const skipButton = el("button", { className: "ghost-action pass-action", text: "Pass", attrs: { type: "button", "aria-label": "Reveal this answer" } });
   hintButton.title = `${mod} H`;
@@ -616,6 +618,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     if (dailyMap) dailyMap.element.classList.toggle("is-click-country-mode", content?.kind === "map-click" && state.status === "playing" && !held);
     const onMap = (isCapitalRecallMode && capitalRecallMap !== null) || (Boolean(dailyMap) && (content?.kind === "map-click" || content?.kind === "map-highlight"));
     // On a map, the map is the screen and the question is a card on it.
+    if (!onMap || held) fold.expand();
     element.classList.toggle("is-on-map", onMap);
     element.classList.toggle("is-round-over", held !== null);
     // "Find Sweden" is answered by clicking the map only: no text field.
@@ -995,7 +998,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
             className: "answer-panel",
             attrs: { "data-map-card": "" },
             children: [
-              el("div", { className: "panel-top", children: [roundLine, el("div", { className: "panel-title", children: [panelHeading, freePlayToggle] })] }),
+              el("div", { className: "panel-top", children: [roundLine, el("div", { className: "panel-title", children: [panelHeading, freePlayToggle, fold.button] })] }),
               form,
               nextButton,
               el("div", {

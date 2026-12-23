@@ -29,6 +29,7 @@
   --r: 8px;
   --r-in: 5px;
   --ring: 0 0 0 2px var(--ink);
+  --map-shadow: 0 2px 5px #0d2b330d, 0 6px 22px #0d2b331a;
   --edge-line: 0 0 0 1.5px var(--ink);
   --ease: cubic-bezier(.22, 1, .36, 1);
   --fast: .16s;

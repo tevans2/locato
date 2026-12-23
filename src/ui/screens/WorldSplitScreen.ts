@@ -18,16 +18,14 @@ import {
 import {
   MAP_VIEWBOX_HEIGHT,
   MAP_VIEWBOX_WIDTH,
-  projectWorldMapPosition,
   type ProjectedPoint,
   type WorldCountryFeature,
-  type WorldMapPolygon,
-  type WorldMapPosition,
 } from "../../core/map";
 import type { GameModeId } from "../../core/gameModes";
 import { WORLD_SPLIT_ATTEMPT_ROUNDS } from "../../core/leaderboards";
 import type { Screen } from "../../app/router";
 import { el } from "../dom/createElement";
+import { worldMapPath } from "../dom/worldMapPath";
 import { createResultsStage, createRunList, formatNumber, insertIntoResults, shareSquare, shellOrFallback } from "./practiceRun";
 import { createBestBar, createRankedResults, readSingleBest, submitRankedAttempt, type PostRankedAttempt } from "./rankedAttempt";
 import type { RankedSession } from "./RankedSession";
@@ -58,22 +56,6 @@ function createSvgElement<K extends keyof SVGElementTagNameMap>(tagName: K): SVG
   return document.createElementNS(SVG_NS, tagName);
 }
 
-function formatPoint(point: WorldMapPosition): string {
-  const [x, y] = projectWorldMapPosition(point);
-  return `${x.toFixed(3)} ${y.toFixed(3)}`;
-}
-
-function polygonToPath(polygon: WorldMapPolygon): string {
-  return polygon
-    .map((ring) => ring.map((point, index) => `${index === 0 ? "M" : "L"} ${formatPoint(point)}`).join(" ") + " Z")
-    .join(" ");
-}
-
-function geometryToPath(feature: WorldCountryFeature): string {
-  if (feature.geometry.type === "Polygon") return polygonToPath(feature.geometry.coordinates);
-  return feature.geometry.coordinates.map(polygonToPath).join(" ");
-}
-
 function pointerToMap(svg: SVGSVGElement, clientX: number, clientY: number): ProjectedPoint {
   // The map keeps its shape inside the screen, so points go by its own scale, not the element's size.
   const matrix = svg.getScreenCTM?.();
@@ -86,10 +68,10 @@ function pointerToMap(svg: SVGSVGElement, clientX: number, clientY: number): Pro
 function feedbackForScore(score: number): string {
   if (score === WORLD_SPLIT_MAX_ROUND_SCORE) return "Perfect split";
   if (score >= 96) return "Almost perfectly balanced";
-  if (score >= 85) return "Excellent geographic instinct";
+  if (score >= 85) return "Close to half";
   if (score >= 65) return "Nicely judged";
   if (score >= 40) return "Not far off";
-  return "The population is more uneven than the map looks";
+  return "Uneven split";
 }
 
 export function createWorldSplitScreen(options: WorldSplitScreenOptions, services: WorldSplitScreenServices = {}): Screen {
@@ -120,7 +102,7 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
   for (const feature of options.worldCountryFeatures) {
     const path = createSvgElement("path");
     path.classList.add("worldsplit-country");
-    path.setAttribute("d", geometryToPath(feature));
+    path.setAttribute("d", worldMapPath(feature));
     path.dataset.code = feature.code;
     const title = createSvgElement("title");
     title.textContent = feature.name;
@@ -140,14 +122,10 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
   endHandle.setAttribute("r", "7");
   svg.append(splitStroke, startHandle, endHandle);
 
-  const mapHint = el("div", {
-    className: "worldsplit-map-hint",
-    children: [el("strong", { text: "Draw a line across the map" }), el("span", { text: `${window.matchMedia?.("(pointer: coarse)").matches ? "Drag a finger" : "Click and drag"}. It carries on past both ends.` })],
-  });
-  const mapShell = el("div", { className: "worldsplit-map-shell", children: [svg, mapHint] });
+  const mapShell = el("div", { className: "worldsplit-map-shell", children: [svg] });
 
   const roundTitle = el("h1");
-  const roundDetail = el("p", { className: "round-more worldsplit-round-detail" });
+  const roundDetail = el("p", { className: "worldsplit-round-detail" });
   const progressLabel = el("span", { className: "worldsplit-progress-label" });
   const scoreLabel = el("strong", { className: "worldsplit-running-score", text: "0 pts" });
   const statusText = el("p", { className: "worldsplit-status", attrs: { role: "status" } });
@@ -170,10 +148,13 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
     ],
   });
 
-  const rotateLeftButton = el("button", { className: "secondary-action worldsplit-adjust-button", text: "↺", attrs: { type: "button", "aria-label": "Rotate line five degrees anticlockwise" } });
-  const rotateRightButton = el("button", { className: "secondary-action worldsplit-adjust-button", text: "↻", attrs: { type: "button", "aria-label": "Rotate line five degrees clockwise" } });
-  const shiftBackButton = el("button", { className: "secondary-action worldsplit-adjust-button", text: "←", attrs: { type: "button", "aria-label": "Shift line toward side B" } });
-  const shiftForwardButton = el("button", { className: "secondary-action worldsplit-adjust-button", text: "→", attrs: { type: "button", "aria-label": "Shift line toward side A" } });
+  function adjustment(label: string, icon: "rotate-ccw" | "arrow-left" | "arrow-right"): HTMLButtonElement {
+    return el("button", { className: "worldsplit-adjust-button", attrs: { type: "button", "aria-label": label, title: label }, children: [shellIcon(icon, 18, 2)] });
+  }
+  const rotateLeftButton = adjustment("Rotate line five degrees anticlockwise", "rotate-ccw");
+  const rotateRightButton = adjustment("Rotate line five degrees clockwise", "rotate-ccw");
+  const shiftBackButton = adjustment("Shift line toward side B", "arrow-left");
+  const shiftForwardButton = adjustment("Shift line toward side A", "arrow-right");
   const resetLineButton = el("button", { className: "ghost-action worldsplit-reset-line", text: "Clear line", attrs: { type: "button" } });
   const adjustControls = el("div", {
     className: "worldsplit-adjustments",
@@ -181,7 +162,6 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
       // Labelled rows: the arrows alone didn't say what they adjust.
       el("div", { className: "worldsplit-adjust-row", children: [el("span", { className: "worldsplit-adjust-label", text: "Rotate" }), rotateLeftButton, rotateRightButton] }),
       el("div", { className: "worldsplit-adjust-row", children: [el("span", { className: "worldsplit-adjust-label", text: "Slide" }), shiftBackButton, shiftForwardButton] }),
-      resetLineButton,
     ],
   });
 
@@ -190,7 +170,7 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
   const nextButton = el("button", { className: "primary-action next-action worldsplit-primary", attrs: { type: "button" } });
   nextButton.hidden = true;
 
-  const resultCallout = el("div", { className: "worldsplit-result-callout" });
+  const resultCallout = el("div", { className: "worldsplit-result-callout", attrs: { role: "status" } });
   resultCallout.hidden = true;
 
   const panel = el("aside", {
@@ -198,10 +178,10 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
     children: [
       el("div", {
         className: "worldsplit-question",
-        children: [el("p", { className: "round-line worldsplit-progress", children: [progressLabel, scoreLabel] }), roundTitle, roundDetail],
+        children: [roundTitle, roundDetail, statusText, resultCallout],
       }),
       el("div", { className: "worldsplit-line-tools", children: [adjustControls, sideCards] }),
-      el("div", { className: "worldsplit-panel-actions", children: [statusText, resultCallout, lockButton, nextButton] }),
+      el("div", { className: "worldsplit-panel-actions", children: [resetLineButton, lockButton, nextButton] }),
     ],
   });
 
@@ -237,7 +217,6 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
     endHandle.classList.toggle("is-hidden", !hasLine);
     lockButton.disabled = !hasLine || submittedResult !== null || finished;
     resetLineButton.disabled = !hasLine || submittedResult !== null || finished;
-    mapHint.classList.toggle("is-hidden", hasLine || submittedResult !== null || finished);
 
     if (hasLine && line) {
       const [extendedStart, extendedEnd] = extendSplitLineToMap(line);
@@ -251,11 +230,8 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
       startHandle.setAttribute("cy", line[0][1].toFixed(3));
       endHandle.setAttribute("cx", line[1][0].toFixed(3));
       endHandle.setAttribute("cy", line[1][1].toFixed(3));
-      if (!submittedResult) statusText.textContent = "Move it until both sides feel equal.";
-    } else if (!submittedResult && !finished) {
-      statusText.textContent = "";
     }
-
+    if (statusText.textContent) statusText.textContent = "";
     setCountryClasses();
   }
 
@@ -272,7 +248,9 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
     line = null;
     submittedResult = null;
     roundTitle.textContent = round.prompt;
-    roundDetail.textContent = round.detail;
+    roundDetail.textContent = roundIndex === 0 ? "Drag to draw. Each country’s centre decides its side." : round.detail;
+    roundDetail.hidden = false;
+    resetLineButton.hidden = false;
     sideAValue.textContent = "?";
     sideBValue.textContent = "?";
     sideAPopulation.textContent = "";
@@ -305,13 +283,15 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
     sideBValue.textContent = `${submittedResult.sideBPercent.toFixed(1)}%`;
     sideAPopulation.textContent = `≈ ${formatPopulationMillions(submittedResult.sideAPopulationMillions)} people`;
     sideBPopulation.textContent = `≈ ${formatPopulationMillions(submittedResult.sideBPopulationMillions)} people`;
-    statusText.textContent = feedbackForScore(submittedResult.score);
+    roundTitle.textContent = feedbackForScore(submittedResult.score);
+    roundDetail.hidden = true;
+    resetLineButton.hidden = true;
     adjustControls.hidden = true;
     sideCards.hidden = false;
     resultCallout.hidden = false;
     resultCallout.replaceChildren(
       el("strong", { text: `+${submittedResult.score} points` }),
-      el("span", { text: `${submittedResult.errorPercentagePoints.toFixed(1)} points off a perfect half.` }),
+      el("span", { text: `${submittedResult.errorPercentagePoints.toFixed(1)} points from 50%` }),
     );
     lockButton.hidden = true;
     nextButton.hidden = false;
@@ -447,6 +427,7 @@ export function createWorldSplitScreen(options: WorldSplitScreenOptions, service
   const bar = createBestBar(element, shell, {
     gameMode: "worldsplit",
     storage: options.storage,
+    stats: el("p", { className: "worldsplit-progress", children: [progressLabel, scoreLabel] }),
     extraMenuItems: [{ label: "Restart run", icon: "rotate-ccw", onSelect: playAgain }],
   });
   element.append(bar.element, layout, resultsStage.element);

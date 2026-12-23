@@ -106,12 +106,12 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
   const { result } = options;
   const isToday = result.date === getLocalDailyDate();
   const achievementResult = recordDailyAchievement(options.storage, result.date);
-  const shareLabel = el("span", { text: "Share" });
-  const shareButton = el("button", { className: "shell-btn shell-btn-primary btn-big", attrs: { type: "button", "data-action": "share" }, children: [shareLabel] });
-  const homeButton = el("button", { className: "shell-btn shell-btn-quiet btn-big", attrs: { type: "button", "data-action": "more-games" }, children: [el("span", { text: "Play more games" })] });
+  const shareLabel = el("span", { text: "Share", attrs: { "aria-live": "polite" } });
+  const shareButton = el("button", { className: "shell-btn shell-btn-primary", attrs: { type: "button", "data-action": "share" }, children: [shellIcon("share-2", 16), shareLabel] });
+  const homeButton = el("button", { className: "shell-btn shell-btn-quiet", attrs: { type: "button", "data-action": "more-games" }, children: [el("span", { text: "Play more games" })] });
   // Streak: this device's count until the account's (every device) arrives.
-  const streakLine = el("span");
-  const showStreak = (days: number) => streakLine.replaceChildren(el("b", { text: `${days} day${days === 1 ? "" : "s"} running` }), ". ");
+  const streakLine = el("b");
+  const showStreak = (days: number) => streakLine.replaceChildren(shellIcon("trophy", 16), `${days} day${days === 1 ? "" : "s"} running`);
   showStreak(achievementResult.streak);
   const rankBadge = el("p", { className: "daily-result-rank", attrs: { hidden: "" } });
   const nextDaily = el("span", { className: "daily-next-countdown" });
@@ -165,6 +165,7 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
     const pointedPlace = pointed ? placeOf(pointed) : null;
     hero.map.set({
       fills,
+      dots: Object.keys(fills),
       pins: seen.flatMap(({ place, round }) => (place ? [{ at: place, dot: true, fill: earnedColour(round.points, DAILY_POINTS_PER_ROUND) }] : [])),
       names: seen.flatMap((answer) => {
         if (answer === pointed) return [];
@@ -434,14 +435,14 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
     keepPlaying.focus({ preventScroll: true });
   });
 
-  const renderCountdown = () => { nextDaily.textContent = `The next ten arrive in ${formatUntilNextDaily(new Date())}.`; };
+  const renderCountdown = () => { nextDaily.textContent = `Next in ${formatUntilNextDaily(new Date())}`; };
   renderCountdown();
   const countdownTimer = isToday ? window.setInterval(renderCountdown, 30_000) : null;
 
   const rightFirstTime = result.marks.filter((mark) => mark === "correct").length;
   const hero = createMapHero({
     label: `Map with today's answers filled in${theme ? `, ${theme.title}` : ""}`,
-    className: "finish",
+    className: "daily-card finish",
     onPick: (code) => options.shell.openCountry(code),
     nameOf: (code) => options.countryIndex.byCode.get(code)?.name ?? null,
     show: (map) => {
@@ -449,9 +450,12 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
       showCountries(map, theme?.countryCodes ?? answers.flatMap(({ codes }) => codes), true);
     },
     words: [
-      el("p", { className: "hero-when", children: [el("span", { text: formatDailyDate(result.date) })] }),
-      ...(theme ? [el("h2", { className: "daily-result-theme", text: theme.title })] : []),
-      el("h1", { className: "daily-result-score", attrs: { "aria-label": `${result.score} out of ${DAILY_MAX_SCORE}` }, children: [scoreText, el("span", { attrs: { "aria-hidden": "true" }, text: `out of ${DAILY_MAX_SCORE}` })] }),
+      el("p", { className: "hero-when", children: [
+        el("b", { children: [shellIcon("calendar-days", 17), document.createTextNode("Daily results")] }),
+        el("time", { attrs: { datetime: result.date }, text: formatDailyDate(result.date, "short") }),
+      ] }),
+      ...(theme ? [el("h1", { className: "daily-result-theme", text: theme.title })] : []),
+      el(theme ? "p" : "h1", { className: "daily-result-score", attrs: { "aria-label": `${result.score} out of ${DAILY_MAX_SCORE}` }, children: [scoreText, el("span", { attrs: { "aria-hidden": "true" }, text: `out of ${DAILY_MAX_SCORE}` })] }),
       el("p", { className: "lead", text: `${rightFirstTime === result.marks.length ? "Every one right first time" : `${rightFirstTime} of ${result.marks.length} right first time`}, in ${readableTime(result.timeMs)}.` }),
       rankBadge,
       el("div", { className: "hero-actions", children: [shareButton, homeButton] }),

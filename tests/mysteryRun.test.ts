@@ -60,6 +60,13 @@ describe("Mystery country (single-run: every run counts)", () => {
     expect(rows[0]!.querySelectorAll(".mystery-chip").length).toBeGreaterThanOrEqual(3);
     expect(ui.$(".mystery-known")?.textContent).toMatch(/^It's (landlocked|on the coast) and drives on the (left|right)\.$/);
     expect(ui.$(".mystery-meter-label")?.textContent).toBe("2 of 8");
+    const history = ui.$<HTMLButtonElement>(".guess-meter")!;
+    expect(history.getAttribute("aria-expanded")).toBe("false");
+    expect(ui.$(".mystery-guesses")?.hidden).toBe(false);
+    history.click();
+    expect(ui.$(".mystery-guesses")?.classList.contains("is-expanded")).toBe(true);
+    history.click();
+    expect(ui.$(".mystery-guesses")?.classList.contains("is-expanded")).toBe(false);
     expect(ui.all(".world-map-country[class*='is-my-']")).toHaveLength(2);
     ui.guess(first!);
     expect(ui.$(".mystery-feedback")?.textContent).toBe(`You've already guessed ${nameOf(first!)}.`);

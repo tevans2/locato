@@ -179,6 +179,10 @@
   .shell-dialog { padding: 24px; }
   .shell-results { padding: 24px; }
 }
+@media (min-width: 720px) and (max-width: 799px) {
+  .shell-site-bar { gap: 16px; }
+  .shell-site-nav { gap: 14px; }
+}
 @media (max-width: 719px) {
   .shell-site-bar { grid-template-columns: 1fr auto; height: 56px; gap: 16px; }
   .shell-site-nav { display: none; }
@@ -186,4 +190,13 @@
 }
 @media (max-width: 420px) {
   .shell-tab { font-size: 15px; }
+}
+
+@media (max-width: 359px) {
+  .shell-site-bar { gap: 6px; }
+  .shell-site-bar .shell-logo { gap: 4px; font-size: 15px; }
+  .shell-site-bar .shell-logo svg { width: 23px; }
+  .shell-site-bar .shell-controls { gap: 0; }
+  .shell-site-bar .auth-trigger:not(.is-authenticated) { padding-inline: 12px; }
+  .shell-tab { font-size: 14px; }
 }
