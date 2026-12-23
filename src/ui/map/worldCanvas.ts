@@ -3,7 +3,6 @@ import { createFrameLoop, prefersStillness } from "./frameLoop";
 import { atlasGeometry, CENTRE_LONGITUDE, LAST_LEVEL, loadAtlasGeometry, WEST_EDGE, type AtlasCountry, type AtlasGeometry, type Bounds, type DetailShapes } from "./geometry";
 import { isDarkColour, MAP_COLOURS, mapPalette, mixColours, type MapPalette } from "./palette";
 import { projectX, projectY, toRadians, TURN, unproject, wrapLongitude, type LngLat } from "./projection";
-import { SEA_NAMES } from "./seaNames";
 
 /**
  * The world map: flat land on a pale sea, drawn on a canvas that only redraws when something
@@ -50,8 +49,6 @@ export interface MapScene {
   readonly outlined: readonly string[];
   /** A dashed circle, its radius in degrees. */
   readonly ring: { readonly at: LngLat; readonly degrees: number } | null;
-  /** Write the seas' names. */
-  readonly seas: boolean;
   /** Land borders; without them the land is one shape. */
   readonly borders: boolean;
   /** Dots for countries too small to see: all of them, none, or just these. */
@@ -81,7 +78,8 @@ export interface WorldCanvas {
   readonly whole: (options?: { readonly now?: boolean }) => void;
   /** Puts one place at one spot on the screen, at one scale. */
   readonly frame: (place: (width: number, height: number, covered: number) => { readonly at: LngLat; readonly to: readonly [number, number]; readonly scale: number }, options?: { readonly now?: boolean }) => void;
-  readonly zoom: (factor: number, px?: number, py?: number, smooth?: boolean) => void;
+  /** `pace` is how quickly it gets there; Infinity is at once. */
+  readonly zoom: (factor: number, px?: number, py?: number, pace?: number) => void;
   readonly pan: (dx: number, dy: number) => void;
   readonly fling: (vx: number, vy: number) => void;
   readonly step: (dx: number, dy: number) => void;
@@ -112,6 +110,14 @@ interface View {
   y: number;
   /** Pixels per radian. */
   s: number;
+}
+
+/** A zoom under way: the place under one point of the screen stays put until the scale is reached. */
+interface Pull {
+  readonly s: number;
+  readonly px: number;
+  readonly py: number;
+  readonly pace: number;
 }
 
 interface Fade {
@@ -150,10 +156,11 @@ const CLOSEST_SCALE = 9000;
 const NORTH = projectY(84);
 const SOUTH = projectY(-56);
 const POLE = projectY(-90);
+const MIDDLE = (NORTH + POLE) / 2;
 /** Countries drawn smaller than this many square pixels get a dot. */
 const SPECK_AREA = 26;
 
-const EMPTY_SCENE: MapScene = { fills: {}, base: {}, names: [], tags: [], pins: [], lines: [], outlined: [], ring: null, seas: true, borders: true, dots: true, single: false };
+const EMPTY_SCENE: MapScene = { fills: {}, base: {}, names: [], tags: [], pins: [], lines: [], outlined: [], ring: null, borders: true, dots: true, single: false };
 
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 
@@ -202,6 +209,9 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
 
   const view: View = { x: toRadians(CENTRE_LONGITUDE), y: 0, s: 0 };
   let goal: View | null = null;
+  let pull: Pull | null = null;
+  /** How fast the scale is changing. Carried from one turn of the wheel to the next, so zooming never stutters. */
+  let rush = 0;
   let glide: [number, number] | null = null;
   /** The last thing the map was asked to show, repeated when its size changes. */
   let refit: (() => void) | null = null;
@@ -232,17 +242,20 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     return found && found.offsetWidth < width * 0.7 ? found.offsetLeft + found.offsetWidth : 0;
   }
 
+  /** How far the view's middle can be from the map's before its top or bottom edge shows. */
+  const roomAt = (s: number): number => Math.max(0, (POLE - NORTH) / 2 - height / 2 / s + 30 / s);
+
   /** Never further out than the whole world, and never dragged off its top or bottom. */
   function keep(next: View, from: View = next): View {
     next.s = Math.max(scene.single ? 0 : least(), Math.min(CLOSEST_SCALE, next.s));
-    const middle = (NORTH + POLE) / 2;
-    const room = Math.max(0, (POLE - NORTH) / 2 - height / 2 / next.s + 30 / next.s);
-    next.y = Math.max(Math.min(middle - room, from.y), Math.min(Math.max(middle + room, from.y), next.y));
+    const room = roomAt(next.s);
+    next.y = Math.max(Math.min(MIDDLE - room, from.y), Math.min(Math.max(MIDDLE + room, from.y), next.y));
     return next;
   }
 
   function aim(next: View, now = false): void {
     glide = null;
+    pull = null;
     next.x = nearView(next.x);
     if (now || !view.s || prefersStillness()) {
       Object.assign(view, next);
@@ -292,7 +305,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     }
     const scale = Math.max(least(), close);
     const next = { s: scale, x: (box[0] + box[2]) / 2 - left / 2 / scale, y: (box[1] + box[3]) / 2 + insetBottom / 2 / scale };
-    aim(close < scale ? keep(next, { ...next, y: (NORTH + POLE) / 2 }) : next, now);
+    aim(close < scale ? keep(next, { ...next, y: MIDDLE }) : next, now);
   }
 
   /** The whole world. With a card beside it, the card gets the empty South Pacific and every country stays in sight. */
@@ -322,23 +335,28 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     aim({ s: scale, x: projectX(spot[0]) - (to[0] - width / 2) / scale, y: projectY(spot[1]) - (to[1] - height / 2) / scale }, now);
   };
 
-  function zoom(factor: number, px = middle()[0], py = middle()[1], smooth = true): void {
+  /** The view at another scale with one point of the screen held still. One that is past the map's edge may stay as far past it, so it never jumps. */
+  function scaled(s: number, px: number, py: number): View {
+    const shift = 1 / view.s - 1 / s;
+    const reach = roomAt(s) + Math.max(0, Math.abs(view.y - MIDDLE) - roomAt(view.s));
+    return { s, x: view.x + (px - width / 2) * shift, y: Math.max(MIDDLE - reach, Math.min(MIDDLE + reach, view.y + (py - height / 2) * shift)) };
+  }
+
+  function zoom(factor: number, px = middle()[0], py = middle()[1], pace = 14): void {
     if (!view.s) return;
-    const start = goal ?? view;
-    const s = Math.max(least(), Math.min(CLOSEST_SCALE, start.s * factor));
-    const shift = 1 / start.s - 1 / s;
-    const next = keep({ s, x: start.x + (px - width / 2) * shift, y: start.y + (py - height / 2) * shift }, start);
-    if (smooth) aim(next);
-    else {
-      goal = null;
-      glide = null;
-      Object.assign(view, next);
-      loop.wake();
-    }
+    const s = Math.max(least(), Math.min(CLOSEST_SCALE, (pull ?? view).s * factor));
+    goal = null;
+    glide = null;
+    // Fingers on the glass move the map themselves, so there is nothing to ease.
+    const isInstant = pace === Infinity || prefersStillness();
+    if (isInstant) Object.assign(view, scaled(s, px, py));
+    pull = isInstant || s === view.s ? null : { s, px, py, pace };
+    loop.wake();
   }
 
   function pan(dx: number, dy: number): void {
     goal = null;
+    pull = null;
     glide = null;
     const before = { ...view };
     view.x -= dx / view.s;
@@ -447,6 +465,19 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
 
   function moveView(seconds: number): boolean {
     let busy = false;
+    if (pull) {
+      const { s, px, py, pace } = pull;
+      const away = Math.log(view.s / s);
+      const isThere = Math.abs(away) < 5e-4 && Math.abs(rush) < 0.05;
+      // A spring that settles without bouncing.
+      const push = (rush + pace * away) * seconds;
+      const settle = Math.exp(-pace * seconds);
+      rush = (rush - pace * push) * settle;
+      const next = isThere ? s : s * Math.exp((away + push) * settle);
+      Object.assign(view, scaled(Math.max(least(), Math.min(CLOSEST_SCALE, next)), px, py));
+      if (isThere) pull = null;
+      else busy = true;
+    } else rush = 0;
     if (goal) {
       const k = 1 - Math.exp(-seconds * 6);
       view.x += (goal.x - view.x) * k;
@@ -804,20 +835,6 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
       ctx.fillStyle = spot.fill;
       ctx.fillText(label.text, x, y + 5);
     }
-
-    if (!scene.seas) return;
-    ctx.font = `500 14px ${FONT}`;
-    ctx.fillStyle = palette.seaName;
-    for (const [name, lng, lat, degrees] of SEA_NAMES) {
-      const half = ctx.measureText(name).width / 2;
-      const room = (toRadians(degrees) * view.s) / (half * 2 + 12);
-      if (room < 1) continue;
-      const [x, y] = at([lng, lat]);
-      if (x < half + 12 || x > width - half - 12 || y < 20 || y > height - 16 || !isFree(x, y, half + 6, 20)) continue;
-      ctx.globalAlpha = Math.min(1, (room - 1) * 6);
-      ctx.fillText(name, x, y + 5);
-    }
-    ctx.globalAlpha = 1;
   }
 
   function drawTags(): void {
@@ -858,14 +875,14 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     if (!crosshair) return;
     const [x, y] = middle();
     ctx.lineCap = "round";
-    for (const [colour, wide] of [[WHITE, 5], [INK, 2]] as const) {
+    for (const [colour, wide] of [[WHITE, 3.5], [INK, 1.5]] as const) {
       ctx.strokeStyle = colour;
       ctx.lineWidth = wide;
       ctx.beginPath();
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        ctx.moveTo(x + dx * 6, y + dy * 6);
-        ctx.lineTo(x + dx * 16, y + dy * 16);
-      }
+      ctx.moveTo(x - 8, y);
+      ctx.lineTo(x + 8, y);
+      ctx.moveTo(x, y - 8);
+      ctx.lineTo(x, y + 8);
       ctx.stroke();
     }
   }
@@ -984,7 +1001,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
       loop.wake();
     },
     step(dx, dy) {
-      const start = goal ?? view;
+      const start = goal ?? (pull ? scaled(pull.s, pull.px, pull.py) : view);
       if (start.s) aim(keep({ s: start.s, x: start.x - dx / start.s, y: start.y - dy / start.s }, start));
     },
     hit,

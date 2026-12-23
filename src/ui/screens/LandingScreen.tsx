@@ -178,7 +178,6 @@ function Hero({ options, today }: { readonly options: LandingScreenOptions; read
       nameOf={nameOf}
       show={(map, first) => {
         map.set({
-          seas: true,
           fills: Object.fromEntries([...points].map(([code, won]) => [code, earnedColour(won, DAILY_POINTS_PER_ROUND)])),
           names: [...points.keys()].flatMap((code) => {
             const at = map.labelPlace(code);

@@ -65,7 +65,7 @@ export const LEADERBOARD_MODES: readonly LeaderboardModeConfig[] = [
   time("click-country", "Click every named country on the map as fast as you can."),
   time("spot-country", "Name every highlighted country as fast as you can."),
   time("puzzle", "Place every country of a continent as fast as you can.", PUZZLE_CONTINENT_VARIANTS),
-  score("map-tap", `Pin ${MAP_TAP_ATTEMPT_TARGETS} places on the globe. Closer pins score more.`, MAP_TAP_ATTEMPT_TARGETS * 5000, "split"),
+  score("map-tap", `Pin ${MAP_TAP_ATTEMPT_TARGETS} places on the map. Closer pins score more.`, MAP_TAP_ATTEMPT_TARGETS * 5000, "split"),
   score("worldsplit", `Split the population in ${WORLD_SPLIT_ATTEMPT_ROUNDS} rounds. Fairer lines score more.`, WORLD_SPLIT_ATTEMPT_ROUNDS * 100),
   score("geoguessr", `Pin ${GEOGUESSR_ATTEMPT_ROUNDS} Street View locations. Closer pins score more.`, GEOGUESSR_ATTEMPT_ROUNDS * 5000),
   score("flyover", `Fly over as many named countries as you can in ${FLYOVER_ATTEMPT_SECONDS} seconds.`, FLYOVER_MAX_SCORE),

@@ -164,7 +164,6 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
     const pointed = pointedAt === null ? undefined : answers[pointedAt];
     const pointedPlace = pointed ? placeOf(pointed) : null;
     hero.map.set({
-      seas: true,
       fills,
       pins: seen.flatMap(({ place, round }) => (place ? [{ at: place, dot: true, fill: earnedColour(round.points, DAILY_POINTS_PER_ROUND) }] : [])),
       names: seen.flatMap((answer) => {

@@ -1,7 +1,7 @@
 /*
  * Locato's look, in one place (docs/design-refresh.md).
  * A pale page with white plates, and the sea on every map. Green is right, coral is wrong, yellow is
- * the one being asked about; coral is also the games shelf.
+ * the one being asked about. No page or section is ever coral.
  * Type: 14 16 18 22 28 34 44. Space: 4 8 12 16 24 32 48 64 96. Corners: 8, and 5 inside another corner.
  */
 :root {
@@ -18,7 +18,6 @@
   --btn-2: #17596a;
   --on-btn: #fff;
   --foot: #0f4351;
-  --shelf: #f0604a;
   --coral: #f0604a;
   --leaf: #0f9568;
   --leaf-2: #7ccf9f;
@@ -71,7 +70,6 @@
   --btn-2: #fff;
   --on-btn: #0d2b33;
   --foot: #0a1e25;
-  --shelf: #d9543f;
   --leaf: #1fae7c;
   --right: #5fd3a5;
   --lost: #ff9079;
