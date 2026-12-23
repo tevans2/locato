@@ -30,6 +30,7 @@ describe("zooming the world map", () => {
   });
   afterEach(() => {
     world.destroy();
+    world.element.remove();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -41,6 +42,61 @@ describe("zooming the world map", () => {
     if (pixels) world.canvas.dispatchEvent(Object.assign(new Event("wheel", { cancelable: true }), { deltaY: -pixels, deltaMode: 0, ctrlKey: false, clientX: 700, clientY: 300 }));
     vi.advanceTimersToNextFrame();
   };
+
+  function addCard(left: number, top: number): HTMLElement {
+    const card = document.createElement("aside");
+    card.dataset.mapCard = "";
+    world.element.dataset.mapStage = "";
+    world.element.append(card);
+    vi.spyOn(card, "offsetWidth", "get").mockReturnValue(400);
+    vi.spyOn(card, "offsetLeft", "get").mockReturnValue(left);
+    vi.spyOn(card, "offsetTop", "get").mockReturnValue(top);
+    return card;
+  }
+
+  it("centres the camera and keyboard aim above the bottom dock as the history grows", () => {
+    const card = addCard(400, 530);
+    card.style.setProperty("--map-dock", "bottom");
+    const route = [[10, 0], [30, 0]] as const;
+    world.map.fit(route, { now: true });
+    expect(world.map.middle()).toEqual([600, 295]);
+    expect(world.map.at([20, 0])[1]).toBeCloseTo(295);
+    expect(world.map.at([20, 0])[0]).toBeCloseTo(600);
+    const start = world.map.at(route[0]);
+    vi.spyOn(card, "offsetTop", "get").mockReturnValue(390);
+    world.map.fit(route, { now: true });
+    expect(world.map.at(route[0])).toEqual(start);
+
+    world.map.whole({ now: true });
+    const [x, y] = world.map.at([14, 0]);
+    expect(x).toBeCloseTo(600);
+    card.hidden = true;
+    world.map.whole({ now: true });
+    expect(world.map.at([14, 0])[1]).toBeGreaterThan(y);
+  });
+
+  it("keeps both ends centred when folding the question on a tall phone", () => {
+    vi.spyOn(world.canvas, "clientWidth", "get").mockReturnValue(390);
+    const height = vi.spyOn(world.canvas, "clientHeight", "get").mockReturnValue(660);
+    const route = [[14, 48], [104, 61]] as const;
+    world.map.fit(route, { pad: 32, zoom: 0.78, now: true });
+    const routeY = () => (world.map.at(route[0])[1] + world.map.at(route[1])[1]) / 2;
+    world.map.drawNow();
+    expect(routeY()).toBeCloseTo(330);
+    height.mockReturnValue(710);
+    world.map.drawNow();
+    expect(routeY()).toBeCloseTo(355);
+  });
+
+  it("keeps a side card clear and ignores a tray below the map", () => {
+    const card = addCard(48, 390);
+    world.map.fit([[20, 0]], { now: true });
+    expect(world.map.middle()).toEqual([824, 350]);
+    expect(world.map.at([20, 0])[0]).toBeCloseTo(824);
+    card.style.setProperty("--map-dock", "bottom");
+    vi.spyOn(card, "offsetTop", "get").mockReturnValue(700);
+    expect(world.map.middle()).toEqual([600, 350]);
+  });
 
   it("grows and slows evenly through a trackpad swipe, with no stall and no jump", () => {
     let before = scale();

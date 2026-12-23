@@ -24,13 +24,14 @@ function shell(): ShellContext {
 }
 async function mount() {
   const navigation = shell();
+  const onOpenGroup = vi.fn();
   let screen!: ReturnType<typeof createLandingScreen>;
   await act(async () => {
-    screen = createLandingScreen({ shell: navigation, countryIndex, storage });
+    screen = createLandingScreen({ shell: navigation, countryIndex, storage, onOpenGroup });
     screens.push(screen);
     document.body.append(screen.element);
   });
-  return { screen, navigation };
+  return { screen, navigation, onOpenGroup };
 }
 async function click(selector: string) {
   const button = document.querySelector<HTMLButtonElement>(selector);
@@ -71,6 +72,13 @@ describe("Landing game list", () => {
     await click('[data-testid="button-all-boards"]');
     expect(navigation.openSection).toHaveBeenCalledWith("leaderboards");
     expect(document.querySelectorAll(".learn-r")).toHaveLength(3);
+  });
+
+  it("opens the selected region directly from its flag preview", async () => {
+    const { onOpenGroup } = await mount();
+    expect(document.querySelectorAll(".learn-r .region-flags img")).toHaveLength(9);
+    await click(".home-lessons li:nth-child(2) .learn-r");
+    expect(onOpenGroup).toHaveBeenCalledWith("north-america-headliners");
   });
 });
 
@@ -118,6 +126,22 @@ describe("Landing daily challenge", () => {
   it("counts down to local midnight", () => {
     expect(untilNextDaily(new Date(2026, 9, 28, 14, 48))).toBe("9h 12m");
     expect(untilNextDaily(new Date(2026, 9, 28, 23, 59, 30))).toBe("1m");
+  });
+
+  it("shows each round's actual points, including partial credit", async () => {
+    const scores = [10, 10, 10, 8, 0, 0, 8, 0, 0, 0];
+    storage.setItem(dailySaveKey(today), JSON.stringify(createDailyResultSave({
+      date: today, seed: `daily:${today}`, score: 46, timeMs: 49_000, hintsUsed: 0,
+      marks: scores.map((value) => value === 10 ? "correct" : value ? "hint" : "miss"),
+      rounds: scores.map((points) => ({
+        categoryId: "flags", countryCode: "GB", points, hintsUsed: 0,
+        wrongGuesses: points === 8 ? 1 : 0, missed: points === 0,
+      })),
+    })));
+    await mount();
+    const rounds = document.querySelectorAll(".landing-daily-grid li");
+    expect([...rounds].map((round) => round.textContent)).toEqual(scores.map(String));
+    expect(rounds[3]?.getAttribute("aria-label")).toBe("Round 4: 8 of 10 points");
   });
 });
 

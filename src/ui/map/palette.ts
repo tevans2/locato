@@ -33,6 +33,9 @@ export const MAP_COLOURS = {
   ink: "#0d2b33",
 } as const;
 
+/** How well a country is known, from its `data-mastery`. */
+export const MASTERY_COLOURS: Readonly<Record<string, string>> = { learning: "#c4e8d2", familiar: MAP_COLOURS.part, mastered: MAP_COLOURS.right };
+
 /** How close a guess is, from boiling to cold. */
 export const HEAT_COLOURS = { hot: "#d3321d", warm: "#f0704a", mild: "#ffb84d", cold: "#6f93c4" } as const;
 

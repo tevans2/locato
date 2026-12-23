@@ -23,12 +23,16 @@ export interface MapTag {
   readonly at: LngLat;
   /** Pixels between the tag's point and the place. */
   readonly lift?: number;
+  /** Point upwards from below the country, e.g. at the southern end of a route. */
+  readonly below?: boolean;
   /** A hover tag: other names don't move out of its way. */
   readonly passing?: boolean;
 }
 
 export interface MapPin {
   readonly at: LngLat;
+  /** For clickable previews, the entire marker selects the country at its tip. */
+  readonly countryCode?: string;
   /** A round marker instead of Locato's pin. */
   readonly dot?: boolean;
   readonly fill?: string;
@@ -164,6 +168,7 @@ const POLE = projectY(-90);
 const MIDDLE = (NORTH + POLE) / 2;
 /** Countries drawn smaller than this many square pixels get a dot. */
 const SPECK_AREA = 26;
+const PIN_SCALE = 1.75;
 
 const EMPTY_SCENE: MapScene = { fills: {}, base: {}, names: [], tags: [], pins: [], lines: [], outlined: [], ring: null, borders: true, dots: true, single: false };
 
@@ -235,17 +240,22 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
   const isSpeck = (item: AtlasCountry): boolean => item.area * toRadians(view.s) ** 2 < SPECK_AREA;
   const nearView = (x: number): number => x - TURN * Math.round((x - view.x) / TURN);
   const least = (): number => Math.max(width / (TURN * 1.16), height / 4.3);
-  const free = (): number => height - insetBottom;
 
-  /** The card beside the map, if it sits on it. */
+  /** Ignore trays laid out below the canvas. */
   function card(): HTMLElement | null {
     const found = canvas.closest("[data-map-stage]")?.querySelector<HTMLElement>("[data-map-card]") ?? null;
     return found && !found.hidden && found.offsetTop < height - 40 ? found : null;
   }
-  /** How much of the left the card covers. The map keeps clear of it. */
-  function covered(): number {
+
+  function insets(): { left: number; bottom: number } {
     const found = card();
-    return found && found.offsetWidth < width * 0.7 ? found.offsetLeft + found.offsetWidth : 0;
+    if (found && getComputedStyle(found).getPropertyValue("--map-dock").trim() === "bottom") {
+      // Keep the camera steady as guesses accumulate. Labels avoid the full card below.
+      const dock = Math.min(110, height / 3, height - found.offsetTop);
+      return { left: 0, bottom: Math.max(insetBottom, dock) };
+    }
+    const left = found && found.offsetWidth < width * 0.7 ? found.offsetLeft + found.offsetWidth : 0;
+    return { left, bottom: insetBottom };
   }
 
   /** How far the view's middle can be from the map's before its top or bottom edge shows. */
@@ -278,7 +288,10 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     const place = unproject((px - width / 2) / view.s + view.x, (py - height / 2) / view.s + view.y);
     return place && [wrapLongitude(place[0]), place[1]];
   }
-  const middle = (): readonly [number, number] => [(width + covered()) / 2, free() / 2];
+  function middle(): readonly [number, number] {
+    const { left, bottom } = insets();
+    return [(width + left) / 2, (height - bottom) / 2];
+  }
 
   function fit(places: readonly (string | LngLat)[], { pad = 40, zoom = 1, min = 0, now = false, quick = false }: FitOptions = {}): void {
     refit = () => fit(places, { pad, zoom, min, now: true });
@@ -297,10 +310,12 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
       box[3] = Math.max(box[3], projectY(bounds[1]));
     }
     if (reference === null) return;
-    const left = covered();
+    const { left, bottom } = insets();
+    const availableWidth = Math.max(40, width - left - pad * 2);
+    const availableHeight = Math.max(40, height - bottom - pad * 2);
     const close = Math.max(1, Math.min(
-      Math.max(40, width - left - pad * 2) / Math.max(box[2] - box[0], min, 1e-3),
-      Math.max(40, free() - pad * 2) / Math.max(box[3] - box[1], min, 1e-3),
+      availableWidth / Math.max(box[2] - box[0], min, 1e-3),
+      availableHeight / Math.max(box[3] - box[1], min, 1e-3),
       CLOSEST_SCALE / zoom,
     ) * zoom);
     if (close < least() * 0.75) {
@@ -311,8 +326,11 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
       return;
     }
     const scale = Math.max(least(), close);
-    const next = { s: scale, x: (box[0] + box[2]) / 2 - left / 2 / scale, y: (box[1] + box[3]) / 2 + insetBottom / 2 / scale };
-    aim(close < scale ? keep(next, { ...next, y: MIDDLE }) : next, now, quick);
+    const next = { s: scale, x: (box[0] + box[2]) / 2 - left / 2 / scale, y: (box[1] + box[3]) / 2 + bottom / 2 / scale };
+    // On a tall phone, folding the question can raise the minimum zoom. Keep the route
+    // centred if it still fits, even when some of the extra scenery no longer does.
+    const fits = (box[2] - box[0]) * scale <= availableWidth && (box[3] - box[1]) * scale <= availableHeight;
+    aim(close < scale && !fits ? keep(next, { ...next, y: MIDDLE }) : next, now, quick);
   }
 
   /** The whole world. With a card beside it, the card gets the empty South Pacific and every country stays in sight. */
@@ -324,21 +342,22 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
       aim({ s: Math.min((width - 8) / TURN, (height - 16) / tall), x: toRadians(CENTRE_LONGITUDE), y: (NORTH + SOUTH) / 2 }, now);
       return;
     }
-    const left = covered();
-    const filled = left ? Math.min((width - left - 20) / toRadians(273), (free() - 24) / tall) : Math.min(width / TURN, free() / tall);
-    const scale = Math.max(least(), filled, width < 700 ? free() / 2.9 : 0);
-    const top = Math.max(14, Math.min(76, (free() - tall * scale) * 0.36));
+    const { left, bottom } = insets();
+    const free = height - bottom;
+    const filled = left ? Math.min((width - left - 20) / toRadians(273), (free - 24) / tall) : Math.min(width / TURN, free / tall);
+    const scale = Math.max(least(), filled, width < 700 ? free / 2.9 : 0);
+    const top = Math.max(14, Math.min(76, (free - tall * scale) * 0.36));
     aim({
       s: scale,
       x: left ? toRadians(-82) + (width / 2 - left - 12) / scale : toRadians(14),
-      y: free() > tall * scale ? NORTH + (height / 2 - top) / scale : (NORTH + SOUTH) / 2 + insetBottom / 2 / scale,
+      y: free > tall * scale ? NORTH + (height / 2 - top) / scale : (NORTH + SOUTH) / 2 + bottom / 2 / scale,
     }, now);
   }
 
   const frame: WorldCanvas["frame"] = (place, { now = false } = {}) => {
     refit = () => frame(place, { now: true });
     if (!width) return;
-    const { at: spot, to, scale } = place(width, height, covered());
+    const { at: spot, to, scale } = place(width, height, insets().left);
     aim({ s: scale, x: projectX(spot[0]) - (to[0] - width / 2) / scale, y: projectY(spot[1]) - (to[1] - height / 2) / scale }, now);
   };
 
@@ -374,6 +393,12 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
 
   function hit(px: number, py: number): string | null {
     if (!geometry || !view.s) return null;
+    for (const pin of scene.pins) {
+      if (!pin.countryCode || pin.dot) continue;
+      const [x, y] = at(pin.at);
+      // The logo spans x=2..22 and y=2..22, anchored at (12, 17).
+      if (Math.abs(px - x) <= 10 * PIN_SCALE && py >= y - 15 * PIN_SCALE && py <= y + 5 * PIN_SCALE) return pin.countryCode;
+    }
     let best: string | null = null;
     let nearest = 14;
     for (const item of geometry.countries) {
@@ -709,7 +734,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
         ctx.strokeStyle = pin.fill ? WHITE : INK;
         ctx.stroke();
       } else {
-        const size = 1.75;
+        const size = PIN_SCALE;
         ctx.save();
         ctx.translate(x - 12 * size, y - 17 * size - (1 - landed) * 26);
         ctx.scale(size, size);
@@ -804,20 +829,35 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     return spots;
   }
 
+  // On short maps allow route labels to move closer to their endpoint before flipping sides.
+  function tagOffset(tag: MapTag, x: number, y: number, halfWidth: number, box: HTMLElement | null): number {
+    const lift = tag.lift ?? 10;
+    if (tag.below === undefined) return lift;
+    const edge = width < 800 ? 12 : 24;
+    const overControls = x + halfWidth > width - 132 - edge;
+    const overCard = box && x + halfWidth > box.offsetLeft && x - halfWidth < box.offsetLeft + box.offsetWidth;
+    const floor = Math.min(overCard ? box.offsetTop : height, overControls ? height - 44 - edge : height);
+    const below = floor - y - 44;
+    const above = y - 44;
+    if ((tag.below && below > 0) || (above <= 0 && below > above)) return -Math.max(1, Math.min(below, lift));
+    return Math.max(1, Math.min(above, lift));
+  }
+
   /** Names never cover each other: one that would is moved beside its country, or left out until there is room. */
-  function drawNames(palette: MapPalette): void {
+  function drawNames(palette: MapPalette, box: HTMLElement | null): void {
     type Taken = readonly [x: number, y: number, halfWidth: number, height: number];
     const taken: Taken[] = [];
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.lineJoin = "round";
-    ctx.font = `600 16px ${FONT}`;
+    ctx.font = `600 15px ${FONT}`;
     for (const tag of scene.tags) {
       if (tag.passing) continue;
       const [x, y] = at(tag.at);
-      taken.push([x, y - (tag.lift ?? 10) - 22, ctx.measureText(tag.text).width / 2 + 12, 44]);
+      const half = ctx.measureText(tag.text).width / 2 + 10;
+      const offset = tagOffset(tag, x, y, half, box);
+      taken.push([x, y - offset - (offset < 0 ? -22 : 22), half, 44]);
     }
-    const box = card();
     if (box) taken.push([box.offsetLeft + box.offsetWidth / 2, box.offsetTop + box.offsetHeight / 2, box.offsetWidth / 2 + 6, box.offsetHeight]);
     const isFree = (x: number, y: number, half: number, tall: number): boolean => !taken.some((other) => Math.abs(other[1] - y) < (tall + other[3]) / 2 && Math.abs(other[0] - x) < other[2] + half);
 
@@ -844,17 +884,19 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     }
   }
 
-  function drawTags(): void {
+  function drawTags(box: HTMLElement | null, density: number): void {
     ctx.textAlign = "center";
-    ctx.font = `600 16px ${FONT}`;
+    ctx.font = `600 15px ${FONT}`;
     for (const tag of scene.tags) {
       const [x, y] = at(tag.at);
       if (x < -60 || x > width + 60 || y < 0 || y > height + 40) continue;
-      const wide = ctx.measureText(tag.text).width + 24;
+      const wide = ctx.measureText(tag.text).width + 20;
       const centre = Math.max(wide / 2 + 8, Math.min(width - wide / 2 - 8, x));
-      const point = y - (tag.lift ?? 10);
-      const top = point - 40;
-      const bottom = top + 33;
+      const offset = tagOffset(tag, x, y, wide / 2, box);
+      const direction = offset < 0 ? -1 : 1;
+      const point = y - offset;
+      const top = point - direction * 35;
+      const bottom = top + direction * 29;
       const left = centre - wide / 2;
       const right = centre + wide / 2;
       ctx.beginPath();
@@ -867,13 +909,15 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
       ctx.arcTo(left, bottom, left, top, 6);
       ctx.arcTo(left, top, right, top, 6);
       ctx.closePath();
+      ctx.save();
+      ctx.shadowColor = "#0d2b3338";
+      ctx.shadowOffsetY = 2 * density;
+      ctx.shadowBlur = 7 * density;
       ctx.fillStyle = WHITE;
       ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = INK;
-      ctx.fillText(tag.text, centre, top + 22);
+      ctx.fillText(tag.text, centre, Math.min(top, bottom) + 19);
     }
   }
 
@@ -945,8 +989,9 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     if (drawLines(seconds)) busy = true;
     drawRing();
     if (drawPins(seconds)) busy = true;
-    drawNames(palette);
-    drawTags();
+    const box = card();
+    drawNames(palette, box);
+    drawTags(box, density);
     drawCrosshair();
     return busy;
   }

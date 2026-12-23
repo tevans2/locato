@@ -233,7 +233,8 @@ export function createMultiplayerScreen(options: MultiplayerScreenOptions): Scre
     className: "mp-heading",
     children: [
       el("h1", { className: "mp-title", text: "Play with friends" }),
-      el("p", { className: "mp-lede", text: "Pick a game to open a room, then share the link. Two to eight players, on any device." }),
+      el("span", { className: "mp-capacity", children: [shellIcon("users", 18), el("span", { text: "2–8 players" })] }),
+      el("p", { className: "mp-lede", text: "Choose a game to create a room, then share the link." }),
     ],
   });
   const roomHeading = el("h1", { className: "sr-only", text: "Room" });

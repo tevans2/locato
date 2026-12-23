@@ -104,13 +104,20 @@ export interface DailyStageBar {
 }
 
 /** The daily's bar over a map or Street View round. Marks `root` as a focus screen. */
-export function createDailyStageBar(root: HTMLElement, options: { readonly title?: string; readonly practice?: boolean; readonly progress?: DailyStageProgress; readonly onLeave: () => void }): DailyStageBar {
+export function createDailyStageBar(root: HTMLElement, options: {
+  readonly title?: string;
+  readonly practice?: boolean;
+  readonly progress?: DailyStageProgress;
+  readonly roundDetail?: HTMLElement;
+  readonly onLeave: () => void;
+}): DailyStageBar {
   markShellScreen(root, "focus");
   root.classList.add("is-daily-stage");
   const { round = 1, total = 10, points } = options.progress ?? {};
   const before = Array.from({ length: round - 1 }, (_, index) => points?.[index] ?? null);
   const bar = createDailyBar({
     title: options.title ?? "Daily challenge",
+    ...(options.roundDetail ? { roundDetail: options.roundDetail } : {}),
     ...(options.practice ? { practice: true } : {}),
     onClose: options.onLeave,
   });

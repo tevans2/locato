@@ -93,7 +93,7 @@ export const mapTapGameModeOptions: readonly GameModeOption[] = [
   {
     id: "map-tap",
     label: "MapTap",
-    description: "Click the map where you think a city, landmark or mountain is.",
+    description: "Rotate the satellite globe and place a pin on the named location.",
     group: "World map games",
   },
 ];
@@ -235,7 +235,7 @@ export const GAME_MODE_GROUPS: readonly GameModeGroup[] = [
       entry("click-country", "Click the country", "Read a name, click the country.", "mouse-pointer-click"),
       entry("spot-country", "Spot the country", "One country lights up. Name it.", "eye"),
       entry("puzzle", "Puzzle", "Put a continent’s countries back in place.", "puzzle"),
-      entry("map-tap", "MapTap", "Pin cities and landmarks on the map.", "orbit"),
+      entry("map-tap", "MapTap", "Pin cities and landmarks on the globe.", "orbit"),
       entry("worldsplit", "Worldsplit", "Split the world’s people with one line.", "split"),
       entry("flyover", "Flyover", "Fly over as many countries as you can.", "plane"),
       entry("overland", "Overland", "Cross borders from one country to another.", "route"),

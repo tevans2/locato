@@ -10,7 +10,8 @@ import { readStreetViewHistory, saveStreetViewHistory } from "../../storage/stre
 import { submitCountryGuess } from "../../core/map";
 import type { Screen } from "../../app/router";
 import { el } from "../dom/createElement";
-import { createFeedbackView, showFeedback } from "../dom/renderFeedback";
+import { createGuessSubmit } from "../components/mapQuestion";
+import { createFeedbackView, hideFeedback, showFeedback } from "../dom/renderFeedback";
 import { bindKeyboardAwareInput, shouldAutoFocusTextInput } from "../dom/mobileKeyboard";
 import { createDailyStageBar, createResultsStage, createRunList, insertIntoResults, shellOrFallback, type DailyStageBar, type DailyStageProgress } from "./practiceRun";
 import { scoreDailyRound } from "../../core/dailyChallenge";
@@ -260,12 +261,13 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
       placeholder: "Type a country",
     },
   });
-  const submitButton = el("button", { className: "primary-action", text: "Guess", attrs: { type: "submit" } });
+  const submitButton = createGuessSubmit();
   const nextLabel = el("span", { text: "Next country" });
   const nextRoundButton = el("button", { className: "primary-action next-action", attrs: { type: "button" }, children: [nextLabel, shellIcon("arrow-right", 20, 2)] });
   const fullscreenButton = el("button", { className: "ghost-action streetview-fullscreen-action", text: "Fullscreen", attrs: { type: "button", "aria-pressed": "false" } });
   const revealButton = el("button", { className: "ghost-action pass-action", text: "Reveal answer", attrs: { type: "button" } });
   const feedback = createFeedbackView();
+  hideFeedback(feedback);
   const loadingOverlay = el("div", {
     className: "streetview-loader",
     attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true", "aria-hidden": "true" },
@@ -337,7 +339,7 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
     element.classList.toggle("is-round-over", over);
     form.hidden = over;
     feedback.element.classList.toggle("is-spoken-only", over);
-    heading.textContent = over ? targetCountry().name : "Which country is this?";
+    heading.textContent = over ? targetCountry().name : streetViewFullscreen ? "Name the country" : "Which country is this?";
     roundLine.className = `round-line${status === "won" ? " is-won" : over ? " is-missed" : ""}`;
     if (status === "won") {
       const won = isDailyChallenge ? worth : streetViewCountryPoints(guessedCountryIds.size);
@@ -355,6 +357,7 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
     const dailyResultReady = pendingDailyResult !== null && !dailyCompleted;
     element.classList.toggle("is-streetview-fullscreen", streetViewFullscreen);
     fullscreenButton.textContent = streetViewFullscreen ? "Exit" : "Fullscreen";
+    revealButton.textContent = streetViewFullscreen ? "Reveal" : "Reveal answer";
     fullscreenButton.setAttribute("aria-pressed", String(streetViewFullscreen));
     const showLoader = Boolean(apiKey && loadingRound);
     submitButton.disabled = status !== "playing" || !apiKey || loadingRound || dailyCompleted;

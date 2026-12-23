@@ -383,6 +383,12 @@ export function createPuzzleMapView(
   const tray = document.createElement("div");
   tray.className = "puzzle-piece-tray";
   tray.setAttribute("aria-label", "Country puzzle pieces");
+  // A mouse wheel browses the strip too. Keep native horizontal gestures and browser zoom.
+  tray.addEventListener("wheel", (event) => {
+    if (event.ctrlKey || event.shiftKey || event.deltaX || tray.scrollWidth <= tray.clientWidth) return;
+    event.preventDefault();
+    tray.scrollLeft += wheelDeltaYToPixels(event);
+  }, { passive: false, signal });
 
   const borderToggleLabel = document.createElement("label");
   borderToggleLabel.className = "puzzle-border-toggle";
@@ -602,7 +608,11 @@ export function createPuzzleMapView(
     };
 
     window.addEventListener("pointermove", moveDrag, { signal: dragSignal });
-    window.addEventListener("pointerup", finishDrag, { signal: dragSignal, once: true });
+    window.addEventListener("pointerup", (up) => {
+      // Releasing over the tray cancels a pickup, including a tap without a drag.
+      if (!piece.placed && up.clientY >= tray.getBoundingClientRect().top && tray.clientHeight) dropDrag();
+      else finishDrag();
+    }, { signal: dragSignal, once: true });
     window.addEventListener("pointercancel", dropDrag, { signal: dragSignal, once: true });
   }
 
@@ -680,6 +690,7 @@ export function createPuzzleMapView(
     }
 
     for (const piece of shuffle(pieces)) tray.append(piece.card);
+    tray.scrollLeft = 0;
   }
 
   buildContinent(initialContinent);

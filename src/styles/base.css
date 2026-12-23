@@ -23,6 +23,19 @@ img { max-width: 100%; }
 [tabindex="-1"]:focus, :focus:not(:focus-visible) { outline: none; }
 ::selection { background: var(--ink); color: var(--plate); }
 .shell-icon { flex: none; }
+
+/* A preview of the countries in a learning group, here and on the home page. */
+.region-flags { display: flex; align-items: center; isolation: isolate; }
+.region-flags img {
+  position: relative; width: 26px; height: 18px; object-fit: cover; border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--hair), 0 0 0 2px var(--plate);
+  transition: translate var(--mid) var(--ease);
+}
+.region-flags img + img { margin-left: -10px; }
+.region-flags img:first-child { z-index: 2; }
+.region-flags img:nth-child(2) { z-index: 1; }
+button:is(:hover, :focus-visible) .region-flags img:first-child { translate: -6px -2px; }
+button:is(:hover, :focus-visible) .region-flags img:last-child { translate: 6px 2px; }
 :is(.cp-visually-hidden, .academy-sr-only, .lx-sr-only, .atlas-sr-only, .lb-sr, .mp-sr, .sr-only) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .app-shell { display: block; min-height: 100dvh; }

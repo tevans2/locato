@@ -1,6 +1,7 @@
 import type { FinalResult, PlayerId, PublicRoomState, PublicRoundState, RoundResult } from "../../core/multiplayer";
 import { isCorrectAnswer, type Country, type CountryIndex } from "../../core/countries";
 import type { WorldCountryFeature } from "../../core/map";
+import { createGuessSubmit, createMapFold } from "../components/mapQuestion";
 import { el } from "../dom/createElement";
 import { createClue } from "../dom/renderPrompt";
 import { createWorldMapView, setWorldMapTargetCountry } from "../dom/renderWorldMap";
@@ -95,6 +96,7 @@ export function createMultiplayerGameView(options: MultiplayerGameViewOptions): 
   const clock = createRoundClock(playTick);
   const flagSlot = el("div", { className: "flag-slot multiplayer-flag-slot" });
   const roundLine = el("p", { className: "round-line" });
+  const fold = createMapFold();
   const roundTitle = el("h1", { text: "Get ready" });
   const feedback = el("p", { className: "feedback multiplayer-feedback", attrs: { role: "status" } });
   const resultList = el("ul", { className: "result-list" });
@@ -102,7 +104,7 @@ export function createMultiplayerGameView(options: MultiplayerGameViewOptions): 
   const answerInput = el("input", {
     attrs: { type: "text", autocomplete: "off", autocapitalize: "words", spellcheck: "false", placeholder: "Type the country name" },
   });
-  const submitButton = el("button", { className: "primary-action", text: "Guess", attrs: { type: "submit" } });
+  const submitButton = createGuessSubmit();
   const skip = createSkipVote(options.onSkip);
   const answerForm = el("form", {
     className: "guess-form multiplayer-answer-form",
@@ -166,7 +168,7 @@ export function createMultiplayerGameView(options: MultiplayerGameViewOptions): 
             className: "answer-panel",
             attrs: { "data-map-card": "" },
             children: [
-              el("div", { className: "panel-top", children: [roundLine, el("div", { className: "panel-title", children: [roundTitle] })] }),
+              el("div", { className: "panel-top", children: [roundLine, el("div", { className: "panel-title", children: [roundTitle, fold.button] })] }),
               answerForm,
               el("div", { className: "panel-rest", children: [feedback, resultList, el("div", { className: "round-tools", children: [skip.element] })] }),
             ],
@@ -193,6 +195,7 @@ export function createMultiplayerGameView(options: MultiplayerGameViewOptions): 
       const isMapHighlightRound = visibleRound?.prompt.kind === "map-highlight";
       const isFlagColorRound = visibleRound?.prompt.kind === "flag-colors";
       const isNewRound = roundKey !== null && roundKey !== renderedRoundKey;
+      if (isNewRound || state.roundResult || !visibleRound) fold.expand();
       if (isNewRound) {
         answerInput.value = "";
       }

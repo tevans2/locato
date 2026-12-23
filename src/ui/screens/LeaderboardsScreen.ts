@@ -5,7 +5,7 @@ import { timerKeysForMode } from "../../core/timer/keys";
 import { formatElapsedTime, readStoredTime } from "../../core/timer/playTimer";
 import type { Screen } from "../../app/router";
 import { el } from "../dom/createElement";
-import { createSitePage, shellIcon, type ShellContext } from "../shell";
+import { createSitePage, shellIcon, trapOverlay, type ShellContext } from "../shell";
 import "../../styles/leaderboards.css";
 
 /*
@@ -78,6 +78,7 @@ interface BoardResponse {
 }
 
 const numberFormat = new Intl.NumberFormat("en-US");
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Screen {
   const { shell, storage } = options;
@@ -112,103 +113,137 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
     return typeof value.score === "number" ? numberFormat.format(value.score) : "—";
   }
 
-  /** "1:02.3" for times; "38,420 / 50,000" (the max quieter) for scores. */
+  /** Show the maximum once in the column heading but announce it in each score. */
   function valueNode(mode: BoardMode, value: { readonly timeMs?: number; readonly score?: number }, className: string): HTMLElement {
     const node = el("span", { className, children: [el("span", { className: "lb-value-main", text: formatValue(mode, value) })] });
     if (mode.config.metric === "score" && mode.config.maxScore) {
-      node.append(el("span", { className: "lb-value-max", text: ` / ${numberFormat.format(mode.config.maxScore)}` }));
+      node.append(el("span", { className: "lb-value-max sr-only", text: ` / ${numberFormat.format(mode.config.maxScore)}` }));
     }
     return node;
   }
 
-  // ---------- Mode picker ----------
+  // The game and its optional variant share the same keyboard and dismissal behaviour.
+  function createPicker(id: string) {
+    const value = el("span", { className: "lb-choice" });
+    const trigger = el("button", {
+      className: "lb-trigger",
+      attrs: { type: "button", "aria-haspopup": "dialog", "aria-controls": id, "aria-expanded": "false" },
+      children: [value, shellIcon("chevron-down", 16, 2)],
+    });
+    const menu = el("div", {
+      className: "lb-menu",
+      attrs: { id, role: "dialog", hidden: "" },
+    });
+    const host = el("div", { className: id, children: [trigger, menu] });
+    let overlay: ReturnType<typeof trapOverlay> | undefined;
+    function close() {
+      menu.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      overlay?.release();
+      overlay = undefined;
+    }
+    function open() {
+      trigger.focus({ preventScroll: true });
+      trigger.setAttribute("aria-expanded", "true");
+      menu.hidden = false;
+      const active = menu.querySelector<HTMLButtonElement>(".is-selected");
+      overlay = trapOverlay({ surface: menu, initialFocus: active, ignore: [trigger], onDismiss: close });
+      if (active) menu.scrollTop = active.offsetTop - (menu.clientHeight - active.offsetHeight) / 2;
+    }
+    trigger.addEventListener("click", () => menu.hidden ? open() : close());
+    menu.addEventListener("keydown", (event) => {
+      const buttons = [...menu.querySelectorAll("button")];
+      const index = buttons.findIndex((item) => item === document.activeElement);
+      const next = event.key === "ArrowDown" || event.key === "ArrowRight" ? (index + 1) % buttons.length
+        : event.key === "ArrowUp" || event.key === "ArrowLeft" ? (index + buttons.length - 1) % buttons.length
+        : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      buttons[next]?.focus();
+    });
+    signal.addEventListener("abort", close);
+    return { host, value, trigger, menu, close };
+  }
 
+  const picker = createPicker("lb-modes");
+  const variantPicker = createPicker("lb-variants");
+  const title = el("span", { className: "lb-title", attrs: { id: "lb-mode-title" } });
   const modeButtons = new Map<GameModeId, HTMLButtonElement>();
-  const picker = el("nav", {
-    className: "lb-modes",
-    attrs: { "aria-label": "Leaderboard modes" },
-    children: BOARD_GROUPS.map(({ group, modes }) =>
-      el("div", {
-        className: "lb-modes-group",
-        attrs: { "data-group": group.id, role: "group", "aria-label": group.label },
-        children: [
-          el("h2", { className: "lb-modes-label", text: group.label, attrs: { "aria-hidden": "true" } }),
-          el("div", {
-            className: "lb-modes-list",
-            children: modes.map((mode) => {
-              const button = el("button", {
-                className: "lb-mode",
-                attrs: { type: "button", "data-mode": mode.id, "data-group": group.id, "aria-pressed": "false" },
-                text: mode.label,
-                on: { click: () => select(mode.id) },
-              });
-              modeButtons.set(mode.id, button);
-              return button;
-            }),
-          }),
-        ],
-      }),
-    ),
-  });
+  picker.menu.setAttribute("aria-label", "Choose a game");
+  for (const { group, modes } of BOARD_GROUPS) {
+    picker.menu.append(el("div", {
+      className: "lb-modes-group",
+      attrs: { "data-group": group.id, role: "group", "aria-label": group.label },
+      children: [
+        el("h2", { className: "lb-modes-label", text: group.label, attrs: { "aria-hidden": "true" } }),
+        ...modes.map((mode) => {
+          const button = el("button", {
+            className: "lb-mode",
+            attrs: { type: "button", "data-mode": mode.id },
+            children: [shellIcon(mode.icon, 17), el("span", { text: mode.label }), shellIcon("check", 16, 2)],
+            on: { click: () => { picker.close(); select(mode.id); } },
+          });
+          modeButtons.set(mode.id, button);
+          return button;
+        }),
+      ],
+    }));
+  }
 
   function renderPicker(): void {
+    picker.trigger.setAttribute("aria-label", `Game, ${selected.label}`);
+    title.textContent = selected.label;
+    picker.value.replaceChildren(shellIcon(selected.icon, 18), title);
     for (const [id, button] of modeButtons) {
       const active = id === selected.id;
       button.setAttribute("aria-pressed", String(active));
       button.classList.toggle("is-selected", active);
     }
+    const choices = selected.config.variants;
+    variantPicker.host.hidden = choices.length < 2;
+    variantPicker.menu.replaceChildren();
+    if (variantPicker.host.hidden) return;
+    const label = selected.id === "flags" ? "Flag set" : "Continent";
+    const current = variantFor(selected);
+    const display = (choice: string) => selected.id === "name-all" && choice === "" ? "World" : VARIANT_LABELS[choice] ?? choice;
+    variantPicker.value.textContent = display(current);
+    variantPicker.trigger.setAttribute("aria-label", `${label}, ${display(current)}`);
+    variantPicker.menu.setAttribute("aria-label", label);
+    variantPicker.menu.append(el("div", {
+      attrs: { role: "menu", "aria-label": label },
+      children: choices.map((choice) =>
+        el("button", {
+          className: `lb-segment${choice === current ? " is-selected" : ""}`,
+          attrs: { type: "button", role: "menuitemradio", "aria-checked": String(choice === current), "data-variant": choice },
+          children: [el("span", { text: display(choice) }), shellIcon("check", 16, 2)],
+          on: { click: () => { variantPicker.close(); selectVariant(choice); } },
+        }),
+      ),
+    }));
   }
 
-  // ---------- Board header: mode, one line, the call to action ----------
+  // ---------- Board header ----------
 
-  const eyebrow = el("p", { className: "lb-eyebrow" });
-  const title = el("h1", { className: "lb-title", attrs: { id: "lb-mode-title", tabindex: "-1" } });
+  const eyebrow = el("p", { className: "lb-eyebrow sr-only" });
   const attempt = el("p", { className: "lb-attempt" });
   const standingLine = el("p", { className: "lb-standing", attrs: { "aria-live": "polite" } });
   const playButton = el("button", {
-    className: "shell-btn shell-btn-primary btn-big lb-play",
+    className: "shell-btn shell-btn-primary lb-play",
     attrs: { type: "button" },
     on: { click: () => shell.openGame(selected.id, "timed", variantFor(selected) || undefined) },
   });
   const practiseLink = el("button", {
-    className: "text-link lb-practise",
-    text: "or practise first",
+    className: "lb-practise",
     attrs: { type: "button" },
     on: { click: () => shell.openGame(selected.id, "practice") },
   });
-  const variantHost = el("div", { className: "lb-variants" });
-
   const boardHead = el("header", {
     className: "lb-board-head",
-    children: [title, el("div", { className: "lb-about", children: [attempt, eyebrow] }), el("div", { className: "lb-cta", children: [playButton, practiseLink] }), standingLine],
+    children: [
+      el("div", { className: "lb-filters", children: [picker.host, variantPicker.host] }),
+      attempt, eyebrow, playButton, practiseLink,
+    ],
   });
-
-  function renderVariants(): void {
-    const choices = selected.config.variants;
-    if (choices.length < 2) {
-      variantHost.hidden = true;
-      variantHost.replaceChildren();
-      return;
-    }
-    variantHost.hidden = false;
-    const label = selected.id === "flags" ? "Flag set" : selected.id === "puzzle" || selected.id === "name-all" ? "Continent" : "Board";
-    const current = variantFor(selected);
-    variantHost.replaceChildren(
-      el("span", { className: "lb-variants-label", text: label, attrs: { id: "lb-variant-label" } }),
-      el("div", {
-        className: "lb-segments",
-        attrs: { role: "radiogroup", "aria-labelledby": "lb-variant-label" },
-        children: choices.map((choice) =>
-          el("button", {
-            className: `lb-segment${choice === current ? " is-selected" : ""}`,
-            text: selected.id === "name-all" && choice === "" ? "World" : VARIANT_LABELS[choice] ?? choice,
-            attrs: { type: "button", role: "radio", "aria-checked": String(choice === current), "data-variant": choice },
-            on: { click: () => selectVariant(choice) },
-          }),
-        ),
-      }),
-    );
-  }
 
   function renderHead(): void {
     const group = BOARD_GROUPS.find((entry) => entry.modes.includes(selected))!.group;
@@ -216,14 +251,15 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
     boardCard.dataset.group = group.id;
     boardCard.dataset.metric = metric;
     eyebrow.textContent = metric === "time" ? "Fastest time wins." : "Highest score wins.";
-    title.textContent = selected.label;
     attempt.textContent = selected.config.attempt;
     const single = selected.config.runs === "single";
     // Single-run modes have no practice: "Play GeoGuessr" opens the one game, whose best posts.
-    playButton.textContent = single ? `Play ${selected.label}` : PLAY_LABELS[metric];
+    playButton.replaceChildren(shellIcon(metric === "time" ? "timer" : "play", 17, 2), single ? `Play ${selected.label}` : PLAY_LABELS[metric]);
     practiseLink.hidden = single;
-    if (!single) practiseLink.textContent = runLabels(selected.id).practice === "Custom" ? "or play with custom settings" : "or practise first";
-    renderVariants();
+    if (!single) {
+      const custom = runLabels(selected.id).practice === "Custom";
+      practiseLink.replaceChildren(custom ? "or play with " : "or ", el("span", { text: custom ? "custom settings" : "practise first" }));
+    }
     renderStanding();
   }
 
@@ -245,9 +281,9 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
       if (local !== null) parts.push(el("span", { text: "Best on this device " }), el("strong", { text: formatElapsedTime(local) }));
       parts.push(
         el("button", {
-          className: "text-link lb-guest-note",
+          className: "lb-guest-note",
           attrs: { type: "button" },
-          text: "Sign in to post your scores",
+          children: [el("span", { text: "Sign in" }), document.createTextNode(" to post your scores")],
           on: { click: () => shell.openAccount() },
         }),
       );
@@ -262,11 +298,14 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
   const boardColumns = el("div", { className: "lb-board-columns", attrs: { "aria-hidden": "true" } });
   const boardList = el("ol", { className: "lb-board-list", attrs: { "aria-labelledby": "lb-mode-title" } });
   const moreButton = el("button", { className: "shell-btn shell-btn-quiet lb-more", text: "Show more", attrs: { type: "button", hidden: "" }, on: { click: () => void loadBoard(false) } });
-  const boardBody = el("div", { className: "lb-board-body", children: [boardColumns, boardList, boardState, moreButton] });
+  const boardBody = el("div", { className: "lb-board-body", children: [boardHead, boardColumns, boardList, boardState, moreButton] });
   const boardCard = el("section", {
     className: "lb-board",
-    attrs: { "aria-labelledby": "lb-mode-title", "aria-busy": "false" },
-    children: [boardBody, el("div", { className: "lb-side", children: [boardHead, variantHost, picker] })],
+    attrs: { "aria-labelledby": "lb-title", "aria-busy": "false" },
+    children: [
+      el("div", { className: "lb-heading", children: [el("h1", { text: "Rankings", attrs: { id: "lb-title" } }), standingLine] }),
+      boardBody,
+    ],
   });
 
   let boardEntries: BoardEntry[] = [];
@@ -296,6 +335,7 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
         el("span", { className: "lb-row-rank", text: numberFormat.format(entry.rank), attrs: { "aria-label": `Rank ${entry.rank}` } }),
         avatar(entry),
         name,
+        el("span", { className: "lb-date", text: entry.achievedAt ? dateFormat.format(entry.achievedAt) : "—" }),
         valueNode(selected, entry, "lb-row-value"),
       ],
     });
@@ -311,7 +351,7 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
     }
     boardList.replaceChildren(...rows);
     boardList.hidden = rows.length === 0;
-    boardColumns.replaceChildren(el("span", { text: "Rank" }), el("span", { text: "Player" }), el("span", {
+    boardColumns.replaceChildren(el("span", { text: "Rank" }), el("span", { text: "Player" }), el("span", { className: "lb-date", text: "Date" }), el("span", {
       text: selected.config.metric === "time" ? "Time" : "Score",
       children: selected.config.maxScore ? [el("span", { className: "lb-columns-max", text: ` / ${numberFormat.format(selected.config.maxScore)}` })] : [],
     }));
@@ -346,6 +386,7 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
         el("div", {
           className: "lb-empty",
           children: [
+            shellIcon("trophy", 28),
             el("strong", { text: time ? "No times on this board yet" : "No scores on this board yet" }),
             el("span", { text: time ? "Finish a timed run to take first place." : selected.config.runs === "single" ? "Finish a run to take first place." : "Play a ranked attempt to take first place." }),
           ],
@@ -413,15 +454,6 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
     renderAll();
     options.onSelect?.(selected.id, variantFor(selected));
     void loadBoard(true);
-    revealSelectedMode();
-  }
-
-  /** On phones the picker scrolls sideways: keep the chosen chip in view (without scrolling the page). */
-  function revealSelectedMode(): void {
-    const chip = modeButtons.get(selected.id);
-    if (!chip || picker.scrollWidth <= picker.clientWidth) return;
-    const left = chip.offsetLeft - (picker.clientWidth - chip.offsetWidth) / 2;
-    picker.scrollTo?.({ left: Math.max(0, left), behavior: "smooth" });
   }
 
   function selectVariant(variant: string): void {
@@ -458,7 +490,6 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
 
   renderAll();
   void loadBoard(true);
-  requestAnimationFrame(() => revealSelectedMode());
   const syncAuth = (): void => void fetchAuthState().then((state) => {
     if (destroyed) return;
     applyAuth(state.user);

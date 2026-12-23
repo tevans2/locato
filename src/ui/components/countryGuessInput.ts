@@ -1,6 +1,7 @@
 import type { Country, CountryIndex } from "../../core/countries";
 import { resolveCountryName, suggestCountryNames } from "../../core/overland/names";
 import { el } from "../dom/createElement";
+import { createGuessSubmit } from "./mapQuestion";
 
 /**
  * A "type a country" box for the guessing modes (Overland, Mystery country): matching countries
@@ -37,6 +38,8 @@ export interface CountryGuessInput {
   readonly feedback: HTMLElement;
   /** Empty the box and close the list. */
   readonly clear: () => void;
+  /** Close the suggestions without discarding a draft answer. */
+  readonly closeSuggestions: () => void;
   /**
    * `disabled` while nothing can be guessed; `busy` while a guess is being checked (read-only
    * rather than disabled, so the phone keyboard stays up).
@@ -59,7 +62,7 @@ export function createCountryGuessInput(options: CountryGuessInputOptions): Coun
       placeholder: options.placeholder ?? "Type a country", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": listId,
     },
   });
-  const addButton = el("button", { className: `primary-action ${prefix}-add`, text: options.action ?? "Add", attrs: { type: "submit" } });
+  const addButton = createGuessSubmit(options.action ?? "Add", `${prefix}-add`);
   const list = el("ul", { className: `country-suggestions ${prefix}-suggestions`, attrs: { id: listId, role: "listbox", "aria-label": "Matching countries" } });
   list.hidden = true;
   const feedback = el("p", { className: `feedback ${prefix}-feedback`, attrs: { role: "status", "aria-live": "polite" } });
@@ -97,18 +100,20 @@ export function createCountryGuessInput(options: CountryGuessInputOptions): Coun
           el("span", { text: country.name }),
         ],
       });
-      // Pointer down, not click: the input keeps focus, so the keyboard stays open on phones.
-      option.addEventListener("pointerdown", (event) => {
-        event.preventDefault();
-        options.onPick(country);
-      });
+      // Keep focus on the input. Wait for a click so scrolling through matches can't submit a guess.
+      option.addEventListener("click", () => options.onPick(country));
       option.addEventListener("mousedown", (event) => event.preventDefault());
       return option;
     }));
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
-    if (active >= 0) input.setAttribute("aria-activedescendant", `${listId}-${active}`);
-    else input.removeAttribute("aria-activedescendant");
+    if (active >= 0) {
+      input.setAttribute("aria-activedescendant", `${listId}-${active}`);
+      list.children[active]?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    } else {
+      input.removeAttribute("aria-activedescendant");
+      list.scrollTop = list.scrollLeft = 0;
+    }
   }
 
   function update(): void {
@@ -162,6 +167,7 @@ export function createCountryGuessInput(options: CountryGuessInputOptions): Coun
     form,
     input,
     feedback,
+    closeSuggestions: hide,
     clear() {
       input.value = "";
       hide();

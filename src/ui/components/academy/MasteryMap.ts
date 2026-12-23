@@ -3,6 +3,8 @@ import type { Continent, CountryCode, CountryId, CountryIndex } from "../../../c
 import type { WorldCountryFeature } from "../../../core/map";
 import { el } from "../../dom/createElement";
 import { createWorldMapView, type WorldMapView } from "../../dom/renderWorldMap";
+import { CENTRE_LONGITUDE } from "../../map/geometry";
+import { TURN } from "../../map/projection";
 
 /**
  * The Academy's world map: every country tinted by how well the player knows it. Clicking a
@@ -46,14 +48,35 @@ export interface MasteryMap {
 
 export function createMasteryMap(options: MasteryMapOptions): MasteryMap {
   const { countryIndex } = options;
+  let groupIds = new Set<CountryId>();
+  let pickedId: CountryId | null = null;
+  let hotId: CountryId | null = null;
+  let hoveredId: CountryId | null = null;
+  let visited: CountryCode[] = [];
   const map: WorldMapView = createWorldMapView(options.features, countryIndex, {
     label: "World mastery map. Countries are shaded by how well you know them; select one to open its learning group. Drag to move, scroll to zoom.",
     browse: true,
+    recenter: { label: "Show the whole world", onClick: () => showWorld() },
+    nameOf: (id) => groupIds.has(id) || id === pickedId ? null : countryIndex.byId[id]?.name ?? null,
+    onCountryHover: (id) => {
+      hoveredId = id;
+      updateDots();
+    },
     onCountryClick: (countryId) => {
       const country = countryIndex.byId[countryId];
       if (country) options.onSelectCountry(country.code);
     },
   });
+
+  // The game view crops to fill small maps. Fit a full turn here, within worldCanvas's zoom limit.
+  function showWorld(now = false): void {
+    map.map.frame((width, height) => ({
+      at: [CENTRE_LONGITUDE, 17],
+      to: [width / 2, height / 2 + (height < 400 ? 6 : 0)],
+      scale: Math.max(width / TURN, height / 4.3),
+    }), { now });
+  }
+  showWorld(true);
 
   const legend = el("ul", {
     className: "academy-map-legend",
@@ -66,9 +89,6 @@ export function createMasteryMap(options: MasteryMapOptions): MasteryMap {
   // Focusable (programmatically) so focus can return here after a group opened from the map closes.
   const element = el("div", { className: "academy-map", attrs: { tabindex: "-1" }, children: [map.element, legend] });
 
-  let pickedId: CountryId | null = null;
-  let hotId: CountryId | null = null;
-
   function idForCode(code: CountryCode | null): CountryId | null {
     return code ? countryIndex.byCode.get(code.toUpperCase())?.id ?? null : null;
   }
@@ -79,19 +99,32 @@ export function createMasteryMap(options: MasteryMapOptions): MasteryMap {
   }
 
   function update(next: AcademyProgress): void {
+    visited = [];
     for (const [id, path] of map.pathByCountryId) {
       const country = countryIndex.byId[id];
       if (!country) continue;
       path.dataset.mastery = countryMastery(next, country.code);
+      if (path.dataset.mastery !== "new") visited.push(country.code);
     }
+    updateDots();
   }
 
-  let groupIds = new Set<CountryId>();
+  // Keep tiny countries pickable everywhere, but show dots only for progress, hover and the current group.
+  function updateDots(): void {
+    const codes = new Set(visited);
+    for (const id of [...groupIds, hoveredId]) {
+      const country = id === null ? undefined : countryIndex.byId[id];
+      if (country) codes.add(country.code);
+    }
+    map.map.set({ dots: [...codes] });
+  }
+
   function showGroup(group: LearningGroup | null, showOptions: { readonly focus?: boolean; readonly animate?: boolean } = {}): void {
     for (const id of groupIds) toggleOn(id, "is-in-group", false);
     groupIds = new Set(group ? group.countryCodes.map((code) => idForCode(code)).filter((id): id is CountryId => id !== null) : []);
     for (const id of groupIds) toggleOn(id, "is-in-group", true);
     element.classList.toggle("has-group", group !== null);
+    updateDots();
     nameGroup();
     if (!group || !showOptions.focus) return;
     map.focusCountries(group.countryCodes, { pad: 56, min: 0.3, now: showOptions.animate === false });
@@ -127,7 +160,7 @@ export function createMasteryMap(options: MasteryMapOptions): MasteryMap {
   function focusContinent(continent: Continent | null, focusOptions: { readonly animate?: boolean } = {}): void {
     const animate = focusOptions.animate ?? true;
     if (!continent) {
-      map.resetView({ animate });
+      showWorld(!animate);
       return;
     }
     const [west, south, east, north] = CONTINENT_FRAMES[continent];

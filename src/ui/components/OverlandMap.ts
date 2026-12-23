@@ -52,8 +52,10 @@ export function createOverlandMap(features: readonly WorldCountryFeature[], coun
         const at = view.map.labelPlace(code);
         return at ? [{ text: countryIndex.byCode.get(code)?.name ?? code, at, tone }] : [];
       });
+      // Put the endpoint tags outside the route, leaving the countries in between visible.
+      const ends = labels.filter(({ tone }) => tone === "start" || tone === "end").sort((a, b) => a.at[1] - b.at[1]);
       view.map.set({
-        tags: labels.filter(({ tone }) => tone === "start" || tone === "end"),
+        tags: ends.map((end, i) => ({ ...end, below: i === 0 })),
         names: labels.filter(({ tone }) => tone === "missed"),
       });
     });
@@ -79,7 +81,14 @@ export function createOverlandMap(features: readonly WorldCountryFeature[], coun
   }
 
   function frame({ animate = false }: { readonly animate?: boolean } = {}): void {
-    view.focusCountries([...tones.keys(), ...outlined], { pad: 64, min: 0.28, now: !animate || prefersReducedMotion() });
+    view.map.whenReady(() => {
+      // A continent-sized endpoint can push the other end off a phone screen. Fit the two
+      // labelled locations, keeping the whole shape of each intervening guess and hint.
+      const places = [...tones].map(([code, tone]) =>
+        tone === "start" || tone === "end" ? view.map.labelPlace(code) ?? code : code,
+      );
+      view.map.fit([...places, ...outlined], { pad: 32, min: 0.28, zoom: 0.78, now: !animate || prefersReducedMotion() });
+    });
   }
 
   function setBordersVisible(visible: boolean): void {

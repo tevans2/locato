@@ -1,3 +1,4 @@
+export { countryCenter } from "./countryCenter";
 export { detectCountryGuess, submitCountryGuess } from "./countryGuessing";
 export {
   MAP_MAX_LATITUDE,

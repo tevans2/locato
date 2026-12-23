@@ -5,6 +5,7 @@ import { fetchMapTapRound, fetchWikipediaSummary, isValidLatLng, MAP_TAP_CATEGOR
 import { difficultyForSkill, defaultMapTapSkill, readMapTapSkill, recordMapTapResult, saveMapTapSkill } from "../../core/maptap/skill";
 import type { GameModeId } from "../../core/gameModes";
 import { MAP_TAP_ATTEMPT_TARGETS } from "../../core/leaderboards";
+import { createMapFold } from "../components/mapQuestion";
 import { el } from "../dom/createElement";
 import { createPinMap, type PinMap, type PinMapOptions, type PinMapClick } from "../components/PinMap";
 import { createMapTapInfoOverlay, type MapTapInfoOverlay } from "../components/MapTapInfoOverlay";
@@ -143,13 +144,14 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
   let hasStarted = isDailyChallenge || ranked;
   const selectedCategoryIds = new Set<MapTapCategory>(CATEGORIES.map((category) => category.value));
 
+  const fold = createMapFold();
   const promptTarget = el("h1", { className: "maptap-target", text: "Loading…" });
   const promptMeta = el("p", { className: "round-more card-note maptap-prompt-meta" });
   const runStats = createBarStats("Target", "Points");
   const roundLine = isDailyChallenge
     ? el("p", {
         className: "round-line",
-        children: options.dailyChallenge?.practice ? [document.createTextNode("Practice, nothing is scored")] : [document.createTextNode("Worth "), el("b", { text: String(DAILY_POINTS_PER_ROUND) }), document.createTextNode(" points")],
+        children: options.dailyChallenge?.practice ? [document.createTextNode("Practice"), el("span", { className: "sr-only", text: ", nothing is scored" })] : [el("span", { className: "sr-only", text: "Worth " }), el("b", { text: String(DAILY_POINTS_PER_ROUND) }), document.createTextNode(" points")],
       })
     : null;
   const statusText = el("p", { className: "round-more maptap-status", attrs: { role: "status" } });
@@ -202,6 +204,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
       void submitGuess(point);
     },
   });
+  map.setAcceptingGuesses(false);
 
   const infoOverlay = services.createInfoOverlay();
 
@@ -259,6 +262,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
   }
 
   function renderResult(result: MapTapGuessResult): void {
+    fold.expand();
     resultPanel.hidden = false;
     const lastOfRun = !isDailyChallenge && runResults.length >= runLength;
     nextLabel.textContent = isDailyChallenge ? "Next" : lastOfRun ? "See results" : "Next target";
@@ -333,7 +337,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     renderTarget(target);
     if (!ranked && !isDailyChallenge) adaptiveRoundIndex += 1;
     // How it works is said once, on the first target.
-    statusText.textContent = runResults.length === 0 ? "Click the map once, as close as you can." : "";
+    statusText.textContent = runResults.length === 0 ? "Drag to explore. Zoom in and tap to place your pin." : "";
     map.reset();
     map.setAcceptingGuesses(true);
     setControlsDisabled(false);
@@ -583,8 +587,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     className: "maptap-play-panel",
     attrs: isDailyChallenge || ranked ? {} : { hidden: "true" },
     children: [
-      ...(roundLine ? [roundLine] : []),
-      promptTarget,
+      el("div", { className: "panel-title", children: [promptTarget, ...(roundLine ? [roundLine] : []), fold.button] }),
       promptMeta,
       statusText,
       resetButton,

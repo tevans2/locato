@@ -1,6 +1,6 @@
 import type { CountryId, CountryIndex } from "../../core/countries";
 import { MAP_MAX_LATITUDE, MAP_MIN_LATITUDE, MAP_VIEWBOX_HEIGHT, MAP_VIEWBOX_WIDTH, type WorldCountryFeature } from "../../core/map";
-import { HEAT_COLOURS, MAP_COLOURS } from "../map/palette";
+import { HEAT_COLOURS, MAP_COLOURS, MASTERY_COLOURS } from "../map/palette";
 import type { LngLat } from "../map/projection";
 import type { FitOptions, WorldCanvas } from "../map/worldCanvas";
 import { createWorldMap } from "../map/worldMap";
@@ -35,8 +35,6 @@ const TONES: readonly (readonly [className: string, colour: string])[] = [
   ["is-guessed", MAP_COLOURS.right],
   ["is-missing", MAP_COLOURS.askSoft],
 ];
-/** How well a country is known, from its `data-mastery`. */
-const MASTERY: Readonly<Record<string, string>> = { learning: "#c4e8d2", familiar: MAP_COLOURS.part, mastered: MAP_COLOURS.right };
 
 export interface MapArea {
   readonly x: number;
@@ -64,11 +62,15 @@ export interface WorldMapViewOptions {
   readonly onCountryHover?: (countryId: CountryId | null) => void;
 }
 
-export interface WorldMapView {
+interface CountryLayers {
+  readonly pathByCountryId: ReadonlyMap<CountryId, SVGPathElement>;
+  readonly missingDotByCountryId?: ReadonlyMap<CountryId, SVGCircleElement>;
+}
+
+export interface WorldMapView extends CountryLayers {
   readonly element: HTMLElement;
   /** The canvas, for pins, names and lines. */
   readonly map: WorldCanvas;
-  readonly pathByCountryId: ReadonlyMap<CountryId, SVGPathElement>;
   readonly setLabel: (label: string) => void;
   /** `quick` is for the next question of a run. */
   readonly focusCountry: (countryId: CountryId, options?: { readonly animate?: boolean; readonly quick?: boolean }) => void;
@@ -144,7 +146,7 @@ export function createWorldMapView(features: readonly WorldCountryFeature[], cou
     for (const [path, code] of codeByPath) {
       const tone = TONES.find(([className]) => path.classList.contains(className));
       if (tone) fills[code] = tone[1];
-      const known = path.dataset.mastery ? MASTERY[path.dataset.mastery] : undefined;
+      const known = path.dataset.mastery ? MASTERY_COLOURS[path.dataset.mastery] : undefined;
       if (known) base[code] = known;
     }
     if (anonymous) fills[anonymous] = MAP_COLOURS.ask;
@@ -207,24 +209,28 @@ export function createWorldMapView(features: readonly WorldCountryFeature[], cou
   };
 }
 
-function setClass(view: WorldMapView, className: string, has: (countryId: CountryId) => boolean): void {
-  for (const [id, path] of view.pathByCountryId) path.classList.toggle(className, has(id));
+function setClass(view: CountryLayers, className: string, has: (countryId: CountryId) => boolean): void {
+  for (const [id, path] of view.pathByCountryId) {
+    const active = has(id);
+    path.classList.toggle(className, active);
+    view.missingDotByCountryId?.get(id)?.classList.toggle(className, active);
+  }
 }
 
-export function setWorldMapTargetCountry(view: WorldMapView, countryId: CountryId | null): void {
+export function setWorldMapTargetCountry(view: CountryLayers, countryId: CountryId | null): void {
   setClass(view, "is-target", (id) => id === countryId);
 }
 
 /** Countries still to be found, while the player has asked to see them. */
-export function setWorldMapMissingCountries(view: WorldMapView, countryIds: ReadonlySet<CountryId>): void {
+export function setWorldMapMissingCountries(view: CountryLayers, countryIds: ReadonlySet<CountryId>): void {
   setClass(view, "is-missing", (id) => countryIds.has(id));
 }
 
-export function setWorldMapReviewCountries(view: WorldMapView, countryIds: ReadonlySet<CountryId>, activeCountryId: CountryId | null): void {
+export function setWorldMapReviewCountries(view: CountryLayers, countryIds: ReadonlySet<CountryId>, activeCountryId: CountryId | null): void {
   setClass(view, "is-review-missed", (id) => countryIds.has(id));
   setClass(view, "is-review-active", (id) => id === activeCountryId);
 }
 
-export function updateWorldMapView(view: WorldMapView, guessedCountryIds: ReadonlySet<CountryId>): void {
+export function updateWorldMapView(view: CountryLayers, guessedCountryIds: ReadonlySet<CountryId>): void {
   setClass(view, "is-guessed", (id) => guessedCountryIds.has(id));
 }

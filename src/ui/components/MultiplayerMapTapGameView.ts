@@ -1,5 +1,6 @@
 import type { FinalResult, MapTapRoundResult, PlayerId, PublicRoomState, PublicRoundState } from "../../core/multiplayer";
 import { fetchWikipediaSummary } from "../../core/maptap/wikipedia";
+import { createMapFold } from "./mapQuestion";
 import { el } from "../dom/createElement";
 import { createPinMap } from "./PinMap";
 import { createMapTapInfoOverlay } from "./MapTapInfoOverlay";
@@ -65,6 +66,7 @@ export function createMultiplayerMapTapGameView(options: MultiplayerMapTapGameVi
   let wikiAbortController: AbortController | null = null;
 
   const roundLine = el("p", { className: "round-line" });
+  const fold = createMapFold();
   const promptTarget = el("h1", { className: "maptap-target", text: "Get ready" });
   const promptMeta = el("p", { className: "round-more maptap-prompt-meta" });
   const statusText = el("p", { className: "maptap-status", attrs: { role: "status" } });
@@ -109,7 +111,16 @@ export function createMultiplayerMapTapGameView(options: MultiplayerMapTapGameVi
         attrs: { "data-map-stage": "" },
         children: [
           el("div", { className: "flag-card", children: [map.element] }),
-          el("aside", { className: "map-card", attrs: { "data-map-card": "" }, children: [roundLine, promptTarget, promptMeta, statusText, resultList, infoOverlay.element, skip.element] }),
+          el("aside", {
+            className: "map-card",
+            attrs: { "data-map-card": "" },
+            children: [
+              el("div", { className: "panel-title", children: [promptTarget, fold.button] }),
+              el("div", { className: "card-note mp-target-detail", children: [roundLine, promptMeta] }),
+              el("div", { className: "round-tools", children: [skip.element] }),
+              statusText, resultList, infoOverlay.element,
+            ],
+          }),
         ],
       }),
       scoreList,
@@ -126,6 +137,8 @@ export function createMultiplayerMapTapGameView(options: MultiplayerMapTapGameVi
       const revealKey = reveal ? `${room.roomCode}:${reveal.targetName}:${reveal.targetLat}` : null;
 
       // New round — reset state
+      fold.button.hidden = !visibleRound || Boolean(reveal || finalResults);
+      if (roundKey !== renderedRoundKey || fold.button.hidden) fold.expand();
       if (roundKey !== renderedRoundKey) {
         renderedRoundKey = roundKey;
         hasGuessed = false;

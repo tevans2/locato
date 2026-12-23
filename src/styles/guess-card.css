@@ -1,23 +1,46 @@
-/* Overland and Mystery country: guesses on a card, each one coloured in on the map. */
-.guess-play { display: grid; gap: 12px; margin-top: 14px; }
-.guess-play > :is(.guess-trail, .mystery-hint-notes):empty, .guess-play > .round-more:empty { display: none; }
-.guess-meter { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.guess-meter > div { flex: 1; display: flex; gap: 4px; }
-.guess-meter > div > span { flex: 1; height: 8px; border-radius: 2px; background: var(--track); }
-/* A row of the card, edge to edge above the answer row. */
-.map-card .hint-row { justify-content: space-between; min-height: 48px; margin: 2px calc(-1 * var(--pad)) -16px; padding: 0 var(--pad); border-top: 1px solid var(--hair); border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-weight: 500; }
-.map-card .hint-row:hover:not(:disabled) { background: var(--tint); color: var(--ink); }
-:is(.overland-hint-cost, .mystery-hint-cost) { color: var(--soft); }
+/* Keep the question and its tools together, with the guess counter in the field. */
+.guess-play { display: grid; grid-template-columns: minmax(0, 1fr); }
+.guess-play > :is(.guess-trail, .mystery-hint-notes, .round-more):empty { display: none; }
+.guess-play > :is(.guess-trail, .mystery-hint-notes, .round-more) { margin: 4px 6px 0; }
+.guess-play > :is(.mystery-hint-notes, .round-more) { font-size: 14px; line-height: 1.35; }
+.guess-actions { display: flex; flex: none; align-items: center; margin: -4px 0; }
+.map-card:has(.guess-outcome:not([hidden])) .guess-actions { display: none; }
+.guess-actions button, .guess-meter {
+  display: inline-flex; flex: none; gap: 3px; align-items: center; justify-content: center;
+  min-height: 36px; min-width: 36px; padding: 0 6px; border-radius: 8px;
+  color: var(--soft); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums;
+  transition: background var(--fast), color var(--fast);
+}
+.guess-actions button:hover:not(:disabled), .guess-meter:hover:not(:disabled), .guess-meter[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.guess-actions .hint-row:disabled { opacity: .5; }
+.guess-meter { gap: 4px; font-size: 13px; }
+.guess-meter:disabled svg { display: none; }
+.guess-meter[aria-expanded="false"] svg { rotate: 180deg; }
+.guess-pips { display: flex; gap: 2px; margin-right: 4px; }
+.guess-pips > span { width: 5px; height: 5px; border-radius: 50%; background: var(--track); }
+.guess-meter:disabled .guess-pips { display: none; }
+.overland-panel, .mystery-panel { --question-width: 400px; }
+.is-on-map :is(.overland-panel, .mystery-panel) .panel-title { gap: 4px; }
+.is-on-map.is-today .shell-gamebar-stats { color: var(--soft); font-size: 14px; white-space: nowrap; }
+.is-on-map.is-today .shell-gamebar { grid-template-rows: var(--bar); }
+.is-on-map.is-today .shell-gamebar-stats { grid-area: 1 / 2; padding-bottom: 0; }
+.overland-route { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.overland-route .shell-icon { color: var(--soft); }
+.overland-endpoint { max-width: 100%; display: flex; align-items: center; gap: 6px; }
+.overland-endpoint .small-flag { flex: none; width: 20px; height: 14px; border-radius: 2px; }
 .overland-initial { font-weight: 600; color: var(--ink); }
 .overland-initial + .overland-initial { margin-left: 8px; }
 .small-flag { border-radius: 2px; box-shadow: 0 0 0 1px var(--hair); object-fit: cover; }
-
-/* The guesses, one line each. */
-.guess-trail { display: grid; }
-.guess-trail > li { border-top: 1px solid var(--hair); }
+.guess-trail { display: grid; max-height: min(190px, 26dvh); overflow-y: auto; overscroll-behavior: contain; }
+.mystery-guesses:not(.is-expanded) > li:not(:first-child) { display: none; }
+.guess-play:has(.country-suggestions:not([hidden])) > :is(.mystery-guesses, .mystery-known) { display: none; }
+.overland-panel:has(.guess-trail.is-expanded, .country-suggestions:not([hidden])) .overland-feedback:not([data-tone="warn"]) { display: none; }
+.guess-trail > li + li { border-top: 1px solid var(--hair); }
+.overland-feedback[data-tone="route"] { color: var(--right); }
+.overland-feedback[data-tone="off"], .map-card .feedback[data-tone="warn"] { color: var(--lost); }
 .overland-guess, .mystery-guess-main { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 .guess-trail > li:first-child { animation: rise .3s var(--ease); }
-:is(.overland-guess-name, .mystery-guess-name) { flex: 1; min-width: 0; font-weight: 500; }
+:is(.overland-guess-name, .mystery-guess-name) { flex: 1; overflow-wrap: anywhere; font-weight: 500; }
 .overland-guess-verdict { color: var(--soft); font-size: 14px; }
 :is(.overland-swatch, .mystery-swatch) { flex: none; width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px #0d2b3330; }
 .mystery-guess-distance { font-variant-numeric: tabular-nums; }
@@ -69,13 +92,17 @@
 .overland-howto-legend li { grid-template-columns: 14px 1fr; gap: 0 10px; align-items: center; }
 .overland-howto-legend li span:last-child { grid-column: 2; }
 
-@media (max-width: 799px), (max-width: 999px) and (orientation: portrait) {
-  .guess-play { gap: 10px; margin-top: 10px; }
-  .map-card .hint-row { min-height: 44px; margin-bottom: -12px; }
-  .overland-guesses { display: flex; flex-wrap: wrap; gap: 2px 16px; }
-  .overland-guesses > li { min-height: 28px; border: 0; }
-  .overland-guess-verdict { display: none; }
-  .mystery-guesses { max-height: 132px; overflow-y: auto; }
-  .is-mobile-typing :is(.guess-play, .overland-eyebrow, .mystery-eyebrow) { display: none; }
+
+@media (max-width: 419px) {
+  .guess-pips { display: none; }
+  .is-on-map .panel-title .overland-route { gap: 4px; font-size: 17px; }
+  .overland-endpoint { gap: 4px; }
 }
+@media (max-width: 359px) {
+  .overland-endpoint .small-flag { display: none; }
+  .guess-meter { padding-inline: 2px; }
+  .guess-play .input-row input[type="text"] { padding-inline: 8px 0; }
+  .is-on-map.is-today .shell-gamebar:has(.shell-run-best:not([hidden])) .shell-gamebar-stats { display: none; }
+}
+.is-mobile-typing .mystery-known { display: none; }
 .map-card .text-link { min-height: 40px; }

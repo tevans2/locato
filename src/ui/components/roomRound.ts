@@ -103,7 +103,8 @@ export function createSkipVote(onSkip: () => void): { readonly element: HTMLButt
       const voted = localPlayerId !== null && room.skipVotes.includes(localPlayerId);
       element.hidden = !open || needed === 0;
       element.disabled = !open || voted;
-      element.textContent = needed <= 1 ? "Skip" : voted ? `You want to skip, ${votes} of ${needed}` : votes > 0 ? `Skip, ${votes} of ${needed} want to` : "Skip";
+      element.textContent = needed > 1 && votes ? `${voted ? "Voted" : "Skip"} · ${votes}/${needed}` : "Skip";
+      element.setAttribute("aria-label", `${voted ? "Voted to skip" : "Skip round"}, ${votes} of ${needed} votes`);
     },
   };
 }

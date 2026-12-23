@@ -127,7 +127,23 @@ describe("Leaderboards screen", () => {
     expect(last.searchParams.get("variant")).toBe("Europe");
   });
 
-  it("shows variant pills only for modes with variants", async () => {
+  it("focuses the selected game and returns to the picker on Escape", async () => {
+    mockFetch();
+    const screen = mount({ shell: makeShell(), mode: "puzzle" });
+    await flush();
+    const trigger = q<HTMLButtonElement>(".lb-modes .lb-trigger")!;
+    trigger.click();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(q('.lb-mode[data-mode="puzzle"]'));
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    expect(document.activeElement).toBe(q(".lb-mode"));
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(trigger);
+    screen.destroy();
+  });
+
+  it("offers a second menu only for modes with variants", async () => {
     mockFetch();
     mount({ shell: makeShell(), mode: "flags" });
     await flush();
