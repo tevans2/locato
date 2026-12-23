@@ -13,6 +13,9 @@ import { createSitePage } from "../shell/SiteHeader";
 import { shareResult } from "../shell/ResultsCard";
 import { shareLink } from "../../core/shareLink";
 import { shellIcon } from "../shell/icons";
+import { createMapHero, showCountries } from "../components/mapHero";
+import { earnedColour } from "../map/palette";
+import type { LngLat } from "../map/projection";
 import { GAME_MODE_GROUPS, gameModeCatalogueEntry, type GameModeId } from "../../core/gameModes";
 import { overlandDailyNumber } from "../../core/overland/routes";
 import { mysteryDailyNumber } from "../../core/mystery/round";
@@ -92,20 +95,28 @@ export function formatUntilNextDaily(now: Date): string {
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
+/** "3 min 32 s". */
+function readableTime(milliseconds: number): string {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ""}`;
+}
+
 export function createDailyResultScreen(options: DailyResultScreenOptions): Screen {
   let destroyed = false;
   const { result } = options;
   const isToday = result.date === getLocalDailyDate();
   const achievementResult = recordDailyAchievement(options.storage, result.date);
   const shareLabel = el("span", { text: "Share" });
-  const shareButton = el("button", { className: "shell-btn shell-btn-primary", attrs: { type: "button", "data-action": "share" }, children: [shellIcon("share-2", 17, 2), shareLabel] });
-  const homeButton = el("button", { className: "shell-btn shell-btn-quiet", attrs: { type: "button", "data-action": "more-games" }, children: [el("span", { text: "Play more games" }), shellIcon("arrow-right", 17, 2)] });
+  const shareButton = el("button", { className: "shell-btn shell-btn-primary btn-big", attrs: { type: "button", "data-action": "share" }, children: [shareLabel] });
+  const homeButton = el("button", { className: "shell-btn shell-btn-quiet btn-big", attrs: { type: "button", "data-action": "more-games" }, children: [el("span", { text: "Play more games" })] });
   // Streak: this device's count until the account's (every device) arrives.
-  const streakValue = el("strong", { text: String(achievementResult.streak) });
+  const streakLine = el("span");
+  const showStreak = (days: number) => streakLine.replaceChildren(el("b", { text: `${days} day${days === 1 ? "" : "s"} running` }), ". ");
+  showStreak(achievementResult.streak);
   const rankBadge = el("p", { className: "daily-result-rank", attrs: { hidden: "" } });
   const nextDaily = el("span", { className: "daily-next-countdown" });
-  const leaderboardPanel = el("section", { className: "daily-side-panel daily-leaderboard-panel", children: [el("h2", { text: "Today's leaderboard" }), el("p", { className: "muted", text: "Loading today's leaderboard..." })] });
-  const retentionPanel = el("div", { className: "daily-retention-panel", children: [el("p", { className: "muted", text: "Loading daily history..." })] });
+  const leaderboardPanel = el("section", { className: "daily-side-panel daily-leaderboard-panel", children: [el("h2", { text: "Today's leaderboard" }), el("p", { className: "muted", text: "Loading today's leaderboard…" })] });
+  const retentionPanel = el("div", { className: "daily-retention-panel" });
   const practiceRounds = result.rounds?.filter((round) => round.points < DAILY_POINTS_PER_ROUND) ?? [];
   // Signed out, today: where this result would place, and the way onto the board (an account first,
   // or just a name). Filled in once the board loads.
@@ -114,48 +125,104 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
   let board: readonly DailyLeaderboardEntry[] | null = null;
 
   function roundExplanation(round: DailyRoundResult): string {
-    if (round.missed) return "Passed or revealed · 0 points";
-    if (round.categoryId === "map-tap") return `${Math.round(round.distanceKm ?? 0).toLocaleString("en-US")} km from target · ${10 - round.points} points lost`;
-    if (round.points === 10) return "Correct first time";
+    if (round.missed) return "Passed";
+    if (round.categoryId === "map-tap") return `${Math.round(round.distanceKm ?? 0).toLocaleString("en-US")} km away`;
+    if (round.points === DAILY_POINTS_PER_ROUND) return "Right first time";
     const wrong = round.categoryId === "overland" ? "extra guess" : "wrong guess";
-    const reasons = [round.hintsUsed > 0 ? `${round.hintsUsed} hint${round.hintsUsed === 1 ? "" : "s"}` : "", round.wrongGuesses > 0 ? `${round.wrongGuesses} ${wrong}${round.wrongGuesses === 1 ? "" : "es"}` : ""].filter(Boolean);
-    return `${reasons.join(" · ")} · ${10 - round.points} points lost`;
+    return [round.hintsUsed > 0 ? `${round.hintsUsed} hint${round.hintsUsed === 1 ? "" : "s"}` : "", round.wrongGuesses > 0 ? `${round.wrongGuesses} ${wrong}${round.wrongGuesses === 1 ? "" : "es"}` : ""].filter(Boolean).join(", ");
   }
 
-  // The share grid, drawn as tiles (the Share button copies the text version).
-  const tiles = el("ol", { className: "daily-tiles", attrs: { "aria-label": "Rounds at a glance" }, children: result.marks.map((mark, position) =>
-    el("li", { className: `daily-tile is-${mark}`, attrs: { title: `Round ${position + 1}: ${MARK_LABELS[mark]}`, "aria-label": `Round ${position + 1}: ${MARK_LABELS[mark]}` } })) });
+  /** What each round asked for: its answer in words, its flag, and where it is on the map. */
+  const answers = (result.rounds ?? []).map((round) => {
+    const country = round.countryCode ? options.countryIndex.byCode.get(round.countryCode) : undefined;
+    const location = round.targetId && round.categoryId === "map-tap" ? findMapTapLocation(round.targetId) : undefined;
+    const routeEnds = round.categoryId === "overland" ? (round.targetId ?? "").split("-") : null;
+    const nameOf = (code: string) => options.countryIndex.byCode.get(code)?.name ?? code;
+    const text = routeEnds ? routeEnds.map(nameOf).join(" to ") : location ? location.name
+      : round.categoryId === "capitals" ? country?.capital ?? "" : country?.name ?? round.countryCode ?? "";
+    const label = round.categoryId === "map-tap" ? "Map Tap" : round.categoryId === "streetview-country" ? "Street View" : round.categoryId === "overland" ? "Overland" : getCategory(round.categoryId)?.label ?? round.categoryId;
+    const codes = routeEnds ? routeEnds.filter((code) => options.countryIndex.byCode.has(code)) : country ? [country.code] : [];
+    const place: LngLat | null = location ? [location.lng, location.lat] : null;
+    return { round, text, label, codes, place };
+  });
+
+  const theme = result.challengeVersion === 2 ? dailyThemeForDate(result.date) : null;
+  /** Rounds counted in so far: straight after the last answer they arrive one by one. */
+  const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const fresh = !calm && answers.length > 0 && Math.abs(Date.now() - result.completedAt) < 8_000;
+  let counted = fresh ? 0 : answers.length;
+  let pointedAt: number | null = null;
+  const scoreText = el("strong", { attrs: { "aria-hidden": "true" }, text: String(fresh ? 0 : result.score) });
+
+  function drawAnswers(): void {
+    const seen = answers.slice(0, counted);
+    const fills: Record<string, string> = {};
+    // A country asked about twice takes the colour of its worse round.
+    for (const { codes, round } of [...seen].sort((a, b) => b.round.points - a.round.points)) for (const code of codes) fills[code] = earnedColour(round.points, DAILY_POINTS_PER_ROUND);
+    const placeOf = (answer: (typeof answers)[number]) => answer.place ?? hero.map.labelPlace(answer.codes[0] ?? "");
+    const named = new Set<string>();
+    const pointed = pointedAt === null ? undefined : answers[pointedAt];
+    const pointedPlace = pointed ? placeOf(pointed) : null;
+    hero.map.set({
+      seas: true,
+      fills,
+      pins: seen.flatMap(({ place, round }) => (place ? [{ at: place, dot: true, fill: earnedColour(round.points, DAILY_POINTS_PER_ROUND) }] : [])),
+      names: seen.flatMap((answer) => {
+        if (answer === pointed) return [];
+        if (answer.place) return [{ text: answer.text, at: answer.place }];
+        return answer.codes.flatMap((code) => {
+          const at = hero.map.labelPlace(code);
+          if (named.has(code)) return [];
+          named.add(code);
+          return at ? [{ text: options.countryIndex.byCode.get(code)?.name ?? code, at }] : [];
+        });
+      }),
+      tags: pointed && pointedPlace ? [{ text: pointed.text, at: pointedPlace }] : [],
+    });
+  }
+  function pointAt(position: number | null): void {
+    if (pointedAt === position) return;
+    pointedAt = position;
+    hero.map.whenReady(drawAnswers);
+  }
+
+  const recapRows = answers.map(({ round, text, label, codes }, position) => {
+    const mark = result.marks[position] ?? (round.points === DAILY_POINTS_PER_ROUND ? "correct" : round.points > 0 ? "hint" : "miss");
+    const code = codes[0];
+    const content = [
+      el("i", { className: "daily-recap-bar", attrs: { "aria-hidden": "true", style: `--v:${round.points / DAILY_POINTS_PER_ROUND}` } }),
+      el("span", { className: "daily-recap-flags", attrs: { "aria-hidden": "true" }, children: codes.length
+        ? codes.map((each) => el("img", { attrs: { src: `/assets/flags/${each.toLowerCase()}.svg`, alt: "" } }))
+        : [shellIcon("map-pin", 28, 1.8)] }),
+      el("strong", { className: "daily-recap-points", attrs: { "aria-label": `${round.points} out of ${DAILY_POINTS_PER_ROUND}` }, text: String(round.points) }),
+      el("span", { className: "daily-recap-answer", children: [el("b", { text }), el("span", { className: "daily-recap-mode", text: label }), el("span", { className: "daily-recap-reason", text: roundExplanation(round) })] }),
+    ];
+    const row = el("li", { className: `daily-recap-row is-${mark}${position < counted ? " is-in" : ""}`, children: [
+      code && codes.length === 1
+        ? el("button", { attrs: { type: "button", title: `About ${options.countryIndex.byCode.get(code)?.name ?? code}` }, on: { click: () => options.shell.openCountry(code) }, children: content })
+        : el("div", { children: content }),
+    ] });
+    row.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") pointAt(position); });
+    row.addEventListener("pointerleave", () => pointAt(null));
+    row.addEventListener("focusin", () => pointAt(position));
+    row.addEventListener("focusout", () => pointAt(null));
+    return row;
+  });
 
   const recap = el("section", { className: "daily-recap", attrs: { "aria-label": "Round by round review" }, children: [
-    el("div", { className: "daily-recap-heading", children: [el("h2", { text: "Your world tour" }),
-      el("div", { className: "daily-legend", children: (["correct", "hint", "miss"] as const).map((mark) => el("span", { children: [el("i", { className: `daily-tile is-${mark}` }), el("span", { text: MARK_LABELS[mark] })] })) })] }),
-    result.rounds?.length
-      ? el("ol", { className: "daily-recap-list", children: result.rounds.map((round, position) => {
-          const country = round.countryCode ? options.countryIndex.byCode.get(round.countryCode) : undefined;
-          const location = round.targetId && round.categoryId === "map-tap" ? findMapTapLocation(round.targetId) : undefined;
-          const routeEnds = round.categoryId === "overland" ? (round.targetId ?? "").split("-").map((code) => options.countryIndex.byCode.get(code)?.name ?? code) : null;
-          const answer = routeEnds ? routeEnds.join(" → ") : location ? location.name
-            : round.categoryId === "capitals" ? `${country?.capital ?? ""} → ${country?.name ?? round.countryCode}` : country?.name ?? round.countryCode ?? "";
-          const label = round.categoryId === "map-tap" ? "Map Tap" : round.categoryId === "streetview-country" ? "Street View" : round.categoryId === "overland" ? "Overland" : getCategory(round.categoryId)?.label ?? round.categoryId;
-          const mark = result.marks[position] ?? (round.points === DAILY_POINTS_PER_ROUND ? "correct" : round.points > 0 ? "hint" : "miss");
-          return el("li", { className: `daily-recap-row is-${mark}${round.points < 10 ? " has-loss" : ""}`, children: [
-            el("span", { className: "daily-recap-number", text: String(position + 1) }),
-            el("div", { className: "daily-recap-answer", children: [el("span", { className: "daily-recap-mode", text: label }), el("strong", { text: answer }), el("span", { className: "daily-recap-reason", text: roundExplanation(round) })] }),
-            el("strong", { className: "daily-recap-points", text: `${round.points}/10` }),
-          ] });
-        }) })
-      : el("p", { className: "muted", text: "Detailed review is available for newly played daily challenges." }),
+    answers.length
+      ? el("ol", { className: "daily-recap-list", children: recapRows })
+      : el("ol", { className: "marks", attrs: { "aria-label": "Rounds at a glance" }, children: result.marks.map((mark, position) => el("li", { className: `is-${mark}`, attrs: { "aria-label": `Round ${position + 1}: ${MARK_LABELS[mark]}` } })) }),
     ...(practiceRounds.length ? [el("div", { className: "daily-practice-cta", children: [
-        el("p", { text: `Revisit ${practiceRounds.length} question${practiceRounds.length === 1 ? "" : "s"} where you lost points. Practice won't change your daily score.` }),
-        el("button", { className: "shell-btn shell-btn-primary", text: "Practise what you missed", attrs: { type: "button", "data-action": "practice-daily" }, on: { click: options.onPractice } })] })]
-      : result.rounds ? [el("p", { className: "daily-clean-sweep", text: "A perfect tour — every round earned full points." })] : []),
+        el("button", { className: "shell-btn shell-btn-quiet", text: "Practise what you missed", attrs: { type: "button", "data-action": "practice-daily" }, on: { click: options.onPractice } }),
+        el("p", { text: `Revisit ${practiceRounds.length} question${practiceRounds.length === 1 ? "" : "s"} where you lost points. Your daily score won't change.` })] })]
+      : []),
   ] });
 
-  // Straight after the score: the games behind today's rounds, so the daily leads into the rest of Locato.
+  // The games behind today's rounds, so the daily leads into the rest of Locato.
   const keepPlaying = el("section", { className: "daily-keep-playing", attrs: { "aria-labelledby": "daily-keep-playing-title", tabindex: "-1" }, children: [
     el("div", { className: "daily-keep-heading", children: [
       el("h2", { attrs: { id: "daily-keep-playing-title" }, text: "Keep playing" }),
-      el("p", { className: "muted", text: `Every round today comes from a full game you can play as much as you like.${isToday ? " The daily is once a day; these aren't." : ""}` }),
     ] }),
     el("ul", { className: "daily-keep-games", children: keepPlayingGames(result).map(({ game, lost }) => {
       const mode = gameModeCatalogueEntry(game);
@@ -164,33 +231,25 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
         className: "daily-keep-card", attrs: { type: "button", "data-action": "keep-playing", "data-game": game },
         on: { click: () => options.shell.openGame(game, "practice") },
         children: [
-          el("span", { className: "daily-keep-icon", attrs: { "aria-hidden": "true" }, children: [shellIcon(mode.icon, 20, 1.7)] }),
-          el("span", { className: "daily-keep-copy", children: [
-            el("strong", { text: mode.label }),
-            ...(note ? [el("span", { className: `daily-keep-note${lost ? " is-loss" : ""}`, text: note })] : []),
-            el("span", { className: "daily-keep-description", text: mode.blurb }),
-          ] }),
-          el("span", { className: "daily-keep-cta", children: [el("span", { text: "Play" }), shellIcon("arrow-right", 16, 2)] }),
+          el("strong", { text: mode.label }),
+          el("span", { className: "daily-keep-note", text: note ?? mode.blurb }),
+          shellIcon("arrow-right", 20, 2),
         ],
       })] });
     }) }),
-    el("div", { className: "daily-keep-more", children: [
-      ...(isToday && options.shell.openDailyPuzzle ? [el("p", { children: [
-        el("span", { text: "Two more daily puzzles:" }),
-        el("button", { className: "daily-keep-link", attrs: { type: "button", "data-action": "daily-overland" }, on: { click: () => options.shell.openDailyPuzzle?.("overland") }, children: [shellIcon("route", 15, 1.8), el("span", { text: `Overland #${overlandDailyNumber(result.date)}` })] }),
-        el("button", { className: "daily-keep-link", attrs: { type: "button", "data-action": "daily-mystery" }, on: { click: () => options.shell.openDailyPuzzle?.("mystery") }, children: [shellIcon("compass", 15, 1.8), el("span", { text: `Mystery country #${mysteryDailyNumber(result.date)}` })] }),
-      ] })] : []),
-      el("button", { className: "shell-btn shell-btn-quiet", attrs: { type: "button", "data-action": "all-games" }, on: { click: () => options.shell.openGamePicker() }, children: [shellIcon("layout-grid", 16, 1.8), el("span", { text: `Browse all ${GAME_COUNT} games` })] }),
-    ] }),
+    ...(isToday && options.shell.openDailyPuzzle ? [
+      el("h3", { text: "Also new today" }),
+      el("ul", { className: "daily-keep-games", children: ([["overland", `Overland ${overlandDailyNumber(result.date)}`, "Cross the map by land"], ["mystery", `Mystery country ${mysteryDailyNumber(result.date)}`, "Eight guesses"]] as const).map(([game, title, note]) =>
+        el("li", { children: [el("button", { className: "daily-keep-link", attrs: { type: "button", "data-action": `daily-${game}` }, on: { click: () => options.shell.openDailyPuzzle?.(game) }, children: [
+          el("strong", { text: title }), el("span", { className: "daily-keep-note", text: note }), shellIcon("arrow-right", 20, 2),
+        ] })] })) }),
+    ] : []),
+    el("button", { className: "text-link", attrs: { type: "button", "data-action": "all-games" }, on: { click: () => options.shell.openGamePicker() }, text: `Browse all ${GAME_COUNT} games` }),
   ] });
-
-  function summaryStat(label: string, value: string | HTMLElement): HTMLElement {
-    return el("article", { children: [el("span", { text: label }), typeof value === "string" ? el("strong", { text: value }) : value] });
-  }
 
   function playerName(user: { readonly avatarEmoji: string | null; readonly username: string }, guest = false): HTMLElement {
     return el("span", { className: "daily-friend-name", children: [
-      el("span", { className: "daily-avatar", text: user.avatarEmoji ?? "", attrs: { "aria-hidden": "true" } }),
+      el("span", { className: `daily-avatar${user.avatarEmoji ? " is-emoji" : ""}`, text: user.avatarEmoji ?? user.username.slice(0, 1).toUpperCase(), attrs: { "aria-hidden": "true" } }),
       el("span", { text: user.username }),
       ...(guest ? [el("span", { className: "daily-guest-tag", text: "guest", attrs: { title: "Posted without an account" } })] : []),
     ] });
@@ -200,7 +259,7 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
     return el("li", {
       className: `daily-history-row daily-board-row${mine ? " is-you" : ""}`,
       children: [
-        el("span", { className: "daily-board-rank", text: `#${entry.rank}` }),
+        el("span", { className: "daily-board-rank", text: String(entry.rank) }),
         playerName(entry.user, entry.guest === true),
         ...(mine ? [el("span", { className: "daily-you-pill", text: "You" })] : []),
         el("strong", { text: `${entry.result.score}` }),
@@ -220,7 +279,7 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
     renderClaim();
     const heading = el("div", { className: "daily-side-heading", children: [el("h2", { text: isToday ? "Today's leaderboard" : "Leaderboard" }), ...(entries?.length ? [el("span", { className: "muted", text: `${playerCount(entries)} player${entries.length === 1 ? "" : "s"}` })] : [])] });
     if (!entries) {
-      leaderboardPanel.replaceChildren(heading, el("p", { className: "muted", text: "Leaderboard is unavailable right now." }));
+      leaderboardPanel.replaceChildren(heading, el("p", { className: "muted", text: "The leaderboard isn't available right now." }));
       return;
     }
     const myId = options.currentUserId ?? (guestEntry ? `guest:${guestEntry.id}` : null);
@@ -234,7 +293,7 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
     if (mine && mine.rank > LEADERBOARD_TOP) rows.push(el("li", { className: "daily-board-gap", text: "…", attrs: { "aria-hidden": "true" } }), leaderboardRow(mine, true));
     leaderboardPanel.replaceChildren(
       heading,
-      el("ol", { className: "daily-history-list daily-leaderboard-list", children: rows.length > 0 ? rows : [el("li", { className: "daily-history-row", text: "No completed results yet." })] }),
+      el("ol", { className: "daily-history-list daily-leaderboard-list", children: rows.length > 0 ? rows : [el("li", { className: "daily-history-row", text: "Nobody has finished yet." })] }),
     );
   }
 
@@ -279,14 +338,14 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
       type: "text", name: "leaderboard-name", placeholder: "Leaderboard name", "aria-label": "Leaderboard name", autocomplete: "nickname",
       minlength: "3", maxlength: "20", pattern: "[A-Za-z0-9_\\-]+", required: "", spellcheck: "false", value: readGuestBoardName(options.storage),
     } }) as HTMLInputElement;
-    const postButton = el("button", { className: "shell-btn shell-btn-quiet", attrs: { type: "submit" }, children: [el("span", { text: "Post" })] }) as HTMLButtonElement;
+    const postButton = el("button", { className: "shell-btn shell-btn-primary", attrs: { type: "submit" }, children: [el("span", { text: "Post" })] }) as HTMLButtonElement;
     const error = el("p", { className: "daily-claim-error", attrs: { hidden: "", role: "alert" } });
     const form = el("form", { className: "daily-claim-form", attrs: { hidden: "", "data-testid": "daily-guest-form" }, children: [
       el("div", { className: "daily-claim-field", children: [nameInput, postButton] }),
       error,
       el("p", { className: "daily-claim-fine", text: "Today only, from this device. Sign in later and it moves to your account." }),
     ] }) as HTMLFormElement;
-    const reveal = el("button", { className: "daily-claim-link", attrs: { type: "button", "data-action": "post-as-guest", "aria-expanded": "false" }, text: "Or post with just a name" });
+    const reveal = el("button", { className: "text-link daily-claim-link", attrs: { type: "button", "data-action": "post-as-guest", "aria-expanded": "false" }, text: "Or post with just a name" });
     reveal.addEventListener("click", () => {
       form.hidden = false;
       reveal.hidden = true;
@@ -324,6 +383,8 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
 
   function renderSummary(summary: DailySummary | null): void {
     if (!summary) {
+      // Today's claim already says it.
+      if (isToday && !options.currentUserId) return;
       retentionPanel.replaceChildren(el("section", { className: "daily-side-panel daily-guest-cta", children: [
         el("h2", { text: "Keep your streak" }),
         el("p", { className: "muted", text: "Sign in to save this result to your account, keep your streak on every device and compare with friends." }),
@@ -332,7 +393,7 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
       return;
     }
 
-    streakValue.textContent = String(summary.streak);
+    showStreak(summary.streak);
     const friendRows = summary.friendsToday.map((entry) =>
       el("li", {
         className: "daily-history-row daily-friend-row",
@@ -353,7 +414,7 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
               className: `daily-history-row${entry.date === result.date ? " is-you" : ""}`,
               children: [
                 el("span", { text: formatDailyDate(entry.date, "short") }),
-                el("span", { className: "daily-history-bar", attrs: { "aria-hidden": "true" }, children: [el("i", { attrs: { style: `width: ${Math.round((entry.score / DAILY_MAX_SCORE) * 100)}%` } })] }),
+                el("span", { className: "daily-history-bar", attrs: { "aria-hidden": "true", style: `--v:${entry.score / DAILY_MAX_SCORE}` } }),
                 el("strong", { text: `${entry.score}` }),
               ],
             }))
@@ -374,48 +435,57 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
     keepPlaying.focus({ preventScroll: true });
   });
 
-  const renderCountdown = () => { nextDaily.textContent = `Next daily in ${formatUntilNextDaily(new Date())}`; };
+  const renderCountdown = () => { nextDaily.textContent = `The next ten arrive in ${formatUntilNextDaily(new Date())}.`; };
   renderCountdown();
   const countdownTimer = isToday ? window.setInterval(renderCountdown, 30_000) : null;
+
+  const rightFirstTime = result.marks.filter((mark) => mark === "correct").length;
+  const hero = createMapHero({
+    label: `Map with today's answers filled in${theme ? `, ${theme.title}` : ""}`,
+    className: "finish",
+    onPick: (code) => options.shell.openCountry(code),
+    nameOf: (code) => options.countryIndex.byCode.get(code)?.name ?? null,
+    show: (map) => {
+      drawAnswers();
+      showCountries(map, theme?.countryCodes ?? answers.flatMap(({ codes }) => codes), true);
+    },
+    words: [
+      el("p", { className: "hero-when", children: [el("span", { text: formatDailyDate(result.date) })] }),
+      ...(theme ? [el("h2", { className: "daily-result-theme", text: theme.title })] : []),
+      el("h1", { className: "daily-result-score", attrs: { "aria-label": `${result.score} out of ${DAILY_MAX_SCORE}` }, children: [scoreText, el("span", { attrs: { "aria-hidden": "true" }, text: `out of ${DAILY_MAX_SCORE}` })] }),
+      el("p", { className: "lead", text: `${rightFirstTime === result.marks.length ? "Every one right first time" : `${rightFirstTime} of ${result.marks.length} right first time`}, in ${readableTime(result.timeMs)}.` }),
+      rankBadge,
+      el("div", { className: "hero-actions", children: [shareButton, homeButton] }),
+      el("p", { className: "hero-foot note daily-result-stats", children: [streakLine, ...(isToday ? [nextDaily] : [])] }),
+    ],
+  });
+
+  let countTimer: number | null = null;
+  function countIn(): void {
+    counted += 1;
+    recapRows[counted - 1]?.classList.add("is-in");
+    scoreText.textContent = String(counted >= answers.length ? result.score : answers.slice(0, counted).reduce((sum, { round }) => sum + round.points, 0));
+    hero.map.whenReady(drawAnswers);
+    countTimer = counted < answers.length ? window.setTimeout(countIn, 170) : null;
+  }
+  if (fresh) countTimer = window.setTimeout(countIn, 700);
 
   const page = createSitePage(options.shell, {
     section: "daily",
     id: "daily-result",
-    className: "daily-result-screen",
+    className: `is-full daily-result-screen${fresh ? " is-fresh" : ""}`,
     content: [
-      el("div", {
-        className: "daily-result-panel",
-        children: [
-          el("header", { className: "daily-result-hero", children: [
-            el("p", { className: "daily-result-kicker", text: `Daily challenge · ${formatDailyDate(result.date)}` }),
-            ...(result.challengeVersion === 2 ? [el("h2", { className: "daily-result-theme", text: dailyThemeForDate(result.date).title })] : []),
-            el("div", { className: "daily-result-headline", children: [
-              el("h1", { className: "daily-result-score", children: [el("strong", { text: String(result.score) }), el("span", { text: `/${DAILY_MAX_SCORE}` })] }),
-              rankBadge,
-            ] }),
-            tiles,
-            el("div", {
-              className: "daily-result-stats",
-              children: [
-                summaryStat("Time", formatDailyTime(result.timeMs)),
-                summaryStat("Hints used", String(result.hintsUsed)),
-                summaryStat("Daily streak", streakValue),
-              ],
-            }),
-            el("div", { className: "daily-result-actions", children: [shareButton, homeButton, ...(isToday ? [nextDaily] : [])] }),
-            claimPanel,
-            ...(achievementResult.unlocked.length > 0 ? [el("section", { className: "achievement-panel", children: [
-              el("div", { className: "achievement-panel-title", children: [el("span", { className: "eyebrow", text: "Unlocked" }), el("strong", { text: `${achievementResult.unlocked.length} achievement${achievementResult.unlocked.length === 1 ? "" : "s"}` })] }),
-              el("div", { className: "achievement-list", children: achievementResult.unlocked.map((achievement: Achievement) => el("article", { className: "achievement-chip", children: [el("strong", { text: achievement.title }), el("span", { text: achievement.description })] })) }),
-            ] })] : []),
-          ] }),
-          keepPlaying,
-          el("div", { className: "daily-result-layout", children: [
-            el("div", { className: "daily-result-main", children: [recap] }),
-            el("aside", { className: "daily-result-side", children: [leaderboardPanel, retentionPanel] }),
-          ] }),
-        ],
-      }),
+      hero.element,
+      recap,
+      el("div", { className: "daily-after", children: [
+        ...(achievementResult.unlocked.length > 0 ? [el("section", { className: "daily-unlocked", children: [
+          el("h2", { text: achievementResult.unlocked.length === 1 ? "New achievement" : "New achievements" }),
+          el("ul", { className: "achievement-list", children: achievementResult.unlocked.map((achievement: Achievement) => el("li", { className: "achievement-chip", children: [el("strong", { text: achievement.title }), el("span", { text: achievement.description })] })) }),
+        ] })] : []),
+        el("div", { className: "daily-after-board", children: [claimPanel, leaderboardPanel] }),
+        keepPlaying,
+        retentionPanel,
+      ] }),
     ],
   });
   const element = page.element;
@@ -437,6 +507,8 @@ export function createDailyResultScreen(options: DailyResultScreenOptions): Scre
       destroyed = true;
       offAuth?.();
       if (countdownTimer !== null) window.clearInterval(countdownTimer);
+      if (countTimer !== null) window.clearTimeout(countTimer);
+      hero.destroy();
       page.destroy();
     },
   };

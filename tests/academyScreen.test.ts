@@ -99,7 +99,7 @@ describe("Academy hub", () => {
 
     expect(ui.q(".academy-welcome")).toBeNull();
     expect(ui.q(".academy-rank-title")?.textContent).toBe("Backpacker");
-    expect(ui.root.querySelector(".academy-stat dd")?.textContent).toBe("3");
+    expect(ui.root.querySelector(".academy-streak")?.textContent).toBe("Learning 3 days running");
     expect(ui.q(".academy-review-count")?.textContent).toBe("8");
     ui.click(".academy-review-button");
     expect(ui.onStartLesson).toHaveBeenLastCalledWith("review");
@@ -110,7 +110,7 @@ describe("Academy hub", () => {
 
     const cleared = ui.q('.academy-group-card[data-group-id="europe-big-names"]');
     expect(cleared?.classList.contains("is-complete")).toBe(true);
-    expect(cleared?.querySelector(".academy-stamp")).not.toBeNull();
+    expect(cleared?.querySelector(".academy-group-done")).not.toBeNull();
     expect(ui.q('.academy-group-card[data-group-id="north-america-headliners"]')?.classList.contains("is-next")).toBe(true);
   });
 

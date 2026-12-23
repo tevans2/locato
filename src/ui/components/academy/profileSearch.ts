@@ -3,7 +3,6 @@
 import type { CountryIndex } from "../../../core/countries";
 import type { CountryProfile } from "../../../core/countries/profiles";
 import { el } from "../../dom/createElement";
-import { profileIcon } from "./profileIcons";
 
 export interface ProfileSearchOptions {
   readonly profiles: readonly CountryProfile[];
@@ -80,7 +79,7 @@ export function searchCountries(entries: readonly SearchEntry[], rawQuery: strin
       }
       for (const capital of entry.capitals) {
         const score = scoreText(capital, query) - 10;
-        if (score > best) { best = score; via = `Capital: ${entry.profile.capital}`; }
+        if (score > best) { best = score; via = `Capital, ${entry.profile.capital}`; }
       }
       if (best > 0 && via === null) via = aliasLabel(entry, query);
     }
@@ -118,15 +117,15 @@ export function createProfileSearch(options: ProfileSearchOptions): ProfileSearc
       "aria-autocomplete": "list",
       "aria-expanded": "false",
       "aria-controls": listId,
-      placeholder: options.placeholder ?? "Search 196 countries…",
+      placeholder: options.placeholder ?? "Look up a country",
     },
   });
   const list = el("ul", { className: "cp-search-list", attrs: { id: listId, role: "listbox", "aria-label": "Matching countries" } });
   list.hidden = true;
-  const status = el("span", { className: "cp-visually-hidden", attrs: { role: "status", "aria-live": "polite" } });
+  const status = el("span", { className: "sr-only", attrs: { role: "status", "aria-live": "polite" } });
 
-  const label = el("label", { className: "cp-visually-hidden", text: options.label ?? "Find a country", attrs: { for: id } });
-  const field = el("div", { className: "cp-search-field", children: [profileIcon("search", "cp-icon cp-search-icon"), input] });
+  const label = el("label", { className: "sr-only", text: options.label ?? "Find a country", attrs: { for: id } });
+  const field = el("div", { className: "cp-search-field", children: [input] });
   const element = el("div", { className: "cp-search", children: [label, field, list, status] });
 
   function close(): void {

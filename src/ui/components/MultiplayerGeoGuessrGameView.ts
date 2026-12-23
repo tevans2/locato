@@ -1,10 +1,11 @@
 import type { FinalResult, GeoGuessrRoundResult, PlayerId, PublicRoomState, PublicRoundState } from "../../core/multiplayer";
 import type { LngLatPoint } from "../../core/maptap/distance";
-import { getPlayerEmoji } from "../../core/auth/avatars";
 import { el } from "../dom/createElement";
+import { playerColor } from "../dom/palette";
+import { shellIcon } from "../shell/icons";
+import "../../styles/street.css";
 import { createGeoGuessMap } from "./GeoGuessMap";
-
-const PLAYER_COLORS = ["#38bdf8", "#fb923c", "#a78bfa", "#34d399", "#f472b6", "#fbbf24", "#60a5fa", "#f87171"];
+import { createLanes, createRoundClock, createSkipVote, formatPoints, roundLabel } from "./roomRound";
 
 interface StreetViewPrompt {
   readonly asset?: string;
@@ -86,61 +87,53 @@ export function createMultiplayerGeoGuessrGameView(options: MultiplayerGeoGuessr
   let hasGuessed = false;
   let renderedRoundKey: string | null = null;
   let renderedRevealKey: string | null = null;
-  let phaseStartedAt: number | null = null;
-  let phaseEndsAt: number | null = null;
-  let rafId: number | null = null;
 
   const streetViewFrame = el("iframe", {
-    className: "geoguessr-streetview-frame",
-    attrs: { title: "Multiplayer mystery Street View", loading: "eager", referrerpolicy: "no-referrer-when-downgrade", allowfullscreen: "true" },
+    className: "geo-panorama",
+    attrs: { title: "Street View of the place to find", loading: "eager", referrerpolicy: "no-referrer-when-downgrade", allowfullscreen: "true" },
   });
-  const streetImage = el("img", { className: "geoguessr-streetview-frame", attrs: { alt: "Multiplayer mystery Street View" } }) as HTMLImageElement;
+  const streetImage = el("img", { className: "geo-panorama", attrs: { alt: "Street View of the place to find" } }) as HTMLImageElement;
   let asset = "";
   let turn = 0;
-  const look = el("div", { className: "verified-frame-buttons", attrs: { style: "position:absolute;bottom:1rem;left:1rem;z-index:3" } });
+  const look = el("div", { className: "mp-look" });
   for (const [text, delta] of [["Look left", 270], ["Look right", 90]] as const) {
     const control = el("button", { className: "shell-btn shell-btn-quiet", text, attrs: { type: "button" } });
     control.addEventListener("click", () => { turn = (turn + delta) % 360; streetImage.src = `${asset}?turn=${turn}`; }, { signal: options.signal });
     look.append(control);
   }
   streetImage.hidden = true; look.hidden = true;
-  const missingKey = el("div", { className: "streetview-missing-key geoguessr-missing-key", children: [el("strong", { text: "Google Maps Embed API key missing" }), el("p", { text: "Set VITE_GOOGLE_MAPS_EMBED_API_KEY to play this room." })] });
-  const statusText = el("span", { className: "geoguessr-mp-status", text: "Waiting for the round..." });
-  const pinStatus = el("span", { className: "geoguessr-pin-status", text: "Place a pin on the map" });
-  const submitButton = el("button", { className: "primary-action geoguessr-submit", text: "Make guess", attrs: { type: "button" } });
-  const skipButton = el("button", { className: "ghost-action multiplayer-skip-btn", text: "Skip", attrs: { type: "button" } });
-  const resultList = el("ul", { className: "result-list maptap-mp-result-list" });
-  const scoreList = el("ol", { className: "score-list geoguessr-mp-score-list" });
-  const timerFill = el("div", { className: "multiplayer-timer-fill" });
-  const timerBar = el("div", { className: "multiplayer-timer geoguessr-mp-timer", attrs: { role: "presentation" }, children: [timerFill] });
-  const roundLabel = el("strong", { text: "Round 1" });
+  const missingKey = el("div", { className: "mp-no-street", children: [el("strong", { text: "Street View isn’t set up here" }), el("p", { text: "This room’s pictures can’t be shown." })] });
+  const roundLine = el("p", { className: "round-line" });
+  const title = el("h1", { text: "Where is this?" });
+  const statusText = el("p", { className: "geoguessr-mp-status", attrs: { role: "status" } });
+  const submitButton = el("button", { className: "primary-action geoguessr-submit", text: "Place a pin first", attrs: { type: "button" } });
+  const skip = createSkipVote(options.onSkip);
+  const resultList = el("ul", { className: "result-list" });
+  const scoreList = el("ol", { className: "score-list", attrs: { "aria-label": "Scores" } });
+  const clock = createRoundClock();
 
   const map = createGeoGuessMap({
     signal: options.signal,
     onGuessChange: (point) => {
       if (hasGuessed) return;
       pendingGuess = point;
-      pinStatus.textContent = `${Math.abs(point.lat).toFixed(2)}° ${point.lat >= 0 ? "N" : "S"}, ${Math.abs(point.lng).toFixed(2)}° ${point.lng >= 0 ? "E" : "W"}`;
+      submitButton.textContent = "Make this my guess";
       submitButton.disabled = false;
     },
   });
-  const mapPanel = el("aside", {
-    className: "geoguessr-map-dock geoguessr-mp-map-dock is-open",
-    children: [
-      el("div", { className: "geoguessr-map-header", children: [el("div", { children: [el("span", { className: "eyebrow", text: "YOUR GUESS" }), pinStatus] }), roundLabel] }),
-      map.element,
-      el("div", { className: "geoguessr-map-actions geoguessr-mp-map-actions", children: [submitButton, skipButton] }),
-      resultList,
-    ],
-  });
-  const scoreboard = el("aside", {
-    className: "geoguessr-mp-scoreboard",
-    children: [el("span", { className: "eyebrow", text: "LIVE STANDINGS" }), scoreList],
-  });
+  const mapPanel = el("div", { className: "mp-geo-map", children: [map.element] });
   const element = el("div", {
-    className: "multiplayer-geoguessr-layout",
+    className: "mp-round is-geo",
     children: [
-      el("div", { className: "geoguessr-stage multiplayer-geoguessr-stage", children: [streetViewFrame, streetImage, look, missingKey, timerBar, statusText, scoreboard, mapPanel] }),
+      clock.element,
+      el("div", {
+        className: "play-layout",
+        children: [
+          el("div", { className: "mp-street", children: [streetViewFrame, streetImage, look, missingKey] }),
+          el("section", { className: "mp-geo-panel", children: [el("div", { children: [roundLine, title, statusText] }), resultList, mapPanel, el("div", { className: "mp-geo-actions", children: [submitButton, skip.element] })] }),
+        ],
+      }),
+      scoreList,
     ],
   });
 
@@ -151,61 +144,25 @@ export function createMultiplayerGeoGuessrGameView(options: MultiplayerGeoGuessr
     map.setAcceptingGuesses(false);
     options.onGuess(pendingGuess.lat, pendingGuess.lng);
   }, { signal: options.signal });
-  skipButton.addEventListener("click", options.onSkip, { signal: options.signal });
-
-  function renderTimer(): void {
-    if (phaseStartedAt === null || phaseEndsAt === null || phaseEndsAt <= phaseStartedAt) {
-      timerBar.hidden = true;
-      return;
-    }
-    timerBar.hidden = false;
-    const fraction = Math.max(0, Math.min(1, (phaseEndsAt - Date.now()) / (phaseEndsAt - phaseStartedAt)));
-    timerFill.style.transform = `scaleX(${fraction})`;
-  }
-
-  function ensureTimerLoop(): void {
-    if (rafId !== null) return;
-    const loop = (): void => { renderTimer(); rafId = requestAnimationFrame(loop); };
-    rafId = requestAnimationFrame(loop);
-  }
-
-  function stopTimerLoop(): void {
-    if (rafId !== null) cancelAnimationFrame(rafId);
-    rafId = null;
-    timerBar.hidden = true;
-  }
 
   function playerColors(room: PublicRoomState): Map<PlayerId, string> {
-    return new Map(room.players.map((player, index) => [player.id, PLAYER_COLORS[index % PLAYER_COLORS.length] ?? "#888"]));
-  }
-
-  function renderScoreboard(room: PublicRoomState, localPlayerId: PlayerId | null): void {
-    scoreList.replaceChildren(...[...room.players].sort((left, right) => right.score - left.score || left.name.localeCompare(right.name)).map((player, index) =>
-      el("li", {
-        className: player.id === localPlayerId ? "score-row is-local" : "score-row",
-        children: [
-          el("span", { className: "score-rank", text: `#${index + 1}` }),
-          el("span", { className: "player-emoji score-emoji", text: getPlayerEmoji(player, player.id === localPlayerId), attrs: { "aria-hidden": "true" } }),
-          el("span", { className: "score-name", text: player.name }),
-          el("span", { className: "score-value", text: player.score.toLocaleString() }),
-        ],
-      }),
-    ));
+    return new Map(room.players.map((player, index) => [player.id, playerColor(index)]));
   }
 
   function renderRoundResults(room: PublicRoomState, reveal: GeoGuessrMultiplayerReveal, localPlayerId: PlayerId | null): void {
     const colors = playerColors(room);
-    resultList.replaceChildren(...reveal.results.map((result) =>
-      el("li", {
-        className: result.playerId === localPlayerId ? "result-row maptap-mp-result-row is-local" : "result-row maptap-mp-result-row",
+    resultList.replaceChildren(...reveal.results.map((result) => {
+      const row = el("li", {
+        className: "round-result has-dot",
         children: [
-          el("span", { className: "maptap-mp-result-dot", attrs: { style: `background:${colors.get(result.playerId) ?? "#888"}` } }),
-          el("span", { className: "maptap-mp-result-name", text: result.name }),
-          el("span", { className: "maptap-mp-result-dist", text: result.guess ? formatDistance(result.distanceKm) : "no guess" }),
-          el("span", { className: "maptap-mp-result-score", text: `+${result.score.toLocaleString()}` }),
+          el("span", { className: "round-result-name", text: result.playerId === localPlayerId ? "You" : result.name }),
+          el("span", { className: "round-result-guess", text: result.guess ? formatDistance(result.distanceKm) : "no pin" }),
+          el("strong", { className: "round-result-points", text: formatPoints(result.score) }),
         ],
-      }),
-    ));
+      });
+      row.style.setProperty("--lane", colors.get(result.playerId) ?? "#5b7078");
+      return row;
+    }));
   }
 
   return {
@@ -221,9 +178,9 @@ export function createMultiplayerGeoGuessrGameView(options: MultiplayerGeoGuessr
         renderedRevealKey = null;
         pendingGuess = null;
         hasGuessed = false;
-        pinStatus.textContent = "Place a pin on the map";
+        submitButton.textContent = "Place a pin first";
         resultList.replaceChildren();
-        mapPanel.classList.remove("is-result");
+        element.classList.remove("is-revealed");
         map.reset();
         const prompt = visibleRound?.prompt.kind === "geoguessr-streetview" ? parsePrompt(visibleRound.prompt.value) : null;
         streetImage.hidden = true; look.hidden = true;
@@ -241,16 +198,20 @@ export function createMultiplayerGeoGuessrGameView(options: MultiplayerGeoGuessr
         }
       }
 
-      roundLabel.textContent = visibleRound ? `Round ${visibleRound.roundNumber} / ${room.settings.roundLimit}` : "Game complete";
       submitButton.disabled = !canSubmit || hasGuessed || pendingGuess === null;
       map.setAcceptingGuesses(canSubmit && !hasGuessed && !reveal);
-      statusText.textContent = hasGuessed && !reveal ? "Guess locked — waiting for the other players…" : reveal ? `${reveal.countryName} · ${feedback}` : feedback;
-      const localSkipVoted = localPlayerId !== null && room.skipVotes.includes(localPlayerId);
-      const skipRequired = Math.max(0, room.skipRequired);
-      const skipCount = Math.min(room.skipVotes.length, skipRequired);
-      skipButton.hidden = !canSubmit || skipRequired === 0 || reveal !== null;
-      skipButton.disabled = !canSubmit || localSkipVoted;
-      skipButton.textContent = localSkipVoted ? `Skip ${skipCount}/${skipRequired}` : `Skip ${skipCount}/${skipRequired}`;
+      const best = reveal?.results[0];
+      const won = Boolean(best?.guess && best.playerId === localPlayerId);
+      roundLine.replaceChildren(
+        ...(won ? [shellIcon("check", 18, 2.5)] : []),
+        document.createTextNode(!reveal ? roundLabel(room, visibleRound?.roundNumber) : best?.guess ? `${won ? "You were" : `${best.name} was`} closest` : "Nobody placed a pin"),
+      );
+      roundLine.classList.toggle("is-won", won);
+      title.textContent = reveal ? reveal.countryName : finalResults ? "Game over" : "Where is this?";
+      statusText.textContent = reveal ? "" : hasGuessed ? "Your pin is in. Waiting for the others." : canSubmit ? "Look around, then put your pin on the map." : feedback;
+      statusText.hidden = statusText.textContent === "";
+      submitButton.hidden = !canSubmit || hasGuessed || reveal !== null;
+      skip.update(room, localPlayerId, canSubmit && reveal === null);
 
       if (reveal && revealKey !== renderedRevealKey) {
         renderedRevealKey = revealKey;
@@ -259,24 +220,17 @@ export function createMultiplayerGeoGuessrGameView(options: MultiplayerGeoGuessr
           { lat: reveal.targetLat, lng: reveal.targetLng },
           reveal.results.filter((result) => result.guess !== null).map((result) => ({ ...result.guess!, label: result.name, color: colors.get(result.playerId) ?? "#888" })),
         );
-        mapPanel.classList.add("is-result");
+        element.classList.add("is-revealed");
         renderRoundResults(room, reveal, localPlayerId);
         requestAnimationFrame(map.resize);
       }
 
       if (finalResults) {
-        resultList.replaceChildren(...finalResults.map((result) => el("li", { className: "result-row final", text: `#${result.rank} ${result.name} · ${result.score.toLocaleString()}` })));
+        resultList.replaceChildren(...finalResults.map((result) => el("li", { className: "round-result", text: `${result.rank}. ${result.name}, ${formatPoints(result.score)}` })));
       }
-      renderScoreboard(room, localPlayerId);
-
-      phaseStartedAt = room.phaseStartedAt;
-      phaseEndsAt = room.phaseEndsAt;
-      timerBar.classList.toggle("is-intermission", room.status === "round-result");
-      if ((room.status === "playing" || room.status === "round-result") && phaseEndsAt !== null) {
-        renderTimer();
-        ensureTimerLoop();
-      } else stopTimerLoop();
+      scoreList.replaceChildren(...createLanes(room, localPlayerId, playerColors(room)));
+      clock.follow(room);
     },
-    destroy: stopTimerLoop,
+    destroy: clock.stop,
   };
 }

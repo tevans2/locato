@@ -6,7 +6,7 @@ import { rankedRequest, type RankedAction, type RankedQuestion, type RankedState
 import { buildFlyoverCountries, type PlaneInput } from "../../core/flyover";
 import { projectWorldMapPosition, type ProjectedPoint, type WorldCountryFeature } from "../../core/map";
 import { createFlyoverFlight, type FlyoverFlight } from "../components/FlyoverFlight";
-import { createMapTapGlobe, type MapTapGlobe } from "../components/MapTapGlobe";
+import { createPinMap, type PinMap } from "../components/PinMap";
 import { createGameBar } from "../shell/GameBar";
 import { createResultsCard } from "../shell/ResultsCard";
 import { markShellScreen, type ShellContext } from "../shell/types";
@@ -55,7 +55,7 @@ export function createVerifiedGameScreen(options: Options): Screen {
   let field: HTMLInputElement | null = null;
   let image: HTMLImageElement | null = null;
   let flight: FlyoverFlight | null = null;
-  let globe: MapTapGlobe | null = null;
+  let pinMap: PinMap | null = null;
   let chosenPin: { lat: number; lng: number } | null = null;
   let latestInput: PlaneInput = { turn: 0, boost: false };
   let clockOffset = 0;
@@ -70,7 +70,7 @@ export function createVerifiedGameScreen(options: Options): Screen {
 
   function stopViews(): void {
     flight?.destroy(); flight = null;
-    globe?.destroy(); globe = null;
+    pinMap?.destroy(); pinMap = null;
   }
   function button(text: string, onClick: () => void, className = "shell-btn shell-btn-primary"): HTMLButtonElement {
     if (className === "secondary-button") className = "shell-btn shell-btn-quiet";
@@ -151,10 +151,10 @@ export function createVerifiedGameScreen(options: Options): Screen {
     if (["click", "spot", "puzzle", "split", "name-all"].includes(question.kind)) renderMap(question);
     if (question.frames?.length) renderStreet(question);
     if (question.kind === "pin") {
-      globe = createMapTapGlobe({ signal, onGuess: (point) => { chosenPin = point; feedback.textContent = "Pin selected. Submit when ready."; } });
-      content.append(globe.element, button("Submit pin", () => {
+      pinMap = createPinMap({ signal, onGuess: (point) => { chosenPin = point; feedback.textContent = "Pin selected. Submit when ready."; } });
+      content.append(pinMap.element, button("Submit pin", () => {
         if (chosenPin) void move({ type: "pin", ...chosenPin });
-        else feedback.textContent = "Select a position on the globe first.";
+        else feedback.textContent = "Select a position on the map first.";
       }));
     } else if (["text", "image", "flag-colors", "name-all", "spot", "street"].includes(question.kind)) renderAnswer();
     if (question.kind === "street") content.append(button("Skip country", () => void move({ type: "skip" }), "secondary-button"));

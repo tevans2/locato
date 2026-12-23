@@ -1,611 +1,229 @@
 import type { CountryId, CountryIndex } from "../../core/countries";
-import {
-  MAP_VIEWBOX_HEIGHT,
-  MAP_VIEWBOX_WIDTH,
-  mainLandmassBounds,
-  projectWorldMapPosition,
-  type ProjectedPoint,
-  type WorldCountryFeature,
-  type WorldMapPolygon,
-  type WorldMapPosition,
-} from "../../core/map";
-import { zoomViewBoxAroundPoint } from "./viewBoxZoom";
+import { MAP_MAX_LATITUDE, MAP_MIN_LATITUDE, MAP_VIEWBOX_HEIGHT, MAP_VIEWBOX_WIDTH, type WorldCountryFeature } from "../../core/map";
+import { HEAT_COLOURS, MAP_COLOURS } from "../map/palette";
+import type { LngLat } from "../map/projection";
+import type { FitOptions, WorldCanvas } from "../map/worldCanvas";
+import { createWorldMap } from "../map/worldMap";
 
+/**
+ * The world map as the games use it. The map itself is a canvas (src/ui/map). Beside it sits one
+ * small element per country that carries that country's state as class names; the canvas is
+ * coloured from those. Games switch classes and never touch the drawing.
+ */
 const SVG_NS = "http://www.w3.org/2000/svg";
-const VIEWBOX_WIDTH = MAP_VIEWBOX_WIDTH;
-const VIEWBOX_HEIGHT = MAP_VIEWBOX_HEIGHT;
-const INITIAL_VIEWBOX_Y = 0;
-const VIEWBOX_VERTICAL_MARGIN = 20;
-const DEFAULT_VIEWBOX: ViewBoxState = { x: 0, y: INITIAL_VIEWBOX_Y, width: VIEWBOX_WIDTH, height: VIEWBOX_HEIGHT };
-const MAX_ZOOM = 24;
-const ZOOM_IN_FACTOR = 0.78;
-const ZOOM_OUT_FACTOR = 1.22;
-const MISSING_DOT_BASE_RADIUS = 2;
-const WHEEL_ZOOM_SENSITIVITY = 0.0018;
-const WHEEL_DELTA_LINE_PIXELS = 40;
-const WHEEL_DELTA_PAGE_PIXELS = 800;
-const MAX_WHEEL_DELTA_PIXELS = 140;
-const MIN_WHEEL_DELTA_PIXELS = 0.35;
-const FOCUS_VIEWBOX_MIN_WIDTH = 48;
-const FOCUS_VIEWBOX_MAX_WIDTH = 220;
-const FOCUS_VIEWBOX_PADDING = 7;
-const VIEWBOX_ANIMATION_MS = 420;
 
-interface ViewBoxState {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+/** What each state looks like. The first one a country has wins. */
+const TONES: readonly (readonly [className: string, colour: string])[] = [
+  ["is-ov-start", MAP_COLOURS.ask],
+  ["is-ov-end", MAP_COLOURS.ask],
+  ["is-ov-route", MAP_COLOURS.right],
+  ["is-ov-close", MAP_COLOURS.part],
+  ["is-ov-detour", MAP_COLOURS.nearMiss],
+  ["is-ov-off", MAP_COLOURS.miss],
+  ["is-ov-missed", MAP_COLOURS.askSoft],
+  ["is-my-found", MAP_COLOURS.right],
+  ["is-my-answer", MAP_COLOURS.ask],
+  ["is-my-hot", HEAT_COLOURS.hot],
+  ["is-my-warm", HEAT_COLOURS.warm],
+  ["is-my-mild", HEAT_COLOURS.mild],
+  ["is-my-cold", HEAT_COLOURS.cold],
+  ["is-cp-self", MAP_COLOURS.right],
+  ["is-wrong", MAP_COLOURS.miss],
+  ["is-target", MAP_COLOURS.ask],
+  ["is-review-active", MAP_COLOURS.ask],
+  ["is-review-missed", MAP_COLOURS.miss],
+  ["is-guessed", MAP_COLOURS.right],
+  ["is-missing", MAP_COLOURS.askSoft],
+];
+/** How well a country is known, from its `data-mastery`. */
+const MASTERY: Readonly<Record<string, string>> = { learning: "#c4e8d2", familiar: MAP_COLOURS.part, mastered: MAP_COLOURS.right };
+
+export interface MapArea {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 
-interface PanState {
-  readonly pointerId: number;
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly viewBox: ViewBoxState;
-  readonly countryId: CountryId | null;
-  hasMoved: boolean;
-}
-
-interface TouchPoint {
-  readonly clientX: number;
-  readonly clientY: number;
-}
-
-interface PinchState {
-  readonly viewBox: ViewBoxState;
-  readonly distance: number;
-  readonly centerX: number;
-  readonly centerY: number;
-}
+/** Rings in the map data's own space. */
+export type MapOutlines = readonly (readonly (readonly [number, number])[])[];
 
 export interface WorldMapViewOptions {
   readonly onCountryClick?: (countryId: CountryId) => void;
-  /** Replace the Reset button (which shows the whole world) with a custom recentre action. */
-  readonly recenter?: { readonly text: string; readonly label: string; readonly onClick: () => void };
+  readonly label?: string;
+  /** Replace "show the whole world" with a view of the game's own. */
+  readonly recenter?: { readonly label: string; readonly onClick: () => void };
+  /** A picture that doesn't drag or zoom. */
+  readonly still?: boolean;
+  /** A learning or browsing map: the ordinary pointer instead of the crosshair. */
+  readonly browse?: boolean;
+  /** Whether countries light up under the pointer; by default, whenever they can be picked. */
+  readonly lights?: () => boolean;
+  /** Name countries as the pointer passes over them. */
+  readonly nameOf?: (countryId: CountryId) => string | null;
+  readonly onCountryHover?: (countryId: CountryId | null) => void;
 }
 
 export interface WorldMapView {
   readonly element: HTMLElement;
+  /** The canvas, for pins, names and lines. */
+  readonly map: WorldCanvas;
   readonly pathByCountryId: ReadonlyMap<CountryId, SVGPathElement>;
-  readonly missingDotByCountryId: ReadonlyMap<CountryId, SVGCircleElement>;
+  readonly setLabel: (label: string) => void;
   readonly focusCountry: (countryId: CountryId, options?: { readonly animate?: boolean }) => void;
-  /** Fit an arbitrary map-space rectangle (e.g. a region or continent), keeping the map's aspect ratio. */
-  readonly focusBounds: (bounds: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }, options?: { readonly animate?: boolean }) => void;
+  readonly focusCountries: (codes: readonly string[], options?: FitOptions) => void;
+  /** Fit an area given in the map data's own space (`projectWorldMapPosition`). */
+  readonly focusBounds: (bounds: MapArea, options?: { readonly animate?: boolean }) => void;
   readonly resetView: (options?: { readonly animate?: boolean }) => void;
+  /** A name tag on one country. */
   readonly showCountryLabel: (countryId: CountryId | null) => void;
+  /** Colours a country known only by its shape, without saying in the page which one it is. `question` tells one from the next. */
+  readonly showAnonymousTarget: (question: string | null, outlines?: MapOutlines) => void;
+  readonly destroy: () => void;
 }
 
-function createSvgElement<K extends keyof SVGElementTagNameMap>(tagName: K): SVGElementTagNameMap[K] {
-  return document.createElementNS(SVG_NS, tagName);
+function svgElement<K extends keyof SVGElementTagNameMap>(name: K): SVGElementTagNameMap[K] {
+  return document.createElementNS(SVG_NS, name);
 }
 
-function formatPoint(point: WorldMapPosition): string {
-  const [x, y] = projectWorldMapPosition(point);
-  return `${x.toFixed(3)} ${y.toFixed(3)}`;
-}
-
-function polygonToPath(polygon: WorldMapPolygon): string {
-  return polygon
-    .map((ring) => ring.map((point, index) => `${index === 0 ? "M" : "L"} ${formatPoint(point)}`).join(" ") + " Z")
-    .join(" ");
-}
-
-function geometryToPath(feature: WorldCountryFeature): string {
-  if (feature.geometry.type === "Polygon") return polygonToPath(feature.geometry.coordinates);
-  return feature.geometry.coordinates.map(polygonToPath).join(" ");
-}
-
-function ringArea(points: readonly ProjectedPoint[]): number {
-  let area = 0;
-  for (let index = 0; index < points.length; index += 1) {
-    const [x1, y1] = points[index]!;
-    const [x2, y2] = points[(index + 1) % points.length]!;
-    area += x1 * y2 - x2 * y1;
-  }
-  return area / 2;
-}
-
-function ringCentroid(points: readonly ProjectedPoint[]): ProjectedPoint | null {
-  let twiceArea = 0;
-  let xTotal = 0;
-  let yTotal = 0;
-
-  for (let index = 0; index < points.length; index += 1) {
-    const [x1, y1] = points[index]!;
-    const [x2, y2] = points[(index + 1) % points.length]!;
-    const cross = x1 * y2 - x2 * y1;
-    twiceArea += cross;
-    xTotal += (x1 + x2) * cross;
-    yTotal += (y1 + y2) * cross;
-  }
-
-  if (Math.abs(twiceArea) < 0.0001) return null;
-  return [xTotal / (3 * twiceArea), yTotal / (3 * twiceArea)];
-}
-
-function centerOfBounds(points: readonly ProjectedPoint[]): ProjectedPoint {
-  let minX = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-
-  for (const [x, y] of points) {
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y);
-    maxY = Math.max(maxY, y);
-  }
-
-  return [(minX + maxX) / 2, (minY + maxY) / 2];
-}
-
-function polygonArea(polygon: WorldMapPolygon): number {
-  const outerRing = polygon[0];
-  if (!outerRing) return 0;
-  return Math.abs(ringArea(outerRing.map(projectWorldMapPosition)));
-}
-
-function countryCenter(feature: WorldCountryFeature): ProjectedPoint | null {
-  const polygons = feature.geometry.type === "Polygon" ? [feature.geometry.coordinates] : feature.geometry.coordinates;
-  let largestPolygon: WorldMapPolygon | null = null;
-  let largestArea = -1;
-
-  for (const polygon of polygons) {
-    const area = polygonArea(polygon);
-    if (area > largestArea) {
-      largestPolygon = polygon;
-      largestArea = area;
-    }
-  }
-
-  const outerRing = largestPolygon?.[0];
-  if (!outerRing || outerRing.length === 0) return null;
-
-  const points = outerRing.map(projectWorldMapPosition);
-  return ringCentroid(points) ?? centerOfBounds(points);
-}
-
-function createButton(text: string, label: string): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.className = "world-map-control-button";
-  button.type = "button";
-  button.textContent = text;
-  button.setAttribute("aria-label", label);
-  return button;
-}
-
-function applyViewBox(svg: SVGSVGElement, viewBox: ViewBoxState): void {
-  svg.setAttribute("viewBox", `${viewBox.x.toFixed(3)} ${viewBox.y.toFixed(3)} ${viewBox.width.toFixed(3)} ${viewBox.height.toFixed(3)}`);
-}
-
-function setMissingDotRadius(markers: Iterable<SVGCircleElement>, viewBox: ViewBoxState): void {
-  const radius = MISSING_DOT_BASE_RADIUS * (viewBox.width / VIEWBOX_WIDTH);
-  for (const marker of markers) marker.setAttribute("r", radius.toFixed(3));
-}
-
-function clampViewBox(viewBox: ViewBoxState): ViewBoxState {
-  const minWidth = VIEWBOX_WIDTH / MAX_ZOOM;
-  const width = Math.min(VIEWBOX_WIDTH, Math.max(minWidth, viewBox.width));
-  const height = width * (VIEWBOX_HEIGHT / VIEWBOX_WIDTH);
-  const maxX = VIEWBOX_WIDTH - width;
-  const minY = -VIEWBOX_VERTICAL_MARGIN;
-  const maxY = VIEWBOX_HEIGHT - height + VIEWBOX_VERTICAL_MARGIN;
-
-  return {
-    x: Math.min(maxX, Math.max(0, viewBox.x)),
-    y: Math.min(maxY, Math.max(minY, viewBox.y)),
-    width,
-    height,
-  };
-}
-
-function pointerToMapPosition(svg: SVGSVGElement, viewBox: ViewBoxState, clientX: number, clientY: number): ProjectedPoint {
-  const rect = svg.getBoundingClientRect();
-  const relativeX = rect.width > 0 ? (clientX - rect.left) / rect.width : 0.5;
-  const relativeY = rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5;
-  return [viewBox.x + relativeX * viewBox.width, viewBox.y + relativeY * viewBox.height];
-}
-
-function zoomAround(svg: SVGSVGElement, viewBox: ViewBoxState, factor: number, clientX: number, clientY: number): ViewBoxState {
-  const point = pointerToMapPosition(svg, viewBox, clientX, clientY);
-  return clampViewBox(zoomViewBoxAroundPoint(viewBox, point, factor, VIEWBOX_WIDTH / MAX_ZOOM, VIEWBOX_WIDTH));
-}
-
-function clampNumber(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-function focusViewBoxForBounds(bounds: ViewBoxState): ViewBoxState {
-  const aspect = VIEWBOX_HEIGHT / VIEWBOX_WIDTH;
-  const centerX = bounds.x + bounds.width / 2;
-  const centerY = bounds.y + bounds.height / 2;
-  const widthFromBounds = Math.max(bounds.width, bounds.height / aspect) * FOCUS_VIEWBOX_PADDING;
-  const width = clampNumber(widthFromBounds, FOCUS_VIEWBOX_MIN_WIDTH, FOCUS_VIEWBOX_MAX_WIDTH);
-  const height = width * aspect;
-
-  return clampViewBox({
-    x: centerX - width / 2,
-    y: centerY - height / 2,
-    width,
-    height,
-  });
-}
-
-function wheelDeltaYToPixels(event: WheelEvent): number {
-  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * WHEEL_DELTA_LINE_PIXELS;
-  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return event.deltaY * WHEEL_DELTA_PAGE_PIXELS;
-  return event.deltaY;
-}
-
-function zoomFactorFromWheelDelta(deltaPixels: number): number | null {
-  if (Math.abs(deltaPixels) < MIN_WHEEL_DELTA_PIXELS) return null;
-
-  const boundedDelta = clampNumber(deltaPixels, -MAX_WHEEL_DELTA_PIXELS, MAX_WHEEL_DELTA_PIXELS);
-  return Math.exp(boundedDelta * WHEEL_ZOOM_SENSITIVITY);
-}
-
-function countryIdFromEventTarget(target: EventTarget | null): CountryId | null {
-  const element = target instanceof Element ? target : null;
-  const countryPath = element?.closest<SVGPathElement>(".world-map-country[data-country-id]");
-  const countryId = Number(countryPath?.dataset.countryId);
-  return Number.isInteger(countryId) ? countryId : null;
+/** From the map data's flat space back to longitude and latitude. */
+function toLngLat(x: number, y: number): LngLat {
+  return [(x / MAP_VIEWBOX_WIDTH) * 360 - 180, MAP_MAX_LATITUDE - (y / MAP_VIEWBOX_HEIGHT) * (MAP_MAX_LATITUDE - MAP_MIN_LATITUDE)];
 }
 
 export function createWorldMapView(features: readonly WorldCountryFeature[], countryIndex: CountryIndex, options: WorldMapViewOptions = {}): WorldMapView {
-  const svg = createSvgElement("svg");
-  applyViewBox(svg, DEFAULT_VIEWBOX);
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Unlabeled flat world map. Drag to pan and scroll to zoom.");
-  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-  svg.setAttribute("class", "world-map-svg");
-
-  const mapLayer = createSvgElement("g");
-  const markerLayer = createSvgElement("g");
-  markerLayer.setAttribute("class", "world-map-marker-layer");
+  const states = svgElement("svg");
+  states.setAttribute("class", "world-map-svg");
+  states.setAttribute("aria-hidden", "true");
+  states.setAttribute("hidden", "");
 
   const pathByCountryId = new Map<CountryId, SVGPathElement>();
-  const missingDotByCountryId = new Map<CountryId, SVGCircleElement>();
-  const boundsByCountryId = new Map<CountryId, ViewBoxState>();
-  let viewBox: ViewBoxState = { ...DEFAULT_VIEWBOX };
-  let panState: PanState | null = null;
-  let suppressNextCountryClick = false;
-  const touchPointers = new Map<number, TouchPoint>();
-  let pinchState: PinchState | null = null;
-  let pendingWheelDelta = 0;
-  let pendingWheelClientX = 0;
-  let pendingWheelClientY = 0;
-  let wheelAnimationFrame: number | null = null;
-  let viewBoxAnimationFrame: number | null = null;
-
+  const codeByPath = new Map<SVGPathElement, string>();
   for (const feature of features) {
     const country = countryIndex.byCode.get(feature.code.toUpperCase());
-    const path = createSvgElement("path");
-    path.setAttribute("d", geometryToPath(feature));
-    path.setAttribute("vector-effect", "non-scaling-stroke");
+    if (!country) continue;
+    const path = svgElement("path");
     path.classList.add("world-map-country");
+    path.dataset.countryId = String(country.id);
+    pathByCountryId.set(country.id, path);
+    codeByPath.set(path, country.code);
+    states.append(path);
+  }
 
-    if (country) {
-      const center = countryCenter(feature);
-      // Frame the home landmass: France without French Guiana, the US without Alaska and Hawaii.
-      const bounds = mainLandmassBounds(feature);
-      path.dataset.countryId = String(country.id);
-      pathByCountryId.set(country.id, path);
-      if (bounds) boundsByCountryId.set(country.id, bounds);
+  const idOf = (code: string): CountryId | null => countryIndex.byCode.get(code)?.id ?? null;
+  const pick = (countryId: CountryId | null): void => { if (countryId !== null) options.onCountryClick?.(countryId); };
+  const { nameOf, onCountryHover, recenter } = options;
+  const world = createWorldMap({
+    label: options.label ?? "World map. Drag to move, scroll to zoom.",
+    aim: !options.browse,
+    still: options.still ?? false,
+    lights: options.lights ?? (() => options.onCountryClick !== undefined),
+    onPick: (code) => pick(idOf(code)),
+    ...(nameOf ? { nameOf: (code: string) => {
+      const id = idOf(code);
+      return id === null ? null : nameOf(id);
+    } } : {}),
+    ...(onCountryHover ? { onHover: (code: string | null) => onCountryHover(code === null ? null : idOf(code)) } : {}),
+    ...(recenter ? { recentre: recenter } : {}),
+  });
+  const { map, element } = world;
+  element.prepend(states);
 
-      if (center) {
-        const dot = createSvgElement("circle");
-        dot.classList.add("world-map-missing-dot");
-        dot.dataset.countryId = String(country.id);
-        dot.setAttribute("cx", center[0].toFixed(3));
-        dot.setAttribute("cy", center[1].toFixed(3));
-        dot.setAttribute("r", MISSING_DOT_BASE_RADIUS.toFixed(3));
-        dot.setAttribute("aria-hidden", "true");
-        missingDotByCountryId.set(country.id, dot);
-        markerLayer.append(dot);
-      }
-    } else {
-      path.classList.add("world-map-country-unplayable");
+  states.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target.closest<SVGPathElement>("[data-country-id]") : null;
+    const id = Number(target?.dataset.countryId);
+    if (target && Number.isInteger(id)) pick(id);
+  });
+
+  let anonymous: string | null = null;
+  let anonymousQuestion: string | null = null;
+  function paint(): void {
+    const fills: Record<string, string> = {};
+    const base: Record<string, string> = {};
+    for (const [path, code] of codeByPath) {
+      const tone = TONES.find(([className]) => path.classList.contains(className));
+      if (tone) fills[code] = tone[1];
+      const known = path.dataset.mastery ? MASTERY[path.dataset.mastery] : undefined;
+      if (known) base[code] = known;
     }
-
-    mapLayer.append(path);
+    if (anonymous) fills[anonymous] = MAP_COLOURS.ask;
+    map.set({ fills, base, outlined: [...codeByPath].filter(([path]) => path.classList.contains("is-ov-hinted")).map(([, code]) => code) });
   }
+  const observer = typeof MutationObserver === "function" ? new MutationObserver(paint) : null;
+  observer?.observe(states, { subtree: true, attributes: true, attributeFilter: ["class", "data-mastery"] });
 
-  svg.append(mapLayer, markerLayer);
-
-  const countryLabel = document.createElement("div");
-  countryLabel.className = "world-map-country-label";
-  countryLabel.hidden = true;
-
-  const zoomInButton = createButton("+", "Zoom in");
-  const zoomOutButton = createButton("−", "Zoom out");
-  const resetViewButton = options.recenter ? createButton(options.recenter.text, options.recenter.label) : createButton("Recentre", "Recentre the map");
-  const controls = document.createElement("div");
-  controls.className = "world-map-controls";
-  controls.append(zoomInButton, zoomOutButton, resetViewButton);
-
-  function setViewBox(nextViewBox: ViewBoxState): void {
-    if (viewBoxAnimationFrame !== null) {
-      window.cancelAnimationFrame(viewBoxAnimationFrame);
-      viewBoxAnimationFrame = null;
-    }
-    viewBox = clampViewBox(nextViewBox);
-    applyViewBox(svg, viewBox);
-    setMissingDotRadius(missingDotByCountryId.values(), viewBox);
-  }
-
-  function animateViewBox(nextViewBox: ViewBoxState): void {
-    if (viewBoxAnimationFrame !== null) window.cancelAnimationFrame(viewBoxAnimationFrame);
-
-    const from = { ...viewBox };
-    const to = clampViewBox(nextViewBox);
-    const startedAt = performance.now();
-
-    function tick(now: number): void {
-      const progress = clampNumber((now - startedAt) / VIEWBOX_ANIMATION_MS, 0, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      viewBox = {
-        x: from.x + (to.x - from.x) * eased,
-        y: from.y + (to.y - from.y) * eased,
-        width: from.width + (to.width - from.width) * eased,
-        height: from.height + (to.height - from.height) * eased,
-      };
-      applyViewBox(svg, viewBox);
-      setMissingDotRadius(missingDotByCountryId.values(), viewBox);
-
-      if (progress < 1) {
-        viewBoxAnimationFrame = window.requestAnimationFrame(tick);
-      } else {
-        viewBoxAnimationFrame = null;
-        viewBox = to;
-        applyViewBox(svg, viewBox);
-        setMissingDotRadius(missingDotByCountryId.values(), viewBox);
-      }
-    }
-
-    viewBoxAnimationFrame = window.requestAnimationFrame(tick);
-  }
-
-  function moveToViewBox(nextViewBox: ViewBoxState, animate = true): void {
-    if (animate) {
-      animateViewBox(nextViewBox);
-      return;
-    }
-
-    setViewBox(nextViewBox);
-  }
-
-  function resetViewBox(): void {
-    moveToViewBox(DEFAULT_VIEWBOX);
-  }
-
-  function focusCountry(countryId: CountryId, options: { readonly animate?: boolean } = {}): void {
-    const bounds = boundsByCountryId.get(countryId);
-    if (!bounds) return;
-    moveToViewBox(focusViewBoxForBounds(bounds), options.animate ?? true);
-  }
-
-  function focusBounds(bounds: ViewBoxState, options: { readonly animate?: boolean } = {}): void {
-    const aspect = VIEWBOX_HEIGHT / VIEWBOX_WIDTH;
-    const width = Math.max(bounds.width, bounds.height / aspect);
-    moveToViewBox({
-      x: bounds.x + bounds.width / 2 - width / 2,
-      y: bounds.y + bounds.height / 2 - (width * aspect) / 2,
-      width,
-      height: width * aspect,
-    }, options.animate ?? true);
-  }
-
-  function resetView(options: { readonly animate?: boolean } = {}): void {
-    moveToViewBox(DEFAULT_VIEWBOX, options.animate ?? true);
-  }
-
-  function showCountryLabel(countryId: CountryId | null): void {
-    const country = countryId === null ? null : countryIndex.byId[countryId] ?? null;
-    countryLabel.hidden = country === null;
-    countryLabel.textContent = country ? country.name : "";
-  }
-
-  function applyPendingWheelZoom(): void {
-    wheelAnimationFrame = null;
-    const deltaPixels = pendingWheelDelta;
-    pendingWheelDelta = 0;
-
-    const factor = zoomFactorFromWheelDelta(deltaPixels);
-    if (factor === null) return;
-
-    setViewBox(zoomAround(svg, viewBox, factor, pendingWheelClientX, pendingWheelClientY));
-  }
-
-  function touchPoints(): readonly TouchPoint[] {
-    return [...touchPointers.values()];
-  }
-
-  function touchDistance(points: readonly TouchPoint[]): number {
-    if (points.length < 2) return 0;
-    const [first, second] = points;
-    return Math.hypot(second!.clientX - first!.clientX, second!.clientY - first!.clientY);
-  }
-
-  function touchCenter(points: readonly TouchPoint[]): TouchPoint {
-    if (points.length < 2) return points[0] ?? { clientX: 0, clientY: 0 };
-    const [first, second] = points;
-    return { clientX: (first!.clientX + second!.clientX) / 2, clientY: (first!.clientY + second!.clientY) / 2 };
-  }
-
-  function startPinchGesture(): void {
-    const points = touchPoints();
-    if (points.length < 2) return;
-    const center = touchCenter(points);
-    pinchState = {
-      viewBox: { ...viewBox },
-      distance: Math.max(1, touchDistance(points)),
-      centerX: center.clientX,
-      centerY: center.clientY,
-    };
-    panState = null;
-  }
-
-  function applyPinchGesture(): void {
-    if (!pinchState) return;
-    const points = touchPoints();
-    if (points.length < 2) return;
-    const currentCenter = touchCenter(points);
-    const currentDistance = Math.max(1, touchDistance(points));
-    const factor = pinchState.distance / currentDistance;
-    const zoomed = zoomAround(svg, pinchState.viewBox, factor, pinchState.centerX, pinchState.centerY);
-    const rect = svg.getBoundingClientRect();
-    const deltaX = rect.width > 0 ? ((currentCenter.clientX - pinchState.centerX) / rect.width) * zoomed.width : 0;
-    const deltaY = rect.height > 0 ? ((currentCenter.clientY - pinchState.centerY) / rect.height) * zoomed.height : 0;
-    setViewBox({ ...zoomed, x: zoomed.x - deltaX, y: zoomed.y - deltaY });
-  }
-
-  svg.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    pendingWheelDelta += wheelDeltaYToPixels(event);
-    pendingWheelClientX = event.clientX;
-    pendingWheelClientY = event.clientY;
-
-    if (wheelAnimationFrame === null) {
-      wheelAnimationFrame = window.requestAnimationFrame(applyPendingWheelZoom);
-    }
-  }, { passive: false });
-
-  svg.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    svg.setPointerCapture(event.pointerId);
-    svg.classList.add("is-panning");
-
-    if (event.pointerType === "touch") {
-      touchPointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
-      if (touchPointers.size >= 2) {
-        suppressNextCountryClick = true;
-        startPinchGesture();
+  return {
+    element,
+    map,
+    pathByCountryId,
+    setLabel: world.setLabel,
+    focusCountry(countryId, { animate = true } = {}) {
+      const code = countryIndex.byId[countryId]?.code;
+      if (code) map.fit([code], { pad: 56, zoom: 0.4, min: 0.1, now: !animate });
+    },
+    focusCountries(codes, fit = {}) {
+      map.fit(codes, fit);
+    },
+    focusBounds(bounds, { animate = true } = {}) {
+      map.fit([toLngLat(bounds.x, bounds.y), toLngLat(bounds.x + bounds.width, bounds.y + bounds.height)], { pad: 16, now: !animate });
+    },
+    resetView({ animate = true } = {}) {
+      map.whole({ now: !animate });
+    },
+    showCountryLabel(countryId) {
+      const country = countryId === null ? undefined : countryIndex.byId[countryId];
+      if (!country) {
+        map.set({ tags: [] });
         return;
       }
-    }
-
-    panState = {
-      pointerId: event.pointerId,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      viewBox: { ...viewBox },
-      countryId: countryIdFromEventTarget(event.target),
-      hasMoved: false,
-    };
-  });
-
-  svg.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch") {
-      if (!touchPointers.has(event.pointerId)) return;
-      event.preventDefault();
-      touchPointers.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
-      if (touchPointers.size >= 2) {
-        suppressNextCountryClick = true;
-        applyPinchGesture();
-        return;
+      map.whenReady(() => {
+        const at = map.labelPlace(country.code);
+        if (at) map.set({ tags: [{ text: country.name, at }] });
+      });
+    },
+    showAnonymousTarget(question, outlines = []) {
+      if (question === anonymousQuestion) return;
+      anonymousQuestion = question;
+      states.querySelector(".anonymous-map-highlight")?.remove();
+      anonymous = null;
+      if (question && outlines.length) {
+        const path = svgElement("path");
+        path.setAttribute("class", "is-target anonymous-map-highlight");
+        states.append(path);
+        map.whenReady(() => {
+          if (path.parentNode !== states) return;
+          anonymous = map.countryShaped(outlines.flat().map(([x, y]) => toLngLat(x, y)));
+          paint();
+          if (anonymous) map.fit([anonymous], { pad: 56, zoom: 0.4, min: 0.1 });
+        });
       }
-    }
-
-    if (!panState || panState.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    const rect = svg.getBoundingClientRect();
-    const rawDeltaX = event.clientX - panState.clientX;
-    const rawDeltaY = event.clientY - panState.clientY;
-    if (rawDeltaX * rawDeltaX + rawDeltaY * rawDeltaY > 16) panState.hasMoved = true;
-    const deltaX = rect.width > 0 ? (rawDeltaX / rect.width) * panState.viewBox.width : 0;
-    const deltaY = rect.height > 0 ? (rawDeltaY / rect.height) * panState.viewBox.height : 0;
-    setViewBox({ ...panState.viewBox, x: panState.viewBox.x - deltaX, y: panState.viewBox.y - deltaY });
-  });
-
-  function finishPan(event: PointerEvent): void {
-    if (event.pointerType === "touch") {
-      const clickedCountryId = !pinchState && panState?.pointerId === event.pointerId && !panState.hasMoved ? panState.countryId : null;
-      touchPointers.delete(event.pointerId);
-      if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
-
-      if (pinchState) {
-        suppressNextCountryClick = true;
-        pinchState = null;
-        const remaining = [...touchPointers.entries()][0];
-        if (remaining) {
-          const [pointerId, point] = remaining;
-          panState = { pointerId, clientX: point.clientX, clientY: point.clientY, viewBox: { ...viewBox }, countryId: null, hasMoved: true };
-          return;
-        }
-      }
-
-      panState = null;
-      if (touchPointers.size === 0) svg.classList.remove("is-panning");
-      suppressNextCountryClick = true;
-      if (clickedCountryId !== null && event.type !== "pointercancel") options.onCountryClick?.(clickedCountryId);
-      return;
-    }
-
-    if (!panState || panState.pointerId !== event.pointerId) return;
-
-    const clickedCountryId = !panState.hasMoved ? panState.countryId : null;
-    suppressNextCountryClick = true;
-    panState = null;
-    svg.classList.remove("is-panning");
-    if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
-
-    if (clickedCountryId !== null) options.onCountryClick?.(clickedCountryId);
-  }
-
-  svg.addEventListener("pointerup", finishPan);
-  svg.addEventListener("pointercancel", finishPan);
-  svg.addEventListener("click", (event) => {
-    if (suppressNextCountryClick) {
-      suppressNextCountryClick = false;
-      return;
-    }
-
-    const countryId = countryIdFromEventTarget(event.target);
-    if (countryId === null) return;
-    options.onCountryClick?.(countryId);
-  });
-  svg.addEventListener("dragstart", (event) => event.preventDefault());
-  svg.addEventListener("dblclick", resetViewBox);
-  zoomInButton.addEventListener("click", () => setViewBox(zoomAround(svg, viewBox, ZOOM_IN_FACTOR, svg.getBoundingClientRect().left + svg.clientWidth / 2, svg.getBoundingClientRect().top + svg.clientHeight / 2)));
-  zoomOutButton.addEventListener("click", () => setViewBox(zoomAround(svg, viewBox, ZOOM_OUT_FACTOR, svg.getBoundingClientRect().left + svg.clientWidth / 2, svg.getBoundingClientRect().top + svg.clientHeight / 2)));
-  resetViewButton.addEventListener("click", options.recenter?.onClick ?? resetViewBox);
-
-  const element = document.createElement("div");
-  element.className = "world-map-panel";
-  element.append(svg, controls, countryLabel);
-
-  return { element, pathByCountryId, missingDotByCountryId, focusCountry, focusBounds, resetView, showCountryLabel };
+      paint();
+    },
+    destroy() {
+      observer?.disconnect();
+      world.destroy();
+    },
+  };
 }
 
-export function setWorldMapMissingMarkersVisible(view: WorldMapView, visible: boolean): void {
-  view.element.classList.toggle("show-missing-countries", visible);
+function setClass(view: WorldMapView, className: string, has: (countryId: CountryId) => boolean): void {
+  for (const [id, path] of view.pathByCountryId) path.classList.toggle(className, has(id));
 }
 
 export function setWorldMapTargetCountry(view: WorldMapView, countryId: CountryId | null): void {
-  for (const [id, path] of view.pathByCountryId) {
-    path.classList.toggle("is-target", id === countryId);
-  }
+  setClass(view, "is-target", (id) => id === countryId);
+}
+
+/** Countries still to be found, while the player has asked to see them. */
+export function setWorldMapMissingCountries(view: WorldMapView, countryIds: ReadonlySet<CountryId>): void {
+  setClass(view, "is-missing", (id) => countryIds.has(id));
 }
 
 export function setWorldMapReviewCountries(view: WorldMapView, countryIds: ReadonlySet<CountryId>, activeCountryId: CountryId | null): void {
-  for (const [id, path] of view.pathByCountryId) {
-    path.classList.toggle("is-review-missed", countryIds.has(id));
-    path.classList.toggle("is-review-active", activeCountryId === id);
-  }
-
-  for (const [id, dot] of view.missingDotByCountryId) {
-    dot.classList.toggle("is-review-missed", countryIds.has(id));
-    dot.classList.toggle("is-review-active", activeCountryId === id);
-  }
+  setClass(view, "is-review-missed", (id) => countryIds.has(id));
+  setClass(view, "is-review-active", (id) => id === activeCountryId);
 }
 
 export function updateWorldMapView(view: WorldMapView, guessedCountryIds: ReadonlySet<CountryId>): void {
-  for (const [countryId, path] of view.pathByCountryId.entries()) {
-    const guessed = guessedCountryIds.has(countryId);
-    path.classList.toggle("is-guessed", guessed);
-    view.missingDotByCountryId.get(countryId)?.classList.toggle("is-guessed", guessed);
-  }
-
+  setClass(view, "is-guessed", (id) => guessedCountryIds.has(id));
 }

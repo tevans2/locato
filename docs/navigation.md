@@ -4,15 +4,18 @@ Locato's screens are organised into six sections. Every screen belongs to one, u
 layouts, and follows the same rules for Home, Back and leaving. This document is the contract the
 shell components (`src/ui/shell/`) and every screen build against.
 
+The section links read **Today · Games · Learn · Together · Rankings**. Today is the front page, which
+is about the daily challenge; Games lists every mode. The names in the table are the ones the code uses.
+
 ## Sections
 
 | Section | Route(s) | What it holds |
 | --- | --- | --- |
-| **Play** (home) | `/` (landing), every game route | Every mode: split modes start as **practice**, single-run modes as the real thing: no clock, no leaderboard, play at your own pace. Resume. |
-| **Daily** | `?view=daily-challenge` | Today's 10-round challenge, streak and result. |
-| **Learn** | `?view=academy…`, `?view=atlas`, `?country=xx` | Academy, lessons, placement, and the Atlas: an index of every country (the old flag gallery) plus each country's profile. |
-| **Multiplayer** | `?view=multiplayer[&create=1[&invite=]]`, `?room=CODE` | Live games with friends: open a room, share the link, play. |
-| **Leaderboards** | `?view=leaderboards[&mode=&variant=]`, timed game routes | Every mode's global board and its ranked attempt. The phone TabBar labels it **Boards**. |
+| **Play** ("Today" and "Games") | `/` (landing), `?view=games`, every game route | Every mode: split modes start as **practice**, single-run modes as the real thing: no clock, no leaderboard, play at your own pace. Resume. |
+| **Daily** | `?view=daily-challenge` | Today's 10-round challenge, streak and result. The front page starts it directly; it counts as Today in the header. |
+| **Learn** | `?view=academy…`, `?view=atlas`, `?country=xx` | Lessons, "Find your level", and every country: an A to Z plus a page for each. |
+| **Multiplayer** ("Together") | `?view=multiplayer[&create=1[&invite=]]`, `?room=CODE` | Live games with friends: open a room, share the link, play. |
+| **Leaderboards** ("Rankings") | `?view=leaderboards[&mode=&variant=]`, timed game routes | Every mode's global board and its ranked attempt. |
 | **You** | `?view=stats`, `?view=friends` | Stats, achievements, friends, account. Not in the header or TabBar: the signed-in account avatar opens it (guests: the sign-in popup links to it); the page's **Account** button opens the popup (avatar, sign out). |
 
 Old links keep working: `?view=leaderboard` and `?view=compete&tab=leaderboards` (or any
@@ -48,8 +51,8 @@ links, browser Back and the in-room Leave button ask first, and closing the tab 
 
 - **Leaderboards** (`?view=leaderboards[&mode=&variant=]`): the board is the page.
   A mode picker across the top covers **all 17 modes** (grouped Clues / Map / Street View; a
-  sideways chip scroller on phones), variant pills appear only for modes that have them (flag set
-  for Flags, continent for Puzzle), then the board: a podium for the top 3, ranked rows below,
+  row that scrolls sideways on phones), variant pills appear only for modes that have them (flag set
+  for Flags, continent for Puzzle), then the board: ranked rows,
   your row highlighted (and pinned to the bottom while you scroll when you rank below the rows
   shown), "Show more" for the next page, and loading / empty / error / offline states. Boards
   follow `src/core/leaderboards.ts`: **time** boards (fastest wins, shown as m:ss.t) and **score**

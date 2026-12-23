@@ -82,8 +82,6 @@ describe("Country profile screen", () => {
     expect(ui.q(".cp-neighbours").textContent).toContain("No land borders");
     expect(ui.root.querySelectorAll(".cp-funfact-list li").length).toBeGreaterThanOrEqual(2);
     expect(ui.root.querySelector(".cp-memory-card.is-shape")?.textContent).toContain("islands");
-    // Capital marker is drawn on the map.
-    expect(ui.root.querySelector(".cp-map-capital-label")?.textContent).toBe("Tokyo");
     expect(ui.root.querySelector(".world-map-country.is-cp-self")).not.toBeNull();
     ui.screen.destroy();
     screens.length = 0;

@@ -1,0 +1,13 @@
+/* Look up a country: a field with its matches under it. */
+.cp-search { position: relative; }
+.cp-search-field { display: flex; }
+.cp-search-input { width: 100%; }
+.cp-search-list { position: absolute; z-index: 8; inset: calc(100% + 6px) 0 auto; max-height: 360px; overflow-y: auto; padding: 6px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
+.cp-search-list[hidden] { display: none; }
+.cp-search-option { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 12px; border-radius: var(--r-in); cursor: pointer; line-height: 1.3; }
+.cp-search-option.is-active { background: var(--page); }
+.cp-search-flag { width: 36px; height: 24px; object-fit: contain; }
+.cp-search-text > * { display: block; }
+.cp-search-name { font-weight: 500; }
+.cp-search-meta { color: var(--soft); font-size: 14px; }
+.cp-search-empty { padding: 12px; color: var(--soft); }

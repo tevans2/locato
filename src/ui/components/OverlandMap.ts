@@ -1,24 +1,15 @@
 import type { CountryIndex } from "../../core/countries";
-import { mainLandmassBounds, unionMapRects, type MapRect, type WorldCountryFeature } from "../../core/map";
+import type { WorldCountryFeature } from "../../core/map";
 import type { OverlandVerdict } from "../../core/overland";
 import { createWorldMapView } from "../dom/renderWorldMap";
 import { prefersReducedMotion } from "../shell/layer";
 
 /**
- * The Overland map. Land is drawn as one silhouette with no borders, so the map shows where the
- * two ends are without giving the route away. Each guessed country is filled in with its verdict's
- * colour, hints add dashed outlines, and a finished route turns the borders on and fills in what
- * was missed. Only countries already on the map can be named by hovering or tapping them.
+ * The Overland map. Land is drawn as one shape with no borders, so the map shows where the two
+ * ends are without giving the route away. Each guessed country is filled in with its verdict's
+ * colour and named, hints add dashed outlines, and a finished route turns the borders on, draws
+ * the way through and fills in what was missed.
  */
-
-const SVG_NS = "http://www.w3.org/2000/svg";
-/** Countries whose home landmass is smaller than this (viewBox units) also get a ring marker. */
-const TINY_COUNTRY_SPAN = 3;
-/** Framing: padding around the marked countries (share of their size) and the smallest frame. */
-const FRAME_PADDING = 0.35;
-const MIN_FRAME_WIDTH = 70;
-const MIN_FRAME_HEIGHT = 32;
-
 export type OverlandMapTone = "start" | "end" | OverlandVerdict | "missed";
 const TONE_CLASSES = ["start", "end", "route", "close", "detour", "off", "missed"].map((tone) => `is-ov-${tone}`);
 
@@ -43,47 +34,33 @@ export function createOverlandMap(features: readonly WorldCountryFeature[], coun
   let outlined = new Set<string>();
 
   const view = createWorldMapView(features, countryIndex, {
-    onCountryClick: (countryId) => {
-      const code = countryIndex.byId[countryId]?.code;
-      view.showCountryLabel(code && tones.has(code) ? countryId : null);
-    },
-    recenter: { text: "Recentre", label: "Recentre the map on this route", onClick: () => frame({ animate: true }) },
+    label: "Map of the route. Drag to move, scroll to zoom.",
+    recenter: { label: "Show the whole route", onClick: () => frame({ animate: true }) },
   });
   view.element.classList.add("overland-map");
-  view.element.querySelector("svg")?.setAttribute("aria-label", "Map of the route. Drag to pan and scroll to zoom.");
 
   const pathByCode = new Map<string, SVGPathElement>();
-  const dotByCode = new Map<string, SVGCircleElement>();
   for (const [countryId, path] of view.pathByCountryId) {
     const code = countryIndex.byId[countryId]?.code;
-    if (!code) continue;
-    pathByCode.set(code, path);
-    const dot = view.missingDotByCountryId.get(countryId);
-    if (dot) dotByCode.set(code, dot);
-  }
-  const boundsByCode = new Map<string, MapRect>();
-  const tiny = new Set<string>();
-  for (const feature of features) {
-    const code = feature.code.toUpperCase();
-    const bounds = mainLandmassBounds(feature);
-    if (!bounds) continue;
-    boundsByCode.set(code, bounds);
-    if (Math.max(bounds.width, bounds.height) < TINY_COUNTRY_SPAN) tiny.add(code);
+    if (code) pathByCode.set(code, path);
   }
 
-  function setTitle(path: SVGPathElement, text: string | null): void {
-    path.querySelector("title")?.remove();
-    if (!text) return;
-    const title = document.createElementNS(SVG_NS, "title");
-    title.textContent = text;
-    path.append(title);
+  /** The two ends carry tags; every country named on the way is written beside its shape. */
+  function nameMarked(): void {
+    view.map.whenReady(() => {
+      const labels = [...tones].flatMap(([code, tone]) => {
+        const at = view.map.labelPlace(code);
+        return at ? [{ text: countryIndex.byCode.get(code)?.name ?? code, at, tone }] : [];
+      });
+      view.map.set({
+        tags: labels.filter(({ tone }) => tone === "start" || tone === "end"),
+        names: labels.filter(({ tone }) => tone !== "start" && tone !== "end"),
+      });
+    });
   }
 
   function clearTone(code: string): void {
-    const path = pathByCode.get(code);
-    path?.classList.remove(...TONE_CLASSES);
-    if (path) setTitle(path, null);
-    dotByCode.get(code)?.classList.remove("is-ov-marked", ...TONE_CLASSES);
+    pathByCode.get(code)?.classList.remove(...TONE_CLASSES);
   }
 
   function mark(code: string, tone: OverlandMapTone): void {
@@ -92,59 +69,54 @@ export function createOverlandMap(features: readonly WorldCountryFeature[], coun
     clearTone(code);
     tones.set(code, tone);
     path.classList.add(`is-ov-${tone}`);
-    setTitle(path, countryIndex.byCode.get(code)?.name ?? code);
-    // Coloured outlines sit above their neighbours' strokes.
-    path.parentNode?.append(path);
-    if (tiny.has(code)) dotByCode.get(code)?.classList.add("is-ov-marked", `is-ov-${tone}`);
+    nameMarked();
   }
 
   function setOutlined(codes: readonly string[]): void {
-    for (const code of outlined) {
-      pathByCode.get(code)?.classList.remove("is-ov-hinted");
-      dotByCode.get(code)?.classList.remove("is-ov-hinted");
-    }
+    for (const code of outlined) pathByCode.get(code)?.classList.remove("is-ov-hinted");
     outlined = new Set(codes);
-    for (const code of outlined) {
-      const path = pathByCode.get(code);
-      if (!path) continue;
-      path.classList.add("is-ov-hinted");
-      path.parentNode?.append(path);
-      if (tiny.has(code)) dotByCode.get(code)?.classList.add("is-ov-hinted");
-    }
+    for (const code of outlined) pathByCode.get(code)?.classList.add("is-ov-hinted");
   }
 
-  function frame(options: { readonly animate?: boolean } = {}): void {
-    const codes = [...tones.keys(), ...outlined];
-    const rect = unionMapRects(codes.map((code) => boundsByCode.get(code)).filter((value): value is MapRect => value !== undefined));
-    if (!rect) return;
-    const width = Math.max(MIN_FRAME_WIDTH, rect.width * (1 + FRAME_PADDING * 2));
-    const height = Math.max(MIN_FRAME_HEIGHT, rect.height * (1 + FRAME_PADDING * 2));
-    view.focusBounds({ x: rect.x + rect.width / 2 - width / 2, y: rect.y + rect.height / 2 - height / 2, width, height }, { animate: (options.animate ?? false) && !prefersReducedMotion() });
+  function frame({ animate = false }: { readonly animate?: boolean } = {}): void {
+    view.focusCountries([...tones.keys(), ...outlined], { pad: 64, min: 0.28, now: !animate || prefersReducedMotion() });
+  }
+
+  function setBordersVisible(visible: boolean): void {
+    view.element.classList.toggle("has-borders", visible);
+    view.map.set({ borders: visible });
   }
 
   return {
     element: view.element,
     showRoute(start, end) {
-      for (const code of [...tones.keys()]) clearTone(code);
+      for (const code of tones.keys()) clearTone(code);
       tones.clear();
       setOutlined([]);
-      view.showCountryLabel(null);
-      view.element.classList.remove("has-borders");
+      setBordersVisible(false);
+      // Dots would give away where the small countries are.
+      view.map.set({ dots: [start, end] });
       mark(start, "start");
       mark(end, "end");
-      frame();
+      frame({ animate: true });
     },
-    mark,
+    mark(code, tone) {
+      mark(code, tone);
+      view.map.set({ dots: [...tones.keys(), ...outlined] });
+    },
     unmark(code) {
       clearTone(code);
       tones.delete(code);
+      nameMarked();
     },
-    setOutlined,
-    setBordersVisible(visible) {
-      view.element.classList.toggle("has-borders", visible);
+    setOutlined(codes) {
+      setOutlined(codes);
+      view.map.set({ dots: [...tones.keys(), ...outlined] });
     },
+    setBordersVisible,
     frame,
     destroy() {
+      view.destroy();
       view.element.remove();
     },
   };

@@ -56,7 +56,7 @@ describe("Atlas screen", () => {
     const ui = mount();
     expect(ui.root.dataset.shell).toBe("site");
     expect(ui.root.querySelector('.shell-nav-link[aria-current="page"]')?.textContent).toBe("Learn");
-    expect(ui.root.querySelector("h1")?.textContent).toBe("Atlas");
+    expect(ui.root.querySelector("h1")?.textContent).toBe("Every country");
     expect(ui.codes()).toHaveLength(196);
     expect(ui.codes()[0]).toBe("AF");
     expect(ui.root.querySelector(".atlas-count")?.textContent).toBe("196 countries");

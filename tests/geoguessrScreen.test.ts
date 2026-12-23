@@ -38,7 +38,7 @@ describe("GeoGuessr play surface", () => {
     expect(ui.map.reveal).toHaveBeenCalledTimes(1);
     ui.click(".geo-result-card .geo-primary");
     await vi.waitFor(() => expect(ui.screen.element.dataset.phase).toBe("playing"));
-    expect(ui.screen.element.querySelector(".geo-round-number")?.textContent).toBe("02");
+    expect(ui.screen.element.querySelector(".geo-round-number")?.textContent).toBe("2");
     expect(ui.screen.element.querySelector<HTMLButtonElement>(".geo-lock")?.disabled).toBe(true);
   });
   it("shows a five-round recap and can review earlier pins before restarting", async () => {
@@ -52,11 +52,11 @@ describe("GeoGuessr play surface", () => {
     expect([...ui.screen.element.querySelectorAll(".shell-results-missed [data-country]")].map((chip) => chip.getAttribute("data-country"))).toEqual(["IT", "JP", "ZA", "BR", "CA"]);
     expect(ui.screen.element.querySelectorAll(".geo-recap-row")).toHaveLength(5);
     ui.click(".geo-recap-row");
-    expect(ui.map.reveal).toHaveBeenLastCalledWith(locations[0], [{ lat: 0, lng: 0, label: "Your pin", color: "#d8ec99" }]);
+    expect(ui.map.reveal).toHaveBeenLastCalledWith(locations[0], [expect.objectContaining({ lat: 0, lng: 0, label: "Your pin" })]);
     ui.click(".geo-result-card .shell-results-primary");
     await vi.waitFor(() => expect(ui.screen.element.dataset.phase).toBe("playing"));
     expect(ui.screen.element.querySelector(".geo-total-score")?.textContent).toBe("0");
-    expect(ui.screen.element.querySelector(".geo-round-number")?.textContent).toBe("01");
+    expect(ui.screen.element.querySelector(".geo-round-number")?.textContent).toBe("1");
   });
   it("scores against the actual snapped start, not the requested coordinates", async () => {
     const show = vi.fn(async () => ({ lat: 10, lng: 20 }));
@@ -70,7 +70,7 @@ describe("GeoGuessr play surface", () => {
     expect(ui.screen.element.dataset.phase).toBe("error");
     ui.click(".geo-loading-actions .geo-primary");
     await vi.waitFor(() => expect(ui.screen.element.dataset.phase).toBe("playing"));
-    expect(ui.screen.element.querySelector(".geo-round-number")?.textContent).toBe("01");
+    expect(ui.screen.element.querySelector(".geo-round-number")?.textContent).toBe("1");
     expect(ui.screen.element.querySelector(".geo-total-score")?.textContent).toBe("0");
   });
   it("supports map shortcuts without stealing text input", async () => {

@@ -8,7 +8,7 @@ import { allCountryProfiles, formatArea, formatPopulation, getCountryProfile, ne
 // (the app replaces it on mount), structured data, robots.txt and a sitemap.
 
 /** Views worth a search result. Personal or throwaway ones (stats, friends, rooms) are noindex. */
-const INDEXABLE_VIEWS = new Set(["daily-challenge", "atlas", "academy", "multiplayer", "leaderboards"]);
+const INDEXABLE_VIEWS = new Set(["daily-challenge", "games", "atlas", "academy", "multiplayer", "leaderboards"]);
 const NOINDEX_VIEWS = new Set(["stats", "friends", "daily-practice"]);
 const DAILY_GAMES = new Set(["overland", "mystery"]);
 
@@ -80,6 +80,7 @@ export function sitemapPaths(): readonly string[] {
   return [
     "/",
     "/?view=daily-challenge",
+    "/?view=games",
     "/?game=overland&daily=1",
     "/?game=mystery&daily=1",
     ...GAME_MODES.map((mode) => `/?game=${mode.id}`),
@@ -120,6 +121,7 @@ export function countryMeta(profile: CountryProfile): { title: string; descripti
 
 const NAV_LINKS: readonly [string, string][] = [
   ["/?view=daily-challenge", "Daily challenge"],
+  ["/?view=games", "All games"],
   ["/?view=atlas", "Atlas of every country"],
   ["/?view=academy", "Academy"],
   ["/?view=multiplayer", "Multiplayer"],

@@ -42,10 +42,10 @@ export interface RoomKindInfo {
 }
 
 export const ROOM_KIND_INFO: readonly RoomKindInfo[] = [
-  { kind: "quiz", label: "Quiz race", pitch: "Flags, capitals, shapes and maps. First right answer takes the round.", icon: "flag", categoryIds: ["flags"] },
-  { kind: "map-tap", label: "MapTap", pitch: "Tap the globe where a place is. Closest pin scores most.", icon: "map-pin", categoryIds: ["map-tap"] },
-  { kind: "geoguessr", label: "GeoGuessr", pitch: "Drop into the same street. Pin where you think you are.", icon: "binoculars", categoryIds: ["geoguessr"] },
-  { kind: "flyover", label: "Flyover", pitch: "Same route, same clock. Fly over the most countries.", icon: "plane", categoryIds: ["flyover"] },
+  { kind: "quiz", label: "Quiz race", pitch: "Flags, capitals, outlines and maps. The first right answer takes the round.", icon: "flag", categoryIds: ["flags"] },
+  { kind: "map-tap", label: "MapTap", pitch: "Put a pin where the place is. The closest one scores most.", icon: "map-pin", categoryIds: ["map-tap"] },
+  { kind: "geoguessr", label: "GeoGuessr", pitch: "Everyone lands on the same street. Pin where you think it is.", icon: "binoculars", categoryIds: ["geoguessr"] },
+  { kind: "flyover", label: "Flyover", pitch: "The same route and the same clock. Fly over the most countries.", icon: "plane", categoryIds: ["flyover"] },
 ];
 
 export function roomKindInfo(kind: RoomKind): RoomKindInfo {

@@ -109,7 +109,7 @@ src/
   app/            Routing/controller layer (App.ts, router.ts)
   ui/             Vanilla DOM screens, components, renderers
   storage/        Versioned local persistence and settings
-  styles/         Dark UI, CSS split by area
+  styles/         CSS split by area, light and dark (see docs/design-refresh.md)
 public/assets/    Flag SVGs (flags/), country outlines (country-shapes/), world-map.json
 
 server/

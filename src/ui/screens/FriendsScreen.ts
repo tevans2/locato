@@ -36,7 +36,7 @@ export interface FriendsScreenOptions {
 const EMPTY: FriendsData = { friends: [], incoming: [], outgoing: [] };
 
 function avatar(user: PublicUser): HTMLElement {
-  return el("span", { className: "friend-avatar", text: user.avatarEmoji ?? user.username.charAt(0).toUpperCase() });
+  return el("span", { className: `friend-avatar${user.avatarEmoji ? " is-emoji" : ""}`, text: user.avatarEmoji ?? user.username.charAt(0).toUpperCase() });
 }
 
 export function createFriendsScreen(options: FriendsScreenOptions): Screen {
@@ -147,10 +147,10 @@ export function createFriendsScreen(options: FriendsScreenOptions): Screen {
     void fetchFriendProfile(user.id).then((profile) => {
       if (requestId !== profileRequestId) return;
       if (!profile) {
-        profileContent.replaceChildren(el("p", { className: "stats-loading", text: "Could not load this profile. Make sure you are still friends." }));
+        profileContent.replaceChildren(el("p", { className: "stats-loading", text: "Couldn't load these stats. Check that you're still friends." }));
         return;
       }
-      profileTitle.textContent = `${profile.user.avatarEmoji ?? "👤"} ${profile.user.username} ${profile.online ? "· online" : "· offline"}`;
+      profileTitle.textContent = `${profile.user.username}, ${profile.online ? "online now" : "offline"}`;
       buildStats(profile.stats, profileContent);
       profilePanel.scrollIntoView({ block: "start", behavior: "smooth" });
     });

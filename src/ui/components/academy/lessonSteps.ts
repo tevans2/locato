@@ -2,16 +2,14 @@ import { checkTypedAnswer, groupForCountry, type AcademySkill } from "../../../c
 import type { CountryCode, CountryIndex } from "../../../core/countries";
 import { el } from "../../dom/createElement";
 import type { LessonMap } from "./lessonMap";
-import { exploreTip } from "./profileLocator";
+import { shellIcon } from "../../shell/icons";
 import {
   answerLabel,
   choicePromptTitle,
   countryName,
   countryOf,
   flagImage,
-  icon,
   outlineImage,
-  skillLabel,
   typePromptTitle,
 } from "./lessonMedia";
 
@@ -50,10 +48,14 @@ export interface StepContext {
   readonly announce?: (message: string) => void;
   /** Extra footer button, e.g. placement's "Not sure". */
   readonly skipLabel?: string;
+  /** Where this step is among others like it, e.g. "3 of 20". */
+  readonly position?: string;
 }
 
 export interface StepView {
   readonly element: HTMLElement;
+  /** The words and answers beside the clue. The screen adds the footer and the feedback to it. */
+  readonly side: HTMLElement;
   readonly footer: HTMLElement;
   /** Called once the element is in the document (maps need a size to frame). */
   readonly mounted: () => void;
@@ -97,19 +99,24 @@ export function countryFlavour(code: CountryCode): CountryFlavour | null {
 
 // ---------------------------------------------------------------------------------------------
 
-function stepHead(kicker: string, title: string, ctx: Pick<StepContext, "retry" | "promoted">, extra?: Node): { head: HTMLElement; title: HTMLHeadingElement } {
+function stepHead(title: string, ctx: Pick<StepContext, "retry" | "promoted" | "position">, extra?: Node): { head: HTMLElement; title: HTMLHeadingElement } {
   const heading = el("h2", { className: "lx-step-title", text: title, attrs: { tabindex: "-1" } });
-  const badge = ctx.retry
-    ? el("span", { className: "lx-kicker-retry", children: [icon("retry"), document.createTextNode("Second chance")] })
+  const line = ctx.retry
+    ? el("p", { className: "lx-kicker lx-kicker-retry", text: "Once more" })
     : ctx.promoted
-      ? el("span", { className: "lx-kicker-levelup", children: [icon("spark"), document.createTextNode("Level up")] })
-      : null;
-  const kick = el("p", {
-    className: "lx-kicker",
-    children: [el("span", { className: "lx-kicker-skill", text: kicker }), ...(badge ? [badge] : [])],
-  });
-  return { head: el("header", { className: "lx-step-head", children: [kick, heading, ...(extra ? [extra] : [])] }), title: heading };
+      ? el("p", { className: "lx-kicker lx-kicker-levelup", text: "Now from memory" })
+      : ctx.position
+        ? el("p", { className: "lx-kicker", text: ctx.position })
+        : null;
+  return { head: el("header", { className: "lx-step-head", children: [...(line ? [line] : []), heading, ...(extra ? [extra] : [])] }), title: heading };
 }
+
+/** The words beside the clue; on a map they sit on a card the map keeps clear of. */
+function sidePanel(onMap: boolean, ...children: Node[]): HTMLElement {
+  return el("div", { className: `lx-side${onMap ? " map-card" : ""}`, ...(onMap ? { attrs: { "data-map-card": "" } } : {}), children });
+}
+
+const mapStage = (onMap: boolean): Record<string, string> => (onMap ? { "data-map-stage": "" } : {});
 
 function focusQuietly(element: HTMLElement | null | undefined): void {
   element?.focus({ preventScroll: true });
@@ -125,26 +132,19 @@ function promptMedia(ctx: StepContext, code: CountryCode, skill: AcademySkill): 
     return { media: el("figure", { className: "lx-media lx-media-shape", children: [outlineImage(code, "lx-outline lx-outline-hero")] }), mount: () => undefined };
   }
   if (skill === "capital") {
-    return {
-      media: el("figure", {
-        className: "lx-media lx-media-capital",
-        children: [
-          flagImage(country, "lx-flag lx-flag-capital", true),
-          el("figcaption", { className: "lx-capital-caption", children: [el("span", { className: "lx-capital-kicker", text: "Capital of" }), el("span", { className: "lx-capital-country", text: country?.name ?? code })] }),
-        ],
-      }),
-      mount: () => undefined,
-    };
+    const name = country?.name ?? code;
+    const caption = el("figcaption", { className: "lx-capital-country", text: name });
+    caption.style.setProperty("--prompt-len", String(Math.max(...name.split(" ").map((word) => word.length), 6)));
+    return { media: el("figure", { className: "lx-media lx-media-capital", children: [flagImage(country, "lx-flag lx-flag-capital", true), caption] }), mount: () => undefined };
   }
   const figure = el("figure", { className: "lx-media lx-media-map" });
   return {
     media: figure,
     mount: () => {
-      figure.append(ctx.map.element, el("figcaption", { className: "lx-map-tip", text: exploreTip() }));
+      figure.append(ctx.map.element);
       // Beginners often need to zoom out to work out where the highlighted country sits.
       ctx.map.setMode("explore");
       ctx.map.onCountryClick = null;
-      ctx.map.setHitAreas([], null);
       ctx.map.clearHint();
       ctx.map.clearTones();
       ctx.map.showLabel(null);
@@ -169,52 +169,35 @@ function secondaryButton(text: string, className = ""): HTMLButtonElement {
 // ---------------------------------------------------------------------------------------------
 // Meet
 
-export function createMeetStep(code: CountryCode, ctx: StepContext & { readonly position?: string }): StepView {
+export function createMeetStep(code: CountryCode, ctx: StepContext): StepView {
   const country = countryOf(ctx.countryIndex, code);
   const name = country?.name ?? code;
   const heading = el("h2", { className: "lx-meet-name", text: name, attrs: { tabindex: "-1" } });
-  const mapFigure = el("figure", { className: "lx-meet-card lx-meet-map", children: [el("figcaption", { text: "Where it is" })] });
+  const mapFigure = el("figure", { className: "lx-media lx-media-map" });
   const hook = el("p", { className: "lx-meet-hook" });
   hook.hidden = true;
 
   const more = el("button", {
-    className: "lx-link",
+    className: "text-link",
     attrs: { type: "button" },
-    children: [document.createTextNode(`More about ${name}`), icon("arrow")],
+    text: `More about ${name}`,
     on: { click: () => ctx.onOpenCountry?.(code) },
   });
   if (!ctx.onOpenCountry) more.hidden = true;
 
+  const side = sidePanel(
+    true,
+    el("p", { className: "lx-kicker", text: ctx.position ? `New country, ${ctx.position}` : "New country" }),
+    flagImage(country, "lx-flag lx-flag-meet"),
+    heading,
+    el("p", { className: "lx-meet-facts", text: `The capital is ${country?.capital ?? "not known"}. It’s in ${country?.geographyLabel ?? country?.continent ?? "the world"}.` }),
+    hook,
+    more,
+  );
   const element = el("article", {
-    className: "lx-step lx-meet",
-    attrs: { "data-step-kind": "meet", "data-code": code },
-    children: [
-      el("p", {
-        className: "lx-kicker",
-        children: [
-          el("span", { className: "lx-badge-new", children: [icon("spark"), document.createTextNode("New country")] }),
-          ...(ctx.position ? [el("span", { className: "lx-kicker-meta", text: ctx.position })] : []),
-        ],
-      }),
-      heading,
-      el("div", {
-        className: "lx-meet-grid",
-        children: [
-          el("figure", { className: "lx-meet-card lx-meet-flag", children: [flagImage(country, "lx-flag lx-flag-meet"), el("figcaption", { text: "Flag" })] }),
-          el("figure", { className: "lx-meet-card lx-meet-shape", children: [outlineImage(code, "lx-outline lx-outline-meet"), el("figcaption", { text: "Outline" })] }),
-          mapFigure,
-        ],
-      }),
-      el("dl", {
-        className: "lx-meet-facts",
-        children: [
-          el("div", { children: [el("dt", { text: "Capital" }), el("dd", { text: country?.capital ?? "—" })] }),
-          el("div", { children: [el("dt", { text: "Continent" }), el("dd", { text: country?.geographyLabel ?? country?.continent ?? "—" })] }),
-        ],
-      }),
-      hook,
-      more,
-    ],
+    className: "lx-step lx-meet is-map",
+    attrs: { "data-step-kind": "meet", "data-code": code, ...mapStage(true) },
+    children: [mapFigure, side],
   });
 
   let done = false;
@@ -238,16 +221,16 @@ export function createMeetStep(code: CountryCode, ctx: StepContext & { readonly 
 
   return {
     element,
+    side,
     footer: footerRow(gotIt),
     mounted: () => {
       mapFigure.prepend(ctx.map.element);
       ctx.map.setMode("static");
       ctx.map.onCountryClick = null;
-      ctx.map.setHitAreas([], null);
       ctx.map.clearHint();
       ctx.map.clearTones();
       ctx.map.showLabel(null);
-      ctx.map.setTone(code, "target");
+      ctx.map.setTone(code, "good");
       const group = groupForCountry(code);
       // Start on the region, then glide in: shows where the country sits before the close-up.
       ctx.map.frameCountries(group ? group.countryCodes : [code], { pad: 1.6, minWidth: 110 });
@@ -277,7 +260,7 @@ export interface ChoiceInput {
 
 export function createChoiceStep(input: ChoiceInput, ctx: StepContext): StepView {
   const { code, skill } = input;
-  const { head, title } = stepHead(skillLabel(skill), choicePromptTitle(skill), ctx);
+  const { head, title } = stepHead(choicePromptTitle(skill), ctx);
   const { media, mount } = promptMedia(ctx, code, skill);
   let answered = false;
 
@@ -307,21 +290,17 @@ export function createChoiceStep(input: ChoiceInput, ctx: StepContext): StepView
     ctx.onAnswer({ correct: false, gaveUp: true, canonical: answerLabel(ctx.countryIndex, code, skill) });
   });
 
+  const side = sidePanel(skill === "map", head, el("div", { className: "lx-options", attrs: { role: "group", "aria-label": "Answers" }, children: buttons }));
   const element = el("section", {
     className: `lx-step lx-choice is-${skill} has-${input.options.length}-options`,
-    attrs: { "data-step-kind": "choice", "data-code": code, "data-skill": skill },
-    children: [
-      head,
-      media,
-      el("div", { className: "lx-options", attrs: { role: "group", "aria-label": "Answer options" }, children: buttons }),
-    ],
+    attrs: { "data-step-kind": "choice", "data-code": code, "data-skill": skill, ...mapStage(skill === "map") },
+    children: [media, side],
   });
-
-  const hint = el("p", { className: "lx-key-hint", text: `Press 1–${input.options.length} to answer` });
 
   return {
     element,
-    footer: footerRow(...(skip ? [skip] : []), hint),
+    side,
+    footer: footerRow(...(skip ? [skip] : [])),
     mounted: mount,
     focus: () => focusQuietly(title),
     handleKey: (event) => {
@@ -339,7 +318,7 @@ export function createChoiceStep(input: ChoiceInput, ctx: StepContext): StepView
         button.classList.toggle("is-picked", option === answer.pickedCode);
         if (option === answer.pickedCode) button.setAttribute("aria-pressed", "true");
         if (option === correctCode || option === answer.pickedCode) {
-          button.querySelector(".lx-option-mark")?.replaceChildren(icon(option === correctCode ? "check" : "nudge"));
+          button.querySelector(".lx-option-mark")?.replaceChildren(shellIcon(option === correctCode ? "check" : "x", 20, 2.5));
         }
       }
       element.classList.add(answer.correct ? "is-correct" : "is-missed");
@@ -371,7 +350,7 @@ export function createTypeStep(input: TypeInput, ctx: StepContext): StepView {
   const country = countryOf(ctx.countryIndex, code);
   const name = country?.name ?? code;
   const answer = answerLabel(ctx.countryIndex, code, skill);
-  const { head } = stepHead(skillLabel(skill), typePromptTitle(skill, name), ctx);
+  const { head } = stepHead(typePromptTitle(skill), ctx);
   const { media, mount } = promptMedia(ctx, code, skill);
   const id = `lx-type-${(inputId += 1)}`;
   const firstLetter = answer.trim().charAt(0).toLocaleUpperCase();
@@ -401,7 +380,7 @@ export function createTypeStep(input: TypeInput, ctx: StepContext): StepView {
       ? `Starts with “${firstLetter}”`
       : scaffold === "length"
         ? `${answer.replace(/[^\p{L}]/gu, "").length} letters`
-        : "Spelling doesn't need to be perfect";
+        : "Small spelling mistakes are fine";
   const hint = el("p", { className: "lx-type-hint", text: hintText });
   const showLetter = el("button", { className: "lx-show-letter", text: "Show a letter", attrs: { type: "button" } });
 
@@ -471,15 +450,17 @@ export function createTypeStep(input: TypeInput, ctx: StepContext): StepView {
     ctx.onAnswer({ correct: false, gaveUp: true, canonical: answer, typed: field.value.trim() });
   });
 
+  const side = sidePanel(false, head, form);
   const element = el("section", {
     className: `lx-step lx-type is-${skill}`,
     attrs: { "data-step-kind": "type", "data-code": code, "data-skill": skill, "data-scaffold": scaffold },
-    children: [head, media, form],
+    children: [media, side],
   });
 
   return {
     element,
-    footer: footerRow(dontKnow, check),
+    side,
+    footer: footerRow(check, dontKnow),
     mounted: mount,
     focus: () => {
       field.focus({ preventScroll: true });
@@ -492,7 +473,7 @@ export function createTypeStep(input: TypeInput, ctx: StepContext): StepView {
       dontKnow.disabled = true;
       showLetter.disabled = true;
       form.classList.add(result.correct ? "is-correct" : "is-missed");
-      form.querySelector(".lx-type-mark")?.replaceChildren(icon(result.correct ? "check" : "nudge"));
+      form.querySelector(".lx-type-mark")?.replaceChildren(shellIcon(result.correct ? "check" : "x", 20, 2.5));
       if (result.correct && result.canonical) field.value = result.canonical;
       else if (!result.correct) slots?.update(answer);
       if (field === document.activeElement && window.matchMedia?.("(hover: none)").matches) field.blur();
@@ -537,7 +518,7 @@ function letterSlots(answer: string): { element: HTMLElement; update: (value: st
 
 export function createPlaceStep(code: CountryCode, ctx: StepContext): StepView {
   const name = countryName(ctx.countryIndex, code);
-  const { head, title } = stepHead("Map", `Find ${name}`, ctx, el("p", { className: "lx-step-sub", text: "Tap the country. Drag or zoom to explore." }));
+  const { head, title } = stepHead(`Find ${name}`, ctx, el("p", { className: "lx-step-sub", text: "Click it on the map. Drag to move, scroll or pinch to zoom." }));
   const figure = el("figure", { className: "lx-media lx-media-map is-place" });
   const dontKnow = secondaryButton(ctx.skipLabel ?? "I don't know", "lx-dont-know");
   let misses = 0;
@@ -566,7 +547,7 @@ export function createPlaceStep(code: CountryCode, ctx: StepContext): StepView {
         if (!answered) ctx.map.setTone(clicked, null);
       }, 1100);
       ctx.map.showHint(code, ctx.random);
-      ctx.map.showLabel(`That's ${clickedName}. Try inside the circle.`, "warm");
+      ctx.map.showLabel(`That's ${clickedName}. Look inside the circle.`, "warm");
       ctx.announce?.(`That's ${clickedName}. Hint: look inside the circle.`);
       element.classList.add("has-hint");
       return;
@@ -576,14 +557,16 @@ export function createPlaceStep(code: CountryCode, ctx: StepContext): StepView {
 
   dontKnow.addEventListener("click", () => answerWith({ correct: false, gaveUp: true, canonical: name }));
 
+  const side = sidePanel(true, head);
   const element = el("section", {
-    className: "lx-step lx-place",
-    attrs: { "data-step-kind": "place", "data-code": code, "data-skill": "map" },
-    children: [head, figure],
+    className: "lx-step lx-place is-map",
+    attrs: { "data-step-kind": "place", "data-code": code, "data-skill": "map", ...mapStage(true) },
+    children: [figure, side],
   });
 
   return {
     element,
+    side,
     footer: footerRow(dontKnow),
     mounted: () => {
       figure.append(ctx.map.element);
@@ -592,7 +575,6 @@ export function createPlaceStep(code: CountryCode, ctx: StepContext): StepView {
       ctx.map.showLabel(null);
       ctx.map.setMode("interactive");
       ctx.map.onCountryClick = onClick;
-      ctx.map.setHitAreas(ctx.countryIndex.countries.map((country) => country.code), code);
       const group = groupForCountry(code);
       ctx.map.frameCountries(group ? group.countryCodes : [code], { pad: 1.7, minWidth: 110 });
     },
@@ -619,7 +601,6 @@ export function createPlaceStep(code: CountryCode, ctx: StepContext): StepView {
     destroy: () => {
       if (pickedTimer) clearTimeout(pickedTimer);
       ctx.map.onCountryClick = null;
-      ctx.map.setHitAreas([], null);
     },
   };
 }

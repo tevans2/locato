@@ -1,10 +1,11 @@
 import { lookalikesFor, type AcademySkill, type LessonStep } from "../../../core/academy";
 import type { CountryCode, CountryIndex } from "../../../core/countries";
 import { el } from "../../dom/createElement";
-import { answerLabel, countryOf, flagImage, icon, outlineImage } from "./lessonMedia";
+import { shellIcon } from "../../shell/icons";
+import { answerLabel, countryOf, flagImage, outlineImage } from "./lessonMedia";
 import { countryFlavour, type StepAnswer } from "./lessonSteps";
 
-/** Duolingo-style bottom sheet shown after every lesson answer. */
+/** What the answer was, under the question, once it has been answered. */
 
 export interface CompareCard {
   readonly label: string;
@@ -19,7 +20,7 @@ export interface FeedbackContent {
   readonly headline: string;
   readonly detail?: string;
   readonly compare?: readonly CompareCard[];
-  readonly tip?: { readonly label: string; readonly text: string };
+  readonly tip?: { readonly text: string };
   readonly moreCode?: CountryCode;
   readonly moreLabel?: string;
 }
@@ -33,13 +34,12 @@ export interface FeedbackTray {
 }
 
 export function createFeedbackTray(options: { readonly onContinue: () => void; readonly onOpenCountry?: (code: CountryCode) => void }): FeedbackTray {
-  const badge = el("span", { className: "lx-tray-badge", attrs: { "aria-hidden": "true" } });
   const headline = el("strong", { className: "lx-tray-headline" });
   const detail = el("p", { className: "lx-tray-detail" });
   const compare = el("div", { className: "lx-compare" });
   const tip = el("p", { className: "lx-tip" });
-  const more = el("button", { className: "lx-link lx-tray-more", attrs: { type: "button" } });
-  const continueButton = el("button", { className: "lx-btn lx-btn-primary lx-continue", text: "Continue", attrs: { type: "button" } });
+  const more = el("button", { className: "text-link lx-tray-more", attrs: { type: "button" } });
+  const continueButton = el("button", { className: "lx-btn lx-btn-primary next-action lx-continue", attrs: { type: "button" }, children: [el("span", { text: "Continue" }), shellIcon("arrow-right", 20, 2)] });
   const live = el("p", { className: "lx-sr-only", attrs: { "aria-live": "assertive", "aria-atomic": "true" } });
   let moreCode: CountryCode | null = null;
   let open = false;
@@ -55,16 +55,12 @@ export function createFeedbackTray(options: { readonly onContinue: () => void; r
     className: "lx-tray",
     attrs: { "aria-label": "Answer feedback", "data-open": "false" },
     children: [
-      el("div", {
-        className: "lx-tray-inner",
-        children: [
-          el("div", {
-            className: "lx-tray-main",
-            children: [el("div", { className: "lx-tray-head", children: [badge, el("div", { children: [headline, detail] })] }), compare, tip],
-          }),
-          el("div", { className: "lx-tray-actions", children: [more, continueButton] }),
-        ],
-      }),
+      headline,
+      detail,
+      compare,
+      tip,
+      continueButton,
+      more,
       live,
     ],
   });
@@ -77,7 +73,6 @@ export function createFeedbackTray(options: { readonly onContinue: () => void; r
       element.hidden = false;
       element.dataset.open = "true";
       element.dataset.tone = content.tone;
-      badge.replaceChildren(icon(content.tone === "good" ? "check" : "nudge"));
       headline.textContent = content.headline;
       detail.textContent = content.detail ?? "";
       detail.hidden = !content.detail;
@@ -86,20 +81,23 @@ export function createFeedbackTray(options: { readonly onContinue: () => void; r
           el("div", {
             className: `lx-compare-card is-${card.tone}`,
             children: [
-              el("span", { className: "lx-compare-label", text: card.label }),
               ...(card.media ? [el("div", { className: "lx-compare-media", children: [card.media] })] : []),
-              el("strong", { className: "lx-compare-title", text: card.title }),
-              ...(card.sub ? [el("span", { className: "lx-compare-sub", text: card.sub })] : []),
+              el("div", {
+                children: [
+                  el("span", { className: "lx-compare-label", text: card.label }),
+                  el("strong", { className: "lx-compare-title", text: card.title }),
+                  ...(card.sub ? [el("span", { className: "lx-compare-sub", text: card.sub })] : []),
+                ],
+              }),
             ],
           }),
         ),
       );
       compare.hidden = !content.compare?.length;
-      compare.classList.toggle("is-pair", (content.compare?.length ?? 0) > 1);
-      tip.replaceChildren(...(content.tip ? [el("span", { className: "lx-tip-label", text: content.tip.label }), document.createTextNode(content.tip.text)] : []));
+      tip.replaceChildren(...(content.tip ? [document.createTextNode(content.tip.text)] : []));
       tip.hidden = !content.tip;
       moreCode = content.moreCode ?? null;
-      more.replaceChildren(document.createTextNode(content.moreLabel ?? "Learn more"), icon("arrow"));
+      more.textContent = content.moreLabel ?? "More about it";
       more.hidden = !moreCode || !options.onOpenCountry;
       // Re-trigger the slide-in on every answer.
       element.classList.remove("is-entering");
@@ -150,7 +148,7 @@ export function missDetails(
   const code = step.code;
   const compare: CompareCard[] = [];
   if (answer.pickedCode && answer.pickedCode !== code) {
-    compare.push(card(index, answer.pickedCode, skill, step.kind === "place" ? "You tapped" : "You picked", "warm"));
+    compare.push(card(index, answer.pickedCode, skill, step.kind === "place" ? "You clicked" : "You picked", "warm"));
   } else if (answer.typed && !answer.gaveUp) {
     compare.push({ label: "You typed", title: answer.typed, tone: "warm" });
   }
@@ -158,9 +156,9 @@ export function missDetails(
 
   const sets = lookalikesFor(code, skill);
   const set = (answer.pickedCode ? sets.find((candidate) => candidate.codes.includes(answer.pickedCode!)) : undefined) ?? sets[0];
-  if (set) return { compare, tip: { label: "Tell them apart", text: set.tip } };
+  if (set) return { compare, tip: { text: set.tip } };
   const flavour = countryFlavour(code);
-  if (skill === "flag" && flavour?.flagNote) return { compare, tip: { label: "Remember it by", text: flavour.flagNote } };
-  if ((skill === "map" || skill === "shape") && flavour?.hook) return { compare, tip: { label: "Remember it by", text: flavour.hook } };
+  if (skill === "flag" && flavour?.flagNote) return { compare, tip: { text: flavour.flagNote } };
+  if ((skill === "map" || skill === "shape") && flavour?.hook) return { compare, tip: { text: flavour.hook } };
   return { compare };
 }

@@ -61,7 +61,7 @@ function chatIcon(): HTMLElement {
 }
 
 function chatRows(messages: readonly PublicChatMessage[], localPlayerId: string | null): readonly HTMLElement[] {
-  if (messages.length === 0) return [el("li", { className: "multiplayer-chat-empty", text: "No messages yet. Say hi!" })];
+  if (messages.length === 0) return [el("li", { className: "multiplayer-chat-empty", text: "No messages yet." })];
   return messages.map((message) =>
     el("li", {
       className: message.playerId === localPlayerId ? "multiplayer-chat-message is-local" : "multiplayer-chat-message",
@@ -153,7 +153,7 @@ export function createMultiplayerScreen(options: MultiplayerScreenOptions): Scre
   const spectatorBanner = el("p", {
     className: "mp-spectating",
     attrs: { role: "status", hidden: "" },
-    children: [shellIcon("eye", 18, 2), el("span", { text: "You joined mid-game, so you're watching this one. You'll play in the next game." })],
+    children: [el("span", { text: "You joined mid-game, so you’re watching this one. You play in the next." })],
   });
   const gameArea = el("div", { className: "mp-game", children: [spectatorBanner] });
   function lazyView<T extends { readonly element: HTMLElement; readonly destroy: () => void }>(build: () => T): { readonly get: () => T; readonly peek: () => T | null } {
@@ -209,7 +209,7 @@ export function createMultiplayerScreen(options: MultiplayerScreenOptions): Scre
   const chatPanel = el("aside", {
     className: "multiplayer-chat-panel",
     attrs: { hidden: "", "aria-label": "Room chat" },
-    children: [el("div", { className: "multiplayer-chat-header", children: [el("span", { className: "eyebrow", text: "Room chat" })] }), chatList, chatForm],
+    children: [el("div", { className: "multiplayer-chat-header", children: [el("h2", { text: "Room chat" })] }), chatList, chatForm],
   });
   const chatDock = el("div", { className: "multiplayer-chat-dock", attrs: { hidden: "" }, children: [chatPanel, chatToggle] });
   // Phones: the chat docks just above the keyboard, and Send doesn't drop it (mobileKeyboard.ts).
@@ -233,10 +233,10 @@ export function createMultiplayerScreen(options: MultiplayerScreenOptions): Scre
     className: "mp-heading",
     children: [
       el("h1", { className: "mp-title", text: "Play with friends" }),
-      el("p", { className: "mp-lede", text: "Real-time games for 2 to 8 players. Open a room, share the link, and race." }),
+      el("p", { className: "mp-lede", text: "Pick a game to open a room, then share the link. Two to eight players, on any device." }),
     ],
   });
-  const roomHeading = el("h1", { className: "mp-sr", text: "Multiplayer room" });
+  const roomHeading = el("h1", { className: "sr-only", text: "Room" });
   const page = createSitePage(options.shell, {
     section: "multiplayer",
     id: "multiplayer",
@@ -275,6 +275,7 @@ export function createMultiplayerScreen(options: MultiplayerScreenOptions): Scre
       if (view === "results" && room && player && !player.spectator) trackGameComplete({ game: "multiplayer", mode: "multiplayer", detail: room.kind });
     }
     page.element.dataset.view = view;
+    page.element.classList.toggle("is-full", view === "game");
     // App-level exits (another invite, the browser Back button) read this to ask first.
     const message = leaveMessage();
     if (message) page.element.dataset.leaveConfirm = message;
@@ -310,7 +311,7 @@ export function createMultiplayerScreen(options: MultiplayerScreenOptions): Scre
       const invitee = pendingInviteUserId;
       pendingInviteUserId = null;
       void inviteFriendToGame(invitee, room.roomCode).then((ok) => {
-        if (!signal.aborted) showNotice(ok ? { tone: "info", text: "Invite sent. They'll see it wherever they are in locato." } : { tone: "error", text: "Couldn't send that invite. Share the link instead." });
+        if (!signal.aborted) showNotice(ok ? { tone: "info", text: "Invite sent." } : { tone: "error", text: "That invite didn’t send. Share the link instead." });
       });
     }
 

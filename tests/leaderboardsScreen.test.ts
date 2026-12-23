@@ -155,7 +155,7 @@ describe("Leaderboards screen", () => {
     play.click();
     q<HTMLButtonElement>(".lb-mode[data-mode='map-tap']")!.click();
     expect(play.textContent).toBe("Play a ranked attempt");
-    expect(q(".lb-eyebrow")?.textContent).toBe("Map · Highest score wins");
+    expect(q(".lb-eyebrow")?.textContent).toBe("Highest score wins.");
     expect(q(".lb-practise")?.textContent).toBe("or play with custom settings");
     play.click();
     q<HTMLButtonElement>(".lb-practise")!.click();
@@ -167,16 +167,13 @@ describe("Leaderboards screen", () => {
     expect(shell.calls).toEqual(["game:flags:timed:territories", "game:flags:timed:", "game:map-tap:timed:", "game:map-tap:practice:", "game:streetview-country:timed:"]);
   });
 
-  it("renders a time board as times, with a podium for the top three", async () => {
+  it("renders a time board as times", async () => {
     mockFetch({ board: () => ({ metric: "time", entries: timeEntries(6), currentUser: null }) });
     mount({ shell: makeShell(), mode: "capitals" });
     await flush();
-    const podium = [...document.querySelectorAll<HTMLElement>(".lb-podium-step")];
-    expect(podium.map((step) => step.dataset.rank)).toEqual(["1", "2", "3"]);
-    expect(podium[0]!.querySelector(".lb-podium-value")?.textContent).toBe("1:01.0");
     const rows = [...document.querySelectorAll<HTMLElement>(".lb-row")];
-    expect(rows.map((item) => item.dataset.rank)).toEqual(["4", "5", "6"]);
-    expect(rows[0]!.querySelector(".lb-row-value")?.textContent).toBe("1:04.0");
+    expect(rows.map((item) => item.dataset.rank)).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(rows[0]!.querySelector(".lb-row-value")?.textContent).toBe("1:01.0");
     expect(q(".lb-board-columns")?.textContent).toContain("Time");
   });
 
@@ -185,7 +182,7 @@ describe("Leaderboards screen", () => {
     mount({ shell: makeShell(), mode: "geoguessr" });
     await flush();
     expect(requests.find((url) => url.pathname === "/api/leaderboard")?.searchParams.get("mode")).toBe("geoguessr");
-    expect(q(".lb-podium-step.is-rank-1 .lb-podium-value")?.textContent).toBe("24,000 / 25,000");
+    expect(q(".lb-row[data-rank='1'] .lb-row-value")?.textContent).toBe("24,000 / 25,000");
     expect(q(".lb-row[data-rank='4'] .lb-row-value")?.textContent).toBe("21,000 / 25,000");
     expect(q(".lb-board-columns")?.textContent).toContain("Score");
     expect(q(".lb-board")?.dataset.metric).toBe("score");
@@ -208,14 +205,13 @@ describe("Leaderboards screen", () => {
     expect(you.dataset.rank).toBe("7");
     expect(you.textContent).toContain("You");
     expect(q(".lb-standing")?.textContent).toBe("#7Your best 1:07.0");
-    expect(document.querySelectorAll(".lb-podium-step")).toHaveLength(3);
-    expect(document.querySelectorAll(".lb-row")).toHaveLength(LEADERBOARD_PAGE_SIZE - 3);
+    expect(document.querySelectorAll(".lb-row")).toHaveLength(LEADERBOARD_PAGE_SIZE);
 
     const more = q<HTMLButtonElement>(".lb-more")!;
     expect(more.hidden).toBe(false);
     more.click();
     await flush();
-    expect(document.querySelectorAll(".lb-row")).toHaveLength(LEADERBOARD_PAGE_SIZE + 2);
+    expect(document.querySelectorAll(".lb-row")).toHaveLength(LEADERBOARD_PAGE_SIZE + 5);
     expect(more.hidden).toBe(true);
     expect(requests.some((url) => url.searchParams.get("offset") === String(LEADERBOARD_PAGE_SIZE))).toBe(true);
   });
@@ -232,11 +228,11 @@ describe("Leaderboards screen", () => {
     expect(q(".lb-standing")?.textContent).toContain("9,100");
   });
 
-  it("marks you on the podium when you're in the top three", async () => {
+  it("marks your row when you're in the top three", async () => {
     mockFetch({ signedIn: true, board: () => ({ metric: "time", entries: timeEntries(4, 1, 2), currentUser: { rank: 2, timeMs: 62_000 } }) });
     mount({ shell: makeShell(true), mode: "shapes" });
     await flush();
-    expect(q(".lb-podium-step.is-you")?.getAttribute("data-rank")).toBe("2");
+    expect(q(".lb-row.is-you")?.getAttribute("data-rank")).toBe("2");
     expect(q(".lb-row-gap")).toBeNull();
   });
 

@@ -1,46 +1,51 @@
-# Frontend design refresh
+# The interface
 
-Branch: `codex/landing-design-refresh`, based on `origin/staging` at `214250f4dd00296f8d7022f94ca730fc31e2f206`.
+How Locato looks and why. It replaced the "Atlas" theme in December 2026. The prototype it came from
+is not in the repository; the code below is the reference.
 
-## Design
+## The idea
 
-The landing page opens with a game selector: browse Clues, Map, and Street View categories, preview any of the 14 modes, then launch the selected game. Daily and resume/multiplayer shortcuts sit alongside the selector. The former large slogan, promotional paragraph, and decorative atlas postcard are removed. It uses a warm paper and forest-green palette and self-hosted Manrope and Fraunces typography. Shared styles apply the same colours, controls, panels, focus states, and typography across the game and supporting screens, in light and dark themes.
+A geography game, so the map is the interface. Every page that has something to say about places says
+it on the same flat, detailed world map, and everything else stays quiet around it: one typeface,
+plain panels with a crisp outline, no decoration. The daily challenge is one click from the front page.
 
-The atlas artwork is generated from the existing world-map data with `python3 scripts/generate-landing-art.py`. Font licences are included in `public/assets/font-licenses/`.
+## The map
 
-## Fixes and performance
+`src/ui/map/` draws every map in the app on a canvas, from `public/assets/world-atlas.json`
+(built from the existing country shapes by `scripts/build-world-atlas.mjs`).
 
-- Game and supporting-page URLs survive refresh and sharing. Landing anchors also survive reload, with the header remaining visible on mobile.
-- Continue playing restores the saved mode; a link to another mode opens the requested mode. Completed saves start a new game.
-- Account controls are available on the landing page and mobile. Mobile menus restore focus, support Escape, and contain keyboard focus.
-- Header actions no longer overlap theme/account controls. Shared map-game navigation is available on mobile.
-- Failed screen loads provide retry and home actions. MapTap can retry a failed target request. Unconfigured Street View screens explain availability and offer other games.
-- Heavy game screens load on demand, and the landing page no longer starts a WebGL globe.
-- World-map data is shared between screens, with failed requests remaining retryable.
-- The interactive globe is created only when requested, draws only when its state changes, uses a smaller fill texture, and disposes its outline geometry. Resizing preserves a suitable fit; picking avoids countries behind the globe; light-mode colours no longer wash out.
-- The favicon path is corrected, and compatible dependency security patches are applied.
+- `worldCanvas.ts` draws countries, sea names, pins, tags, lines and the crosshair, and moves the view
+  (`fit`, `whole`). `worldMap.ts` adds dragging, zooming, picking and the zoom buttons.
+- `renderWorldMap.ts`, `PinMap.ts`, `OverlandMap.ts` and the lesson maps are thin layers over it. They
+  keep an invisible SVG of the countries for keyboard use, screen readers and tests.
+- `components/mapHero.ts` is the card of words over a still map used on the front page, results and lessons.
+- A map keeps clear of the card on top of it: mark the shared parent `data-map-stage` and the card
+  `data-map-card`.
+- Colours mean the same thing on every map (`map/palette.ts`): green is right, light green is partly
+  right or started, coral is wrong, yellow is the country being asked about. Never pink, never black.
+- Countries stay flat: no raised edges, shadows or 3D.
 
-| Production entry JavaScript | Staging baseline | Refresh |
-| --- | ---: | ---: |
-| Minified | 2,240.23 kB | 386.71 kB |
-| Gzipped | 613.17 kB | 110.84 kB |
+## Playing
 
-The entry is approximately 83% smaller before compression. Three.js and MapLibre still produce large chunks, loaded only for modes that need them; the build reports its size advisory for these chunks. This is a bundle-size comparison, not a measured frame-rate or network-speed claim.
+- Clue games put the clue on the left and the answer on the right (`.play-layout`).
+- Map games fill the screen with the map, with the question in a card at the bottom left
+  (`.is-on-map`), a crosshair pointer and the zoom buttons at the bottom right.
+- On phones both become clue or map above, answer below, and the page never scrolls sideways.
+- The daily stops after every round to show the answer; that time isn't counted. Practice moves on by
+  itself after a right answer and stops after a pass. Timed runs never stop.
 
-## Verification
+## Type, space and colour
 
-- Production build and TypeScript checks pass.
-- 167 tests pass across 23 files, including 27 new route and map-data tests.
-- `git diff --check` passes; the dependency audit reports zero vulnerabilities after compatible patches.
-- Browser checks covered all 14 game routes, narrow layouts at 320/390 px, desktop at 1280 px, theme switching, game filtering, anchors, account-panel focus, and mobile menus.
-- Played a flags answer and confirmed score/progress after refresh. Verified saved-mode continuation and a different-mode shared link.
-- Verified flat-map modes defer their canvas, then opened and manipulated the globe and resized it between desktop and mobile.
-- Submitted a MapTap guess and a Worldsplit round and checked their results and next-round controls.
-- Created an isolated local multiplayer room, readied, and started a round. Opened the daily challenge and advanced a round.
-- Checked leaderboard loading and signed-out stats/friends pages.
+- Familjen Grotesk for everything, Archivo (wide, 800) for the logo only. Both come from Google Fonts;
+  the logo font is cut down to its six letters.
+- Sizes: 14 16 18 22 28 34 44. Space: 4 8 12 16 24 32 48 64 96. Corners: 8, or 5 inside a panel.
+- Tokens are in `src/styles/tokens.css`, light and dark. The admin page keeps its own
+  (`admin-tokens.css`).
+- Panels have a thin outline (`--edge-line`) when they sit on a map, and none on a plain page.
+- Not used: uppercase labels, eyebrows, emoji as icons, gradients, blurs, badges, coloured side bars.
+- Movement is short (`--fast`, `--mid`) and always with `--ease`; `prefers-reduced-motion` turns it off.
 
-## Remaining verification
+## Files
 
-Google Maps keys are absent from this checkout. Actual Street View panoramas and the Google guess map require the configuration documented in `.env.example` and `docs/deployment.md`. Their unconfigured states were checked. The full daily sequence, authenticated social flows, external OAuth providers, and multi-player cross-device synchronisation were not exercised in the browser; existing automated tests remain green.
-
-The review preview serves the production build from an isolated local test database. Changes have not been deployed.
+`src/styles/`: `tokens`, `base` and `map` load everywhere, `shell` with the header and game bars, and each
+screen imports the rest it needs (`play`, `home`, `daily-result`, `street`, `academy`, …).

@@ -1,0 +1,22 @@
+/* The world map (src/ui/map): a canvas, its buttons, and a crosshair wherever a game is played on it. */
+.world-map { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--sea); }
+.world-map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline-offset: -3px; }
+.world-map-canvas:focus-visible { border-radius: 0; }
+.world-map.is-pickable .world-map-canvas.is-over { cursor: pointer; }
+.world-map-canvas.is-held { cursor: grabbing; }
+.world-map.is-still .world-map-canvas { touch-action: auto; cursor: default; }
+.world-map.is-still.is-pickable .world-map-canvas.is-over { cursor: pointer; }
+.world-map.is-aim .world-map-canvas:is(*, .is-over, .is-held) {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none' stroke-linecap='round'%3E%3Cpath d='M16 3v8M16 21v8M3 16h8M21 16h8' stroke='%23fff' stroke-width='5'/%3E%3Cpath d='M16 3v8M16 21v8M3 16h8M21 16h8' stroke='%230d2b33' stroke-width='2'/%3E%3C/svg%3E") 16 16, crosshair;
+}
+.map-controls { position: absolute; right: 24px; bottom: 24px; display: flex; overflow: hidden; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
+.world-map.is-still .map-controls { display: none; }
+.map-control { display: grid; place-items: center; width: 44px; height: 44px; transition: background var(--fast); }
+.map-control:hover { background: var(--page); }
+.map-control:focus-visible { outline-offset: -4px; }
+.map-control + .map-control { border-left: 1px solid var(--hair); }
+.map-control svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 799px) {
+  .map-controls { right: 12px; bottom: 12px; }
+}

@@ -5,7 +5,7 @@ import { buildPromptSlots, getCategory, type PromptSlot, type PromptContent } fr
 import type { RankedSession } from "./RankedSession";
 import { REVEAL_PENALTY_MS } from "../../core/ranked";
 import { matchesCapitalName } from "../../core/categories/matching";
-import { DAILY_COUNTRY_COUNT, scoreDailyRound, type DailyRoundMark, type DailyRoundResult } from "../../core/dailyChallenge";
+import { DAILY_COUNTRY_COUNT, DAILY_POINTS_PER_ROUND, scoreDailyRound, type DailyRoundMark, type DailyRoundResult } from "../../core/dailyChallenge";
 import { DEFAULT_FLAG_POOL, type FlagPool } from "../../core/flagPools";
 import { getGameModeOption, isLeaderboardMode, type GameModeId, type PromptGameModeId } from "../../core/gameModes";
 import { getCurrentCountry, getGameStats, TOTAL_HINTS, type GameEngine, type GameEvent, type GameState } from "../../core/game";
@@ -16,12 +16,14 @@ import { createPlayTimer, formatElapsedTime, formatStoredTime, type PlayTimer } 
 import { recordSoloAchievements, type Achievement } from "../../storage/achievements";
 import type { Screen } from "../../app/router";
 import type { AuthControls } from "../components/AuthPanel";
+import { createDailyBar } from "../components/dailyBar";
+import { createRoundAbout } from "../components/roundAbout";
 import { createFlagPoolSelector } from "../dom/flagPoolSelector";
 import { el } from "../dom/createElement";
 import { createAtlasView, setAtlasOpen, updateAtlasView, type AtlasView } from "../dom/renderAtlas";
 import { appendFeedbackAction, createFeedbackView, hideFeedback, showFeedback, type FeedbackView } from "../dom/renderFeedback";
 import { ACADEMY_COUNTRY_CODES } from "../../core/academy/groups";
-import { createPromptView, updatePromptView, type PromptView } from "../dom/renderPrompt";
+import { createFlagImage, createOutline, createPromptView, updatePromptView, type PromptView } from "../dom/renderPrompt";
 import { createStatsView, updateFreePlayStatsView, updateStatsView, type StatsView } from "../dom/renderStats";
 import { createFlagColorRevealView } from "../dom/renderFlagColorReveal";
 import { createWorldMapView, setWorldMapTargetCountry, updateWorldMapView, type WorldMapView } from "../dom/renderWorldMap";
@@ -29,10 +31,7 @@ import { createCapitalRecallMapView, type CapitalRecallMapView } from "../dom/re
 import { bindKeyboardAwareInput, dismissKeyboardIfTouchInput, isTouchKeyboardViewport, shouldAutoFocusTextInput } from "../dom/mobileKeyboard";
 import { confirmDialog } from "../shell/confirmDialog";
 import { shellIcon } from "../shell/icons";
-import { createFocusBar, type FocusBarHandle } from "../shell/FocusBar";
-import "../../styles/game-screens.css";
 import { createGameBar, type GameBarHandle } from "../shell/GameBar";
-import { createSiteHeader, type SiteHeaderHandle } from "../shell/SiteHeader";
 import { markShellScreen } from "../shell/types";
 import { createRunResults, formatRunTime, formatTimeSpent, hideResultsIn, showResultsIn, type TimedPostOutcome } from "./gameResults";
 import { installHintFacts } from "../../core/game/hints";
@@ -99,7 +98,20 @@ export interface SoloGameScreenOptions {
     /** Rounds across every daily stage (default DAILY_COUNTRY_COUNT); the prompt stage is first. */
     readonly totalRounds?: number;
     readonly roundOffset?: number;
+    /** The part of the world the day is about, for rounds played on the map. */
+    readonly focusCodes?: readonly string[];
+    /** A finished round stayed on screen this long; it doesn't count towards the time. */
+    readonly onPaused?: (ms: number) => void;
   };
+}
+
+interface HeldRound {
+  readonly country: Country;
+  readonly categoryId: string;
+  readonly content: PromptContent | null;
+  /** Points won; null when the round was passed or its answer shown. */
+  readonly points: number | null;
+  readonly since: number;
 }
 
 interface SoloViews {
@@ -149,6 +161,10 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   let dailyRoundWrongGuesses = restoredDaily?.roundWrongGuesses ?? 0;
   let dailyScore = restoredDaily?.score ?? 0;
   let dailyCompleted = false;
+  /** A round that is over but still on screen, until Next. Timed runs never stop for one. */
+  let held: HeldRound | null = null;
+  /** What the round on screen asks, kept for when the engine has already moved on. */
+  let asking: { readonly country: Country; readonly categoryId: string; readonly content: PromptContent | null } | null = null;
   let soloHintsUsed = 0;
   const stats = createStatsView();
   const prompt = createPromptView();
@@ -162,24 +178,18 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   });
   const guessLabel = el("label", { text: "Your guess", attrs: { for: "guess-input" } });
   const panelHeading = el("h1", { text: "Name the country" });
-  /** "07 / 196": which prompt this is, above the question. */
-  const roundCounter = el("p", { className: "solo-round-counter" });
+  /** Above the question: which one this is, what it is worth, or how it went. */
+  const roundLine = el("p", { className: "round-line" });
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const mod = isMac ? "⌘" : "Ctrl";
   const submitButton = el("button", { className: "primary-action guess-submit-action", text: "Guess", attrs: { type: "submit" } });
   const hintButton = el("button", { className: "secondary-action hint-action", text: "Hint", attrs: { type: "button", "aria-label": "Get a hint" } });
-  const skipButton = el("button", { className: "secondary-action", text: "Pass", attrs: { type: "button", "aria-label": "Reveal this answer" } });
-  const keyName = (text: string) => el("kbd", { text, attrs: { "aria-hidden": "true" } });
-  // The prototype's shortcut line doubles as the answer tools: Hint and Pass are the words in it.
-  const keyHint = el("p", {
-    className: "solo-key-hint",
-    children: [
-      el("span", { className: "solo-key-only", attrs: { "aria-hidden": "true" }, children: [keyName("Enter"), document.createTextNode(" answer")] }),
-      el("span", { className: "solo-key-tool", children: [keyName(`${mod} H`), hintButton] }),
-      el("span", { className: "solo-key-tool", children: [keyName(`${mod} →`), skipButton] }),
-      el("span", { className: "solo-key-only", attrs: { "aria-hidden": "true" }, children: [keyName("Esc"), document.createTextNode(" clear")] }),
-    ],
-  });
+  const skipButton = el("button", { className: "ghost-action pass-action", text: "Pass", attrs: { type: "button", "aria-label": "Reveal this answer" } });
+  hintButton.title = `${mod} H`;
+  skipButton.title = `${mod} →`;
+  const tools = el("div", { className: "round-tools", children: [hintButton, skipButton] });
+  const nextButton = el("button", { className: "primary-action next-action", attrs: { type: "button", "data-next": "" } });
+  const about = el("div", { className: "round-about-slot" });
   const resetButton = el("button", { className: "ghost-action", text: "Restart", attrs: { type: "button" } });
   const freePlayToggle = el("button", {
     className: "freeplay-toggle",
@@ -192,28 +202,23 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   const runType: RunType = timed ? "timed" : "practice";
   const leaderboardVariant = options.selectedGameMode === "flags" && activeFlagPool !== "countries" ? activeFlagPool : "";
   if (timed) resetButton.textContent = "Restart run";
-  const mobileHintButton = el("button", { className: "mobile-hint-action", text: "Hint", attrs: { type: "button", "aria-label": "Get a hint" } });
-  const mobileSkipButton = el("button", { className: "mobile-pass-action", text: "Pass", attrs: { type: "button", "aria-label": "Reveal this answer" } });
-  const mobileExtrasToggle = el("button", { className: "mobile-extras-toggle", text: "Details", attrs: { type: "button", "aria-expanded": "false" } });
-  const mobileExtrasPanel = el("div", { className: "mobile-extras-panel" });
   const hintPopoverTitle = el("strong", { className: "hint-popover-title" });
   const hintPopoverMessage = el("span", { className: "hint-popover-message" });
   // Each hint builds on the ones before it, so the round's earlier hints stay listed underneath.
   const hintPopoverEarlier = el("ol", { className: "hint-popover-earlier", attrs: { "aria-label": "Earlier hints", hidden: "true" } });
-  const hintPopoverClose = el("button", { className: "hint-popover-close", text: "×", attrs: { type: "button", "aria-label": "Dismiss hint" } });
   const hintPopover = el("aside", {
     className: "hint-popover",
     attrs: { hidden: "true", "aria-live": "polite", "aria-label": "Hint" },
-    children: [el("div", { className: "hint-popover-copy", children: [hintPopoverTitle, hintPopoverMessage, hintPopoverEarlier] }), hintPopoverClose],
+    children: [hintPopoverTitle, hintPopoverMessage, hintPopoverEarlier],
   });
   // Timed runs: the live clock sits in the GameBar pill; the panel keeps previous / best.
   const clockValue = el("span", { className: "game-run-clock-value", text: formatElapsedTime(0), attrs: { "aria-label": "Elapsed time" } });
   const timerLast = el("strong", { className: "stat-value", text: "—" });
   const timerBest = el("strong", { className: "stat-value", text: "—" });
-  const achievementPanel = el("section", { className: "achievement-panel compact", attrs: { hidden: "true" } });
+  const achievementPanel = el("section", { className: "achievement-panel", attrs: { hidden: "true" } });
   const timerPanel = timed
     ? el("div", {
-        className: "stats-panel country-guess-stats solo-timer-stats timer-is-active",
+        className: "stats-panel solo-timer-stats",
         children: [
           el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Previous" }), timerLast] }),
           el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Best" }), timerBest] }),
@@ -248,7 +253,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   const cleanDailyMapCountryIds: ReadonlySet<CountryId> = new Set();
   const capitalRecallMap: CapitalRecallMapView | null =
     !isDailyChallenge && options.selectedGameMode === "capital-recall" && options.worldCountryFeatures && options.worldCountryFeatures.length > 0
-      ? createCapitalRecallMapView(options.worldCountryFeatures, countryIndex, { signal: controller.signal })
+      ? createCapitalRecallMapView(countryIndex, { signal: controller.signal })
       : null;
   const dailyMap =
     options.worldCountryFeatures && options.worldCountryFeatures.length > 0
@@ -269,7 +274,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     if (unlocked.length === 0) return;
     achievementPanel.hidden = false;
     achievementPanel.replaceChildren(
-      el("div", { className: "achievement-panel-title", children: [el("span", { className: "eyebrow", text: "Unlocked" }), el("strong", { text: `${unlocked.length} achievement${unlocked.length === 1 ? "" : "s"}` })] }),
+      el("div", { className: "achievement-panel-title", children: [el("strong", { text: `Unlocked: ${unlocked.length} achievement${unlocked.length === 1 ? "" : "s"}` })] }),
       el("div", {
         className: "achievement-list",
         children: unlocked.map((achievement) =>
@@ -335,6 +340,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
         if (options.selectedGameMode === "capital-recall") latestCapitalRecallCountryId = event.countryId;
         const points = isDailyChallenge ? dailyRounds.at(-1)?.points ?? 0 : event.points;
         if (country) showFeedback(views.feedback, `Correct: ${answerLabelFor(country)}. +${points} points.`, "good");
+        if (country && isDailyChallenge) hold(country, points);
         continue;
       }
 
@@ -351,7 +357,10 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
         missedCountryIds.add(event.previousCountryId);
         // Daily passes reveal the answer separately; elsewhere, name what was skipped so the miss teaches something.
         showFeedback(views.feedback, skipped && !isDailyChallenge ? `Skipped — that was ${answerLabelFor(skipped)}. It can return later.` : "Skipped. It can come back later in the run.", "neutral");
-        if (skipped) offerCountryProfile(skipped);
+        if (skipped) {
+          hold(skipped, null);
+          offerCountryProfile(skipped);
+        }
         continue;
       }
 
@@ -371,8 +380,10 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
         missedCountryIds.add(event.countryId);
         if (country) {
           if (options.selectedGameMode === "capital-recall") latestCapitalRecallCountryId = event.countryId;
-          showHintPopover("Answer", answerLabelFor(country));
+          if (timed) showHintPopover("Answer", answerLabelFor(country));
+          else hideHintPopover();
           showFeedback(views.feedback, `Answer: ${answerLabelFor(country)}.`, "bad");
+          hold(country, null);
           offerCountryProfile(country);
         }
         continue;
@@ -403,11 +414,34 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
           });
           showRunResults(posting, finalTimeMs);
         } else {
-          showFeedback(views.feedback, "Complete. Every prompt in this mix has been solved.", "good");
-          showRunResults();
+          if (!held) showRunResults();
         }
       }
     }
+  }
+
+  /** Keeps a finished round on screen, with the answer and something about the country. */
+  function hold(country: Country, points: number | null): void {
+    if (timed) return;
+    const round = asking?.country.id === country.id ? asking : null;
+    held = { country, points, categoryId: round?.categoryId ?? options.selectedGameMode, content: round?.content ?? null, since: Date.now() };
+    about.replaceChildren(createRoundAbout(country, countryIndex));
+  }
+
+  function nextRound(): void {
+    if (!held) return;
+    options.dailyChallenge?.onPaused?.(Date.now() - held.since);
+    held = null;
+    about.replaceChildren();
+    hideFeedback(views.feedback);
+    if (engine.getState().status === "complete") {
+      if (isDailyChallenge) completeDaily();
+      else showRunResults();
+      return;
+    }
+    render(false);
+    if (isDailyChallenge) renderDailyProgress();
+    if (!form.hidden && shouldAutoFocusTextInput()) input.focus();
   }
 
   /** The end-of-run card (docs/navigation.md: every run ends on a results screen). */
@@ -453,14 +487,14 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       ...(posting ? { posting } : {}),
     });
     showResultsIn(element, resultsHost, card);
+    if (!achievementPanel.hidden) resultsHost.append(achievementPanel);
   }
 
   const form = el("form", {
     className: "guess-form",
     children: [
       guessLabel,
-      el("div", { className: "input-row", children: [input, submitButton, mobileHintButton] }),
-      el("div", { className: "mobile-daily-actions", children: [mobileSkipButton] }),
+      el("div", { className: "input-row", children: [input, submitButton] }),
     ],
   });
 
@@ -529,6 +563,8 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
 
   function setFreePlayEnabled(enabled: boolean): void {
     if (freePlayEnabled === enabled) return;
+    held = null;
+    about.replaceChildren();
     freePlayEnabled = enabled;
     resetFreePlayProgress();
     freePlayToggle.classList.toggle("is-active", enabled);
@@ -543,6 +579,8 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   function resetRun(message: string): void {
     activeMapPromptKey = null;
     latestCapitalRecallCountryId = null;
+    held = null;
+    about.replaceChildren();
     resetFreePlayProgress();
     setAtlasOpen(atlas, false);
     updateAtlasView(atlas, countries, new Set());
@@ -557,24 +595,31 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
 
   function render(persist = true): void {
     const state = engine.getState();
-    panelHeading.textContent = PANEL_TITLES[state.currentCategoryId ?? options.selectedGameMode] ?? "Name the country";
     const current = getCurrentCountry(countryIndex, state);
-    const displayRound = state.roundNumber + (options.dailyChallenge?.roundOffset ?? 0);
-    const roundTotal = isDailyChallenge ? (options.dailyChallenge?.totalRounds ?? DAILY_COUNTRY_COUNT) : getGameStats(countryIndex, state).totalCountries;
-    roundCounter.textContent = `${String(Math.min(displayRound, roundTotal)).padStart(2, "0")} / ${roundTotal}`;
-    const category = state.currentCategoryId ? getCategory(state.currentCategoryId) : undefined;
-    const content = options.ranked ? options.ranked.prompt() : current && category ? category.prompt(current) : null;
+    const categoryId = held?.categoryId ?? state.currentCategoryId;
+    const category = categoryId ? getCategory(categoryId) : undefined;
+    const content = held ? held.content : options.ranked ? options.ranked.prompt() : current && category ? category.prompt(current) : null;
+    if (!held) asking = current && categoryId ? { country: current, categoryId, content } : null;
     const isCapitalRecallMode = options.selectedGameMode === "capital-recall";
-    if (dailyMap) dailyMap.element.classList.toggle("is-click-country-mode", content?.kind === "map-click" && state.status === "playing");
-    // Map rounds lay out like Click the country: the question over one wide map (atlas-theme.css).
-    prompt.element.classList.toggle("is-map-round", Boolean(dailyMap) && !isCapitalRecallMode && (content?.kind === "map-click" || content?.kind === "map-highlight"));
+    if (dailyMap) dailyMap.element.classList.toggle("is-click-country-mode", content?.kind === "map-click" && state.status === "playing" && !held);
+    const onMap = (isCapitalRecallMode && capitalRecallMap !== null) || (Boolean(dailyMap) && (content?.kind === "map-click" || content?.kind === "map-highlight"));
+    // On a map, the map is the screen and the question is a card on it.
+    element.classList.toggle("is-on-map", onMap);
+    element.classList.toggle("is-round-over", held !== null);
     // "Find Sweden" is answered by clicking the map only: no text field.
     const isClickRound = Boolean(dailyMap) && !isCapitalRecallMode && content?.kind === "map-click";
-    form.hidden = isClickRound;
-    keyHint.classList.toggle("is-click-round", isClickRound);
-    freePlayToggle.hidden = capitalRecallMap === null || timed;
+    form.hidden = isClickRound || held !== null;
+    tools.hidden = held !== null || freePlayEnabled;
+    nextButton.hidden = held === null;
+    nextButton.replaceChildren(el("span", { text: state.status === "complete" && !(isDailyChallenge && !options.dailyChallenge?.practice) ? "See how you did" : "Next" }), shellIcon("arrow-right", 20, 2));
+    feedback.element.classList.toggle("is-spoken-only", held !== null);
+    freePlayToggle.hidden = capitalRecallMap === null || timed || held !== null;
     guessLabel.textContent = isCapitalRecallMode ? "Capital" : "Your guess";
-    input.placeholder = isCapitalRecallMode ? "Type a capital…" : "Type a country…";
+    input.placeholder = isCapitalRecallMode ? "Type a capital" : "Type a country";
+    panelHeading.textContent = held
+      ? held.categoryId === "capital-recall" ? held.country.capital : held.country.name
+      : freePlayEnabled ? "Name every capital you can" : PANEL_TITLES[categoryId ?? options.selectedGameMode] ?? "Name the country";
+    renderRoundLine(state);
     if (freePlayEnabled) {
       updateFreePlayStatsView(stats, {
         found: freePlayGuessedCountryIds.size,
@@ -585,66 +630,52 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       });
     } else {
       updateStatsView(stats, countryIndex, state);
-      if (isDailyChallenge) {
-        stats.scoreLabel.textContent = options.dailyChallenge?.practice ? "Round score" : "Daily score";
-        stats.score.textContent = `${dailyScore}/${options.dailyChallenge?.practice ? 10 : 100}`;
-        const total = options.dailyChallenge?.totalRounds ?? DAILY_COUNTRY_COUNT;
-        const completed = dailyMarks.length + (options.dailyChallenge?.roundOffset ?? 0);
-        stats.remaining.textContent = String(Math.max(0, total - completed));
-        stats.progress.textContent = `${completed} of ${total} rounds completed`;
-        stats.progressFill.style.transform = `scaleX(${(completed / total).toFixed(4)})`;
-      }
     }
     if (isCapitalRecallMode && capitalRecallMap) {
       activeFlagColorTarget = null;
       activeMapPromptKey = null;
       if (dailyMap) setWorldMapTargetCountry(dailyMap, null);
-      prompt.status.textContent = freePlayEnabled ? "Free play" : state.status === "complete" ? "Complete" : `Round ${state.roundNumber}`;
-      prompt.kicker.textContent = "Capital recall";
       capitalRecallMap.element.classList.toggle("is-freeplay", freePlayEnabled);
       if (prompt.imageSlot.firstElementChild !== capitalRecallMap.element) {
         prompt.imageSlot.replaceChildren(capitalRecallMap.element);
       }
       capitalRecallMap.update(
         freePlayEnabled ? freePlayGuessedCountryIds : state.guessedCountryIds,
-        freePlayEnabled ? freePlayLatestCountryId : current?.id ?? null,
-        freePlayEnabled ? freePlayLatestCountryId : latestCapitalRecallCountryId,
+        freePlayEnabled ? freePlayLatestCountryId : held ? null : current?.id ?? null,
+        freePlayEnabled ? freePlayLatestCountryId : held?.country.id ?? latestCapitalRecallCountryId,
       );
     } else if ((content?.kind === "map-click" || content?.kind === "map-highlight") && dailyMap) {
       activeFlagColorTarget = null;
-      if (content.kind === "map-click") {
-        panelHeading.replaceChildren(document.createTextNode("Find "), el("span", { className: "map-round-target", text: content.value }));
-      } else {
-        panelHeading.textContent = "Which country is this?";
+      if (held) panelHeading.textContent = held.country.name;
+      else if (content.kind === "map-click") panelHeading.replaceChildren(document.createTextNode("Find "), el("span", { className: "map-round-target", text: content.value }));
+      if (prompt.imageSlot.firstElementChild !== dailyMap.element) {
+        prompt.imageSlot.replaceChildren(dailyMap.element);
+        if (!held) dailyMap.map.carryOn();
       }
-      prompt.status.textContent = `Round ${displayRound}`;
-      prompt.kicker.textContent = category?.label ?? "Map";
-      prompt.imageSlot.replaceChildren(
-        el("div", {
-          className: "daily-map-prompt",
-          children: [
-            el("div", { className: "prompt-text daily-map-prompt-text", text: content.kind === "map-click" ? `Click ${content.value}` : "Which country is this?" }),
-            dailyMap.element,
-          ],
-        }),
-      );
-      const targetId = current?.id ?? null;
-      const mapPromptKey = `${state.roundNumber}:${content.kind}:${targetId ?? "none"}`;
-      updateWorldMapView(dailyMap, isDailyChallenge ? cleanDailyMapCountryIds : state.guessedCountryIds);
-      setWorldMapTargetCountry(dailyMap, content.kind === "map-highlight" ? targetId : null);
+      const targetId = held?.country.id ?? current?.id ?? null;
+      const mapPromptKey = `${held ? "over" : state.roundNumber}:${content.kind}:${targetId ?? "none"}`;
+      const found = held?.points != null && targetId !== null ? new Set([targetId]) : cleanDailyMapCountryIds;
+      updateWorldMapView(dailyMap, isDailyChallenge ? found : state.guessedCountryIds);
+      // Answered: green if it was found, coral if it wasn't. Still open: yellow, unless finding it is the question.
+      const missedId = held && held.points === null ? targetId : null;
+      setWorldMapTargetCountry(dailyMap, held || content.kind === "map-click" ? null : targetId);
+      for (const [id, path] of dailyMap.pathByCountryId) path.classList.toggle("is-wrong", id === missedId);
       if (activeMapPromptKey !== mapPromptKey) {
         activeMapPromptKey = mapPromptKey;
-        dailyMap.showCountryLabel(null);
-        if (content.kind === "map-highlight" && targetId !== null) {
-          dailyMap.focusCountry(targetId, { animate: false });
-        } else {
-          dailyMap.resetView({ animate: false });
-        }
+        dailyMap.showCountryLabel(held ? targetId : null);
+        if (targetId !== null && (held || content.kind === "map-highlight")) dailyMap.focusCountry(targetId);
+        else if (options.dailyChallenge?.focusCodes?.length) dailyMap.focusCountries(options.dailyChallenge.focusCodes, { pad: 72, min: 0.6 });
+        else dailyMap.resetView();
       }
+    } else if (held) {
+      activeMapPromptKey = null;
+      activeFlagColorTarget = null;
+      const won = held.points === null ? "missed" : "won";
+      prompt.imageSlot.replaceChildren(content?.kind === "flag-colors" || (content?.kind === "image" && content.presentation !== "shape" && held.categoryId !== "shapes")
+        ? createFlagImage(held.country.flagSrc, `Flag of ${held.country.name}`)
+        : createOutline(getCategory("shapes")!.prompt(held.country).value, `Outline of ${held.country.name}`, won));
     } else if (content?.kind === "flag-colors") {
       activeMapPromptKey = null;
-      prompt.status.textContent = `Round ${state.roundNumber}`;
-      prompt.kicker.textContent = category?.label ?? "Flag colours";
       if (activeFlagColorTarget !== content.value) {
         activeFlagColorTarget = content.value;
         flagColorReveal.reset(content.value);
@@ -656,7 +687,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       activeFlagColorTarget = null;
       activeMapPromptKey = null;
       if (dailyMap) setWorldMapTargetCountry(dailyMap, null);
-      updatePromptView(prompt, content, displayRound, category?.label ?? "Prompt");
+      updatePromptView(prompt, content);
     }
     updateAtlasView(atlas, countries, freePlayEnabled ? freePlayGuessedCountryIds : state.guessedCountryIds);
     const playing = state.status === "playing";
@@ -667,19 +698,12 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     input.disabled = !acceptingInput;
     submitButton.disabled = !acceptingInput;
     hintButton.hidden = freePlayEnabled;
-    mobileHintButton.hidden = freePlayEnabled;
     hintButton.disabled = !playing;
-    mobileHintButton.disabled = !playing;
     hintButton.textContent = hintLabel;
-    mobileHintButton.textContent = hintLabel;
-    hintButton.classList.toggle("is-reveal-armed", revealAnswerReady);
-    mobileHintButton.classList.toggle("is-reveal-armed", revealAnswerReady);
+    hintButton.classList.toggle("is-reveal-armed", revealAnswerArmed);
     hintButton.setAttribute("aria-label", revealAnswerReady ? hintLabel : "Get a hint");
-    mobileHintButton.setAttribute("aria-label", revealAnswerReady ? hintLabel : "Get a hint");
     skipButton.hidden = freePlayEnabled;
-    mobileSkipButton.hidden = freePlayEnabled;
     skipButton.disabled = !playing;
-    mobileSkipButton.disabled = !playing;
     renderTimer();
     if (persist) options.onStateChange(state);
   }
@@ -688,16 +712,13 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     if (isDailyChallenge) recordDailyEvents(events);
     applyEvents(events);
     render(persist);
-    const correct = events.some((event) => event.type === "GUESS_CORRECT");
-    if (correct) {
-      input.value = "";
-    }
-    if (engine.getState().status === "playing" && shouldAutoFocusTextInput()) input.focus();
+    if (held || events.some((event) => event.type === "GUESS_CORRECT")) input.value = "";
+    if (held) nextButton.focus({ preventScroll: true });
+    else if (engine.getState().status === "playing" && shouldAutoFocusTextInput()) input.focus();
     if (isDailyChallenge && events.length > 0) {
       options.dailyChallenge?.onProgress?.({ score: dailyScore, hintsUsed: dailyHintsUsed, marks: [...dailyMarks], rounds: [...dailyRounds], roundHintsUsed: dailyRoundHintsUsed, roundWrongGuesses: dailyRoundWrongGuesses });
     }
     if (isDailyChallenge) renderDailyProgress();
-    if (isDailyChallenge) completeDailyIfNeeded(events);
   }
 
   function recordDailyEvents(events: readonly GameEvent[]): void {
@@ -736,9 +757,8 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     }
   }
 
-  function completeDailyIfNeeded(events: readonly GameEvent[]): void {
-    if (!options.dailyChallenge || dailyCompleted || !events.some((event) => event.type === "GAME_COMPLETED")) return;
-
+  function completeDaily(): void {
+    if (!options.dailyChallenge || dailyCompleted) return;
     dailyCompleted = true;
     const state = engine.getState();
     options.dailyChallenge.onComplete({
@@ -757,10 +777,13 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     onTick: renderTimer,
   });
 
+  nextButton.addEventListener("click", nextRound, { signal: controller.signal });
+
   form.addEventListener(
     "submit",
     (event) => {
       event.preventDefault();
+      nextRound();
       if (freePlayEnabled) {
         handleFreePlayGuess(false);
         return;
@@ -827,13 +850,9 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   }
 
   keepInputFocusedForTouchAction(hintButton);
-  keepInputFocusedForTouchAction(mobileHintButton);
 
   hintButton.addEventListener("click", requestHint, { signal: controller.signal });
-  mobileHintButton.addEventListener("click", requestHint, { signal: controller.signal });
   skipButton.addEventListener("click", skipRound, { signal: controller.signal });
-  mobileSkipButton.addEventListener("click", skipRound, { signal: controller.signal });
-  hintPopoverClose.addEventListener("click", hideHintPopover, { signal: controller.signal });
   /** Ask before wiping a run with real progress; short runs reset straight away. */
   async function confirmWipeRun(message: string, confirmLabel: string): Promise<boolean> {
     const state = engine.getState();
@@ -852,20 +871,11 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   resetButton.addEventListener("click", restartFromMenu, { signal: controller.signal });
   freePlayToggle.addEventListener("click", () => setFreePlayEnabled(!freePlayEnabled), { signal: controller.signal });
 
-  mobileExtrasToggle.addEventListener(
-    "click",
-    () => {
-      const open = mobileExtrasPanel.classList.toggle("is-open");
-      mobileExtrasToggle.setAttribute("aria-expanded", String(open));
-      mobileExtrasToggle.textContent = open ? "Hide details" : "Details";
-    },
-    { signal: controller.signal },
-  );
-
   document.addEventListener(
     "keydown",
     (event) => {
       if (event.key === "Escape") input.value = "";
+      if (held) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "h") {
         event.preventDefault();
         hintButton.click();
@@ -884,15 +894,6 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   atlas.closeButton.addEventListener("click", () => setAtlasOpen(atlas, false), { signal: controller.signal });
   atlas.overlay.addEventListener("click", () => setAtlasOpen(atlas, false), { signal: controller.signal });
 
-  // Phones: the feedback line (with its "Learn about X →" link) and the score stay visible;
-  // only the secondary tools fold into Details.
-  mobileExtrasPanel.replaceChildren(
-    ...(timerPanel ? [timerPanel] : []),
-    achievementPanel,
-    // Run-level tools are quiet links, apart from the answer tools; the daily has neither.
-    ...(isDailyChallenge ? [] : [el("div", { className: "solo-quiet-actions", children: [atlas.element, resetButton] })]),
-  );
-
   /** A timed run is "in progress" from the first answer until it completes. */
   function timedRunInProgress(): boolean {
     const state = engine.getState();
@@ -900,37 +901,51 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   }
 
   let gameBar: GameBarHandle | null = null;
-  let focusBar: FocusBarHandle | null = null;
   const dailyTotalRounds = options.dailyChallenge?.totalRounds ?? DAILY_COUNTRY_COUNT;
-  const dailyRoundLabel = el("span", { className: "daily-round-label" });
-  // The prototype's .ticks: one 3px segment per round, blue when right, red when missed.
-  const dailyTicks = el("div", { className: "daily-ticks", attrs: { "aria-hidden": "true" } });
+  const dailyBar = options.dailyChallenge
+    ? createDailyBar({
+        title: options.dailyChallenge.title ?? "Daily challenge",
+        practice: options.dailyChallenge.practice ?? false,
+        // App's exit says "Your daily progress is saved — resume any time today".
+        onClose: () => (options.onExitDailyChallenge ?? (() => shell?.openSection("daily")))(),
+      })
+    : null;
+  const roundWorth = (): number => scoreDailyRound(dailyRoundHintsUsed, false, dailyRoundWrongGuesses);
+
   function renderDailyProgress(): void {
-    if (!focusBar) return;
     const offset = options.dailyChallenge?.roundOffset ?? 0;
-    const done = Math.min(dailyMarks.length + offset, dailyTotalRounds);
-    const round = Math.min(done + 1, dailyTotalRounds);
-    dailyTicks.replaceChildren(...Array.from({ length: dailyTotalRounds }, (_, index) => {
-      const mark = index < offset ? "done" : dailyMarks[index - offset];
-      return el("i", { className: mark ? `is-${mark}` : index === done ? "is-current" : "" });
-    }));
-    const label = `${options.dailyChallenge?.practice ? "Review" : "Round"} ${round} of ${dailyTotalRounds}`;
-    dailyRoundLabel.textContent = label;
-    focusBar.setProgress(done / dailyTotalRounds, label);
-  }
-  if (isDailyChallenge) {
-    focusBar = createFocusBar({
-      // App's exit says "Your daily progress is saved — resume any time today".
-      onClose: () => (options.onExitDailyChallenge ?? (() => shell?.openSection("daily")))(),
-      closeLabel: options.dailyChallenge?.practice ? "Back to daily result" : "Leave the daily challenge (progress is saved)",
-      title: options.dailyChallenge?.title ?? "Daily challenge",
-      progress: 0,
-      progressLabel: "Daily challenge progress",
-      closeIcon: shellIcon("arrow-left", 17, 1.8),
-      trailing: el("div", { className: "daily-focus-stats", children: [dailyRoundLabel, stats.element] }),
+    dailyBar?.update({
+      round: offset + dailyRounds.length + (held ? 0 : 1),
+      total: dailyTotalRounds,
+      points: [...Array.from({ length: offset }, () => null), ...dailyRounds.map((round) => round.points)],
+      worth: roundWorth(),
     });
-    focusBar.element.append(dailyTicks);
-    renderDailyProgress();
+  }
+
+  function renderRoundLine(state: GameState): void {
+    roundLine.className = "round-line";
+    if (held) {
+      const won = held.points;
+      roundLine.classList.add(won === null ? "is-missed" : "is-won");
+      if (won === null) roundLine.textContent = isDailyChallenge ? "No points this time" : "Passed. It can come back later.";
+      else roundLine.replaceChildren(shellIcon("check", 20, 2), document.createTextNode(won === DAILY_POINTS_PER_ROUND ? "Right first time, " : "Right, "), el("b", { text: String(won) }), document.createTextNode(won === 1 ? " point" : " points"));
+      return;
+    }
+    if (isDailyChallenge) {
+      const worth = String(roundWorth());
+      // Only when it changes, so the number can tick over instead of being redrawn.
+      if (roundLine.textContent !== `Worth ${worth} points`) roundLine.replaceChildren(document.createTextNode("Worth "), el("b", { text: worth }), document.createTextNode(" points"));
+      return;
+    }
+    if (freePlayEnabled) {
+      roundLine.textContent = "Free play, in any order";
+      return;
+    }
+    const total = getGameStats(countryIndex, state).totalCountries;
+    roundLine.textContent = `${Math.min(state.roundNumber, total)} of ${total}`;
+  }
+
+  if (isDailyChallenge) {
   } else if (shell) {
     gameBar = createGameBar(shell, {
       gameMode: options.selectedGameMode,
@@ -943,38 +958,41 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       extraMenuItems: [{ label: timed ? "Restart run" : "Start a fresh run", icon: "rotate-ccw", onSelect: restartFromMenu }],
       leaveGuard: () => (timedRunInProgress() ? "This timed run is still going — it won't be posted." : null),
       timedVariant: () => leaderboardVariant || undefined,
-      withSiteHeader: true,
       stats: stats.element,
     });
   }
 
-  // The daily keeps the site header above its play-top, as the Atlas quiz does; leaving is safe (progress saves).
-  const dailyHeader: SiteHeaderHandle | null = focusBar && shell ? createSiteHeader(shell, { section: "daily" }) : null;
   const element = el("section", {
     className: isDailyChallenge ? "game-screen daily-game-screen" : `game-screen solo-game-screen is-${runType}-run`,
     attrs: { "data-run": isDailyChallenge ? "daily" : runType, "data-mode": options.selectedGameMode },
     children: [
-      ...(focusBar ? [dailyHeader ? el("div", { className: "shell-game-top", children: [dailyHeader.element, focusBar.element] }) : focusBar.element] : gameBar ? [gameBar.element] : []),
+      ...(dailyBar ? [dailyBar.element] : gameBar ? [gameBar.element] : []),
       resultsHost,
       el("div", {
         className: "play-layout",
+        attrs: { "data-map-stage": "" },
         children: [
           prompt.element,
           el("aside", {
             className: "answer-panel",
+            attrs: { "data-map-card": "" },
             children: [
-              roundCounter,
-              el("div", { className: "panel-title has-freeplay-toggle", children: [panelHeading, freePlayToggle] }),
+              el("div", { className: "panel-top", children: [roundLine, el("div", { className: "panel-title", children: [panelHeading, freePlayToggle] })] }),
               form,
-              feedback.element,
-              // On the Atlas play screen the run stats sit in the GameBar; the daily keeps them here.
-              ...(gameBar || focusBar ? [] : [stats.element]),
-              hintPopover,
-              mobileExtrasToggle,
-              mobileExtrasPanel,
-              // A run setting, not a play control: it sits under the tools.
-              ...(flagPoolSelector ? [flagPoolSelector.element] : []),
-              keyHint,
+              nextButton,
+              el("div", {
+                className: "panel-rest",
+                children: [
+                  feedback.element,
+                  about,
+                  hintPopover,
+                  tools,
+                  ...(dailyBar ? [] : [el("div", {
+                    className: "run-tools",
+                    children: [...(timerPanel ? [timerPanel] : []), ...(flagPoolSelector ? [flagPoolSelector.element] : []), atlas.element, resetButton],
+                  })]),
+                ],
+              }),
             ],
           }),
         ],
@@ -992,6 +1010,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     const lastResult = engine.getState().lastResult;
     if (!events.length && lastResult?.type === "wrong") showFeedback(feedback, lastResult.message, "bad");
   });
+  renderDailyProgress();
   render();
   if (initialState.lastResult?.message) showFeedback(feedback, initialState.lastResult.message, "neutral");
   else if (timed) showFeedback(feedback, `Timed run. The clock starts on your first ${options.ranked ? "guess" : "correct answer"}.`, "neutral");
@@ -1004,7 +1023,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       unsubscribeRanked?.();
       playTimer.destroy();
       gameBar?.destroy();
-      dailyHeader?.destroy();
+      dailyMap?.destroy();
       controller.abort();
     },
   };

@@ -1,11 +1,9 @@
-import { shellIcon } from "../shell/icons";
 import { el } from "../dom/createElement";
-import { createFocusBar, type FocusBarHandle } from "../shell/FocusBar";
+import { createDailyBar } from "../components/dailyBar";
 import { createGameBar, type GameBarHandle, type GameBarMenuItem } from "../shell/GameBar";
 import type { ResultsCardHandle } from "../shell/ResultsCard";
 import { markShellScreen, type ShellContext } from "../shell/types";
 import type { GameModeId } from "../../core/gameModes";
-import "../../styles/practice-run.css";
 
 /**
  * Shared pieces for the map and Street View practice modes (MapTap, Worldsplit, GeoGuessr,
@@ -72,32 +70,35 @@ export interface DailyStageProgress {
   /** 1-based round number within the whole daily. */
   readonly round: number;
   readonly total: number;
+  /** Points won in each round before this one; `null` where a round was only practice. */
+  readonly points?: readonly (number | null)[];
 }
 
-export const DAILY_LEAVE_LABEL = "Leave daily challenge — your progress is saved";
+export interface DailyStageBar {
+  readonly element: HTMLElement;
+  /** What the round is still worth, after a hint or a wrong guess. */
+  readonly setWorth: (points: number) => void;
+  /** The round is over and won this much. */
+  readonly finish: (points: number) => void;
+}
 
-/**
- * FocusBar for a daily stage: ✕ (App's leave handler already says the daily is saved) and
- * "Round N of 10" progress spanning the whole daily. Marks `root` as a focus screen.
- */
-export function createDailyStageBar(root: HTMLElement, options: { readonly stage: string; readonly title?: string; readonly practice?: boolean; readonly progress?: DailyStageProgress; readonly onLeave: () => void }): FocusBarHandle {
+/** The daily's bar over a map or Street View round. Marks `root` as a focus screen. */
+export function createDailyStageBar(root: HTMLElement, options: { readonly title?: string; readonly practice?: boolean; readonly progress?: DailyStageProgress; readonly onLeave: () => void }): DailyStageBar {
   markShellScreen(root, "focus");
-  // Daily map stages stack the question over one wide map (atlas-theme.css).
   root.classList.add("is-daily-stage");
-  const progress = options.progress;
-  const count = el("span", { className: "gb-daily-count", text: progress ? `${options.practice ? "Review" : "Round"} ${progress.round} of ${progress.total}` : "Daily challenge" });
-  const bar = createFocusBar({
+  const { round = 1, total = 10, points } = options.progress ?? {};
+  const before = Array.from({ length: round - 1 }, (_, index) => points?.[index] ?? null);
+  const bar = createDailyBar({
+    title: options.title ?? "Daily challenge",
+    ...(options.practice ? { practice: true } : {}),
     onClose: options.onLeave,
-    closeLabel: options.practice ? "Back to daily result" : DAILY_LEAVE_LABEL,
-    title: `${options.title ?? "Daily challenge"} · ${options.stage}`,
-    progressLabel: "Daily challenge progress",
-    closeIcon: shellIcon("arrow-left", 17, 1.8),
-    trailing: count,
   });
-  if (progress) bar.setProgress(Math.max(0, progress.round - 1) / Math.max(1, progress.total), count.textContent ?? "");
-  else bar.setProgress(0);
-  bar.element.classList.add("gb-daily-bar");
-  return bar;
+  bar.update({ round, total, points: before });
+  return {
+    element: bar.element,
+    setWorth: (worth) => bar.update({ round, total, points: before, worth }),
+    finish: (won) => bar.update({ round, total, points: [...before, options.practice ? null : won] }),
+  };
 }
 
 /** "You're 3 of 10 targets into this run…" while a run is part-way through, else null. */

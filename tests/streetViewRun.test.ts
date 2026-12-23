@@ -77,14 +77,14 @@ describe("Street View country run", () => {
       await ui.ready();
       ui.guess(ui.wrongName(codes[3]!, n));
     }
-    const next = ui.$<HTMLButtonElement>(".streetview-panel .actions .primary-action")!;
+    const next = ui.$<HTMLButtonElement>(".streetview-panel .next-action")!;
     expect(next.hidden).toBe(false);
     expect(next.textContent).toBe("Next country");
     next.click();
     // Round 5: reveal.
     await ui.ready();
     codes.push(ui.currentCode());
-    ui.$<HTMLButtonElement>(".streetview-panel .solo-quiet-actions .ghost-action")!.click();
+    ui.$<HTMLButtonElement>(".streetview-panel .pass-action")!.click();
     expect(next.textContent).toBe("See results");
     next.click();
 
@@ -110,14 +110,14 @@ describe("Street View country run", () => {
     const ui = setup({ daily: true });
     expect(ui.screen.element.dataset.shell).toBe("focus");
     expect(ui.$(".shell-gamebar")).toBeNull();
-    expect(ui.$(".shell-focusbar .gb-daily-count")?.textContent).toBe("Round 10 of 10");
+    expect(ui.$(".shell-focusbar .daily-round-label")?.textContent).toBe("Round 10 of 10");
     await ui.ready();
     ui.guess(countryIndex.byCode.get(ui.currentCode())!.name);
     // The result is queued: the answer stays up until the player asks for results.
     expect(ui.onComplete).not.toHaveBeenCalled();
-    const next = ui.$<HTMLButtonElement>(".streetview-panel .actions .primary-action")!;
+    const next = ui.$<HTMLButtonElement>(".streetview-panel .next-action")!;
     expect(next.hidden).toBe(false);
-    expect(next.textContent).toBe("See results");
+    expect(next.textContent).toBe("See how you did");
     next.click();
     expect(ui.onComplete).toHaveBeenCalledWith({ missed: false, wrongGuesses: 0 });
     next.click();
@@ -128,7 +128,7 @@ describe("Street View country run", () => {
     const ui = setup({ daily: true });
     await ui.ready();
     const code = ui.currentCode();
-    const next = ui.$<HTMLButtonElement>(".streetview-panel .actions .primary-action")!;
+    const next = ui.$<HTMLButtonElement>(".streetview-panel .next-action")!;
     for (let n = 0; n < 3; n++) {
       expect(next.hidden).toBe(true);
       await ui.ready();
@@ -137,11 +137,11 @@ describe("Street View country run", () => {
     const answer = countryIndex.byCode.get(code)!.name;
     expect(ui.onComplete).not.toHaveBeenCalled();
     expect(ui.$(".feedback")?.textContent).toBe(`Not ${ui.wrongName(code, 2)}. Answer — ${answer}.`);
-    expect(ui.$(".streetview-result")?.textContent).toBe(`Answer — ${answer}.`);
+    expect(ui.$(".streetview-result")?.textContent).toBe(answer);
     expect(ui.input.disabled).toBe(true);
-    // Fullscreen shortens the label.
+    // Fullscreen keeps the same way on.
     ui.$<HTMLButtonElement>(".streetview-fullscreen-action")!.click();
-    expect(next.textContent).toBe("Results");
+    expect(next.textContent).toBe("See how you did");
     next.click();
     expect(ui.onComplete).toHaveBeenCalledWith({ missed: true, wrongGuesses: 3 });
   });
@@ -157,10 +157,10 @@ describe("Street View country run", () => {
     document.body.append(screen.element);
     const input = screen.element.querySelector<HTMLInputElement>("#streetview-guess-input")!;
     await vi.waitFor(() => expect(input.disabled).toBe(false));
-    screen.element.querySelector<HTMLButtonElement>(".streetview-panel .solo-quiet-actions .ghost-action")!.click();
+    screen.element.querySelector<HTMLButtonElement>(".streetview-panel .pass-action")!.click();
     expect(onComplete).not.toHaveBeenCalled();
-    const next = screen.element.querySelector<HTMLButtonElement>(".streetview-panel .actions .primary-action")!;
-    expect(next.textContent).toBe("Continue daily challenge");
+    const next = screen.element.querySelector<HTMLButtonElement>(".streetview-panel .next-action")!;
+    expect(next.textContent).toBe("Next");
     next.click();
     expect(onComplete).toHaveBeenCalledWith({ missed: true, wrongGuesses: 0 });
   });
@@ -186,7 +186,7 @@ describe("Street View country scoring (single-run: every run counts)", () => {
     const postAttempt = vi.fn<PostRankedAttempt>(async () => ({ serverAccepted: true, rank: 5 }));
     const openLeaderboards = vi.fn();
     const ui = setup({ postAttempt, shell: { openLeaderboards, signedIn: () => true } });
-    expect(ui.$(".streetview-rules")?.textContent).toContain("3 / 2 / 1 points");
+    expect(ui.$(".streetview-rules")?.textContent).toContain("three times");
 
     // Country 1: first guess (3). Country 2: second guess (2). Country 3: third guess (1).
     for (let wrong = 0; wrong < 3; wrong++) {
@@ -198,8 +198,8 @@ describe("Street View country scoring (single-run: every run counts)", () => {
     await ui.ready();
     expect(ui.$(".streetview-points")?.textContent).toBe("6");
     // Country 4: revealed (0). Country 5: first guess (3).
-    ui.$<HTMLButtonElement>(".streetview-panel .solo-quiet-actions .ghost-action")!.click();
-    ui.$<HTMLButtonElement>(".streetview-panel .actions .primary-action")!.click();
+    ui.$<HTMLButtonElement>(".streetview-panel .pass-action")!.click();
+    ui.$<HTMLButtonElement>(".streetview-panel .next-action")!.click();
     await ui.ready();
     ui.guess(countryIndex.byCode.get(ui.currentCode())!.name);
 

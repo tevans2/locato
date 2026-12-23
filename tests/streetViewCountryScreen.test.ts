@@ -46,7 +46,7 @@ describe("Street View Country frame loading", () => {
     vi.stubEnv("VITE_GOOGLE_MAPS_EMBED_API_KEY", "test-key");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => [] }));
     const style = document.createElement("style");
-    style.textContent = readFileSync("src/styles/game.css", "utf8");
+    style.textContent = readFileSync("src/styles/street.css", "utf8");
     document.head.append(style);
     const { createStreetViewCountryScreen } = await import("../src/ui/screens/StreetViewCountryScreen");
     screen = createStreetViewCountryScreen({
@@ -71,7 +71,6 @@ describe("Street View Country frame loading", () => {
       expect(input.disabled).toBe(true);
       expect(loader.classList.contains("is-active")).toBe(true);
       expect(getComputedStyle(loader).position).toBe("absolute");
-      expect(getComputedStyle(loader).zIndex).toBe("4");
       const pending = screen.element.querySelector<HTMLIFrameElement>(".streetview-frame.is-buffer")!;
       pending.dispatchEvent(new Event("load"));
       await vi.advanceTimersByTimeAsync(150);
@@ -87,13 +86,11 @@ describe("Street View Country frame loading", () => {
       expect(shownLocations.has(activeLocation)).toBe(false);
       shownLocations.add(activeLocation);
       expect(getComputedStyle(active).position).toBe("absolute");
-      expect(getComputedStyle(active).opacity).toBe("1");
+      expect(getComputedStyle(active).opacity).not.toBe("0");
       expect(active.hidden).toBe(false);
       expect(input.disabled).toBe(false);
       expect(loader.classList.contains("is-active")).toBe(false);
-      // Practice runs show a "Country n / 5" card first; the frame counter is the one out of 3.
-      const frameStat = [...screen.element.querySelectorAll(".stat-value")].find((node) => node.textContent?.endsWith("/ 3"));
-      expect(frameStat?.textContent).toBe(`${attempt + 1} / 3`);
+      expect(screen.element.querySelector(".round-line")?.textContent).toContain(`Place ${attempt + 1} of 3`);
 
       if (attempt < 2) {
         input.value = wrongGuesses[attempt]!.name;

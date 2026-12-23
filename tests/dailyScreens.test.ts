@@ -53,12 +53,12 @@ describe("daily introduction and review", () => {
     const onPractice = vi.fn();
     const root = mount(createDailyResultScreen({ shell: shellOrFallback(undefined, vi.fn()), storage: window.localStorage, result, countryIndex: index, onPractice }));
     expect(root.querySelectorAll(".daily-recap-row")).toHaveLength(10);
-    expect(root.textContent).toContain("1 hint · 1 wrong guess · 5 points lost");
-    expect(root.textContent).toContain("Passed or revealed · 0 points");
-    expect(root.textContent).toContain("1,234 km from target · 5 points lost");
+    expect(root.textContent).toContain("1 hint, 1 wrong guess");
+    expect(root.textContent).toContain("Passed");
+    expect(root.textContent).toContain("1,234 km away");
     expect(root.textContent).toContain(index.byCode.get(rounds[2]!.countryCode!)!.capital);
-    expect(root.textContent).toContain(`${index.byCode.get(route.start)!.name} → ${index.byCode.get(route.end)!.name}`);
-    expect(root.textContent).toContain("1 extra guess · 2 points lost");
+    expect(root.textContent).toContain(`${index.byCode.get(route.start)!.name} to ${index.byCode.get(route.end)!.name}`);
+    expect(root.textContent).toContain("1 extra guess");
     expect(root.textContent).toContain("Revisit 5 questions");
     root.querySelector<HTMLButtonElement>('[data-action="practice-daily"]')!.click();
     expect(onPractice).toHaveBeenCalledOnce();
@@ -77,7 +77,7 @@ describe("daily introduction and review", () => {
     const rows = root.querySelectorAll(".daily-board-row");
     expect(rows).toHaveLength(11);
     expect(rows[10]!.classList.contains("is-you")).toBe(true);
-    await vi.waitFor(() => expect(root.querySelector(".daily-result-stats")?.textContent).toContain("Daily streak9"));
+    await vi.waitFor(() => expect(root.querySelector(".daily-result-stats")?.textContent).toContain("9 days running"));
   });
 });
 
@@ -93,7 +93,7 @@ describe("daily results lead on to the full games", () => {
     expect(keepPlayingGames({}).map((g) => g.lost)).toEqual([null, null, null]);
   });
 
-  it("puts a Keep playing section right under the score that opens those games", () => {
+  it("puts a Keep playing section after the answers that opens those games", () => {
     const openGame = vi.fn();
     const openGamePicker = vi.fn();
     const openDailyPuzzle = vi.fn();
@@ -105,7 +105,7 @@ describe("daily results lead on to the full games", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
     const root = mount(createDailyResultScreen({ shell, storage: window.localStorage, result, countryIndex: index, onPractice: vi.fn() }));
     const section = root.querySelector(".daily-keep-playing")!;
-    expect(section.compareDocumentPosition(root.querySelector(".daily-recap")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.compareDocumentPosition(root.querySelector(".daily-recap")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     const cards = [...section.querySelectorAll<HTMLButtonElement>(".daily-keep-card")];
     expect(cards.map((card) => card.dataset.game)).toEqual(["capitals", "map-tap", "flags"]);
     expect(cards[0]!.textContent).toContain("You dropped 6 points here today");

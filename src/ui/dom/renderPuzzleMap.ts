@@ -90,7 +90,10 @@ export interface PuzzleMapViewOptions {
 }
 
 export interface PuzzleMapView {
+  /** The board. */
   readonly element: HTMLElement;
+  /** The pieces still to place. */
+  readonly tray: HTMLElement;
   readonly setContinent: (continent: Continent) => void;
   readonly reset: () => void;
   readonly getState: () => PuzzleMapProgress;
@@ -106,12 +109,20 @@ function project(point: WorldMapPosition): Point {
   return projectWorldMapPosition(point);
 }
 
-function createButton(text: string, label: string): HTMLButtonElement {
+const CONTROL_ICONS = { in: "M10 4v12M4 10h12", out: "M4 10h12", whole: "M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4" } as const;
+
+function createButton(icon: keyof typeof CONTROL_ICONS, label: string): HTMLButtonElement {
   const button = document.createElement("button");
-  button.className = "world-map-control-button";
+  button.className = "map-control";
   button.type = "button";
-  button.textContent = text;
   button.setAttribute("aria-label", label);
+  const svg = createSvgElement("svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("aria-hidden", "true");
+  const path = createSvgElement("path");
+  path.setAttribute("d", CONTROL_ICONS[icon]);
+  svg.append(path);
+  button.append(svg);
   return button;
 }
 
@@ -135,10 +146,9 @@ function clampBoardViewBox(viewBox: ViewBoxState): ViewBoxState {
 }
 
 function pointerToViewBoxPosition(svg: SVGSVGElement, viewBox: ViewBoxState, clientX: number, clientY: number): Point {
-  const rect = svg.getBoundingClientRect();
-  const relativeX = rect.width > 0 ? (clientX - rect.left) / rect.width : 0.5;
-  const relativeY = rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5;
-  return [viewBox.x + relativeX * viewBox.width, viewBox.y + relativeY * viewBox.height];
+  const matrix = svg.getScreenCTM?.();
+  if (!matrix?.a) return [viewBox.x + viewBox.width / 2, viewBox.y + viewBox.height / 2];
+  return [(clientX - matrix.e) / matrix.a, (clientY - matrix.f) / matrix.d];
 }
 
 function zoomBoardAround(svg: SVGSVGElement, viewBox: ViewBoxState, factor: number, clientX: number, clientY: number): ViewBoxState {
@@ -384,15 +394,15 @@ export function createPuzzleMapView(
   borderToggleText.textContent = "Show country borders";
   borderToggleLabel.append(borderToggle, borderToggleText);
 
-  const zoomInButton = createButton("+", "Zoom in");
-  const zoomOutButton = createButton("−", "Zoom out");
-  const resetViewButton = createButton("Recentre", "Recentre the puzzle board");
+  const zoomInButton = createButton("in", "Zoom in");
+  const zoomOutButton = createButton("out", "Zoom out");
+  const resetViewButton = createButton("whole", "Recentre the puzzle board");
   const controls = document.createElement("div");
-  controls.className = "world-map-controls puzzle-board-controls";
+  controls.className = "map-controls";
   controls.append(zoomInButton, zoomOutButton, resetViewButton);
 
   boardShell.append(svg, controls, borderToggleLabel);
-  element.append(boardShell, tray);
+  element.append(boardShell);
 
   let continent: Continent = initialContinent;
   let showCountryBorders = false;
@@ -405,13 +415,23 @@ export function createPuzzleMapView(
   let pendingWheelClientX = 0;
   let pendingWheelClientY = 0;
   let wheelAnimationFrame: number | null = null;
+  let contentSize: Point = [BOARD_WIDTH, BOARD_HEIGHT];
 
   function setViewBox(nextViewBox: ViewBoxState): void {
     viewBox = clampBoardViewBox(nextViewBox);
     applyViewBox(svg, viewBox);
   }
 
+  /** A tall continent fills a tall screen: the board's empty sides are cut off when nothing is lost. */
+  function fillScreen(): void {
+    const { clientWidth, clientHeight } = svg;
+    const fill = Math.max(clientWidth / BOARD_WIDTH, clientHeight / BOARD_HEIGHT);
+    const fits = clientWidth > 0 && contentSize[0] * fill <= clientWidth && contentSize[1] * fill <= clientHeight;
+    svg.setAttribute("preserveAspectRatio", `xMidYMid ${fits ? "slice" : "meet"}`);
+  }
+
   function resetViewBox(): void {
+    fillScreen();
     setViewBox(DEFAULT_BOARD_VIEWBOX);
   }
 
@@ -459,12 +479,13 @@ export function createPuzzleMapView(
   svg.addEventListener("pointermove", (event) => {
     if (!boardPanState || boardPanState.pointerId !== event.pointerId) return;
     event.preventDefault();
-    const rect = svg.getBoundingClientRect();
+    // The board keeps its shape inside the screen, so pixels go by its own scale, not the element's size.
+    const scale = svg.getScreenCTM()?.a || 1;
     const rawDeltaX = event.clientX - boardPanState.clientX;
     const rawDeltaY = event.clientY - boardPanState.clientY;
     if (rawDeltaX * rawDeltaX + rawDeltaY * rawDeltaY > 16) boardPanState.hasMoved = true;
-    const deltaX = rect.width > 0 ? (rawDeltaX / rect.width) * boardPanState.viewBox.width : 0;
-    const deltaY = rect.height > 0 ? (rawDeltaY / rect.height) * boardPanState.viewBox.height : 0;
+    const deltaX = rawDeltaX / scale;
+    const deltaY = rawDeltaY / scale;
     setViewBox({ ...boardPanState.viewBox, x: boardPanState.viewBox.x - deltaX, y: boardPanState.viewBox.y - deltaY });
   }, { signal });
 
@@ -527,6 +548,19 @@ export function createPuzzleMapView(
     emitProgress(piece.country);
   }
 
+  /** The browser took the gesture over (to scroll the tray): a new piece goes back where it was. */
+  function dropDrag(): void {
+    const piece = activeDrag?.piece;
+    if (!piece || piece.placed) {
+      finishDrag();
+      return;
+    }
+    cancelActiveDrag();
+    piece.visible = false;
+    piece.path.style.display = "none";
+    piece.card.classList.remove("is-in-play");
+  }
+
   function moveDrag(event: PointerEvent): void {
     if (!activeDrag) return;
     event.preventDefault();
@@ -569,7 +603,7 @@ export function createPuzzleMapView(
 
     window.addEventListener("pointermove", moveDrag, { signal: dragSignal });
     window.addEventListener("pointerup", finishDrag, { signal: dragSignal, once: true });
-    window.addEventListener("pointercancel", finishDrag, { signal: dragSignal, once: true });
+    window.addEventListener("pointercancel", dropDrag, { signal: dragSignal, once: true });
   }
 
   function buildContinent(nextContinent: Continent): void {
@@ -595,6 +629,12 @@ export function createPuzzleMapView(
     }
 
     const transform = createContinentTransform(bounds);
+    const box = continentFeatures.reduce((sum, feature) => {
+      const part = featureBounds(feature, transform);
+      return part ? { minX: Math.min(sum.minX, part.minX), minY: Math.min(sum.minY, part.minY), maxX: Math.max(sum.maxX, part.maxX), maxY: Math.max(sum.maxY, part.maxY) } : sum;
+    }, { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+    contentSize = [box.maxX - box.minX, box.maxY - box.minY];
+    fillScreen();
 
     for (const country of countries) {
       const feature = featureByCountryId.get(country.id)!;
@@ -643,6 +683,8 @@ export function createPuzzleMapView(
   }
 
   buildContinent(initialContinent);
+  window.addEventListener("resize", fillScreen, { signal });
+  requestAnimationFrame(fillScreen);
 
   function checkAccuracy(): PuzzleMapAccuracy {
     const accuracy = pieceAccuracy(pieces);
@@ -656,6 +698,7 @@ export function createPuzzleMapView(
 
   return {
     element,
+    tray,
     setContinent: (nextContinent) => buildContinent(nextContinent),
     reset: () => buildContinent(continent),
     getState: () => currentProgress(),

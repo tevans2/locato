@@ -25,6 +25,8 @@ export interface FocusBarOptions {
   readonly title?: string;
   /** "h1" when the title is the page's heading (a lesson); otherwise it's a plain label. */
   readonly titleTag?: "h1" | "p";
+  /** A quieter line under the title, e.g. "Round 3 of 10". */
+  readonly detail?: HTMLElement;
   /** 0..1 for the built-in bar, or your own element (e.g. placement's step dots). Omit for none. */
   readonly progress?: number | HTMLElement;
   /** Accessible name of the built-in progress bar. Default "Progress". */
@@ -64,7 +66,7 @@ export function createFocusBar(options: FocusBarOptions): FocusBarHandle {
   const close = el("button", {
     className: classes.close,
     attrs: { type: "button", "aria-label": options.closeLabel, title: options.closeLabel },
-    children: [options.closeIcon ?? shellIcon("x", 20, 2.2)],
+    children: [options.closeIcon ?? shellIcon("x", 22, 2)],
     on: { click: () => options.onClose() },
   });
 
@@ -108,7 +110,16 @@ export function createFocusBar(options: FocusBarOptions): FocusBarHandle {
 
   const element = el("header", {
     className: classes.root,
-    children: [close, ...(options.title ? [el(options.titleTag ?? "p", { className: classes.title, text: options.title })] : []), progressWrap],
+    children: [
+      el("div", {
+        className: "shell-focusbar-start",
+        children: [
+          close,
+          el("div", { children: [...(options.title ? [el(options.titleTag ?? "p", { className: classes.title, text: options.title })] : []), ...(options.detail ? [options.detail] : [])] }),
+        ],
+      }),
+      progressWrap,
+    ],
   });
   return { element, close, progressWrap, setProgress, setProgressElement, setTrailing };
 }

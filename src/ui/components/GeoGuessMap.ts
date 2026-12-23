@@ -168,7 +168,7 @@ export function createGeoGuessMap(options: GeoGuessMapOptions): GeoGuessMap {
   const status = document.createElement("div");
   status.className = "geoguessr-google-map-status";
   status.setAttribute("role", "status");
-  status.textContent = apiKey ? "Loading Google Maps..." : "The guess map is unavailable.";
+  status.textContent = apiKey ? "Loading Google Maps…" : "The guess map is unavailable.";
   const element = document.createElement("div");
   element.className = "geoguessr-map";
   element.setAttribute("aria-label", "Google world map for placing your location guess");
@@ -204,9 +204,9 @@ export function createGeoGuessMap(options: GeoGuessMapOptions): GeoGuessMap {
         map,
         path: [guess, target],
         geodesic: true,
-        strokeColor: guess.color ?? "#d8ec99",
-        strokeOpacity: 0.88,
-        strokeWeight: 3,
+        strokeColor: "#0d2b33",
+        strokeOpacity: 1,
+        strokeWeight: 2,
       }));
     }
 
@@ -244,7 +244,7 @@ export function createGeoGuessMap(options: GeoGuessMapOptions): GeoGuessMap {
         minZoom: 2,
         maxZoom: 18,
         mapId: GOOGLE_DEMO_MAP_ID,
-        colorScheme: "DARK",
+        colorScheme: "LIGHT",
         mapTypeControl: false,
         streetViewControl: false,
         fullscreenControl: false,
@@ -252,7 +252,7 @@ export function createGeoGuessMap(options: GeoGuessMapOptions): GeoGuessMap {
         draggableCursor: "crosshair",
         draggingCursor: "crosshair",
         gestureHandling: "greedy",
-        backgroundColor: "#172323",
+        backgroundColor: "#bedbe9",
       });
       clickListener = map.addListener("click", (event) => {
         if (!acceptingGuesses || destroyed || !event.latLng) return;

@@ -1,5 +1,6 @@
 import { type CountryId, type CountryIndex } from "../core/countries";
 import { createGameEngine, createRandomSeed, type GameEngine, type GameState } from "../core/game";
+import type { DailyStageProgress } from "../ui/screens/practiceRun";
 import { createDailyChallenge, createDailyChallengeWithoutOverland, dailyRoundMark, getLocalDailyDate, scoreDailyOverlandRound, createLegacyDailyChallenge, createMixedThemeDailyChallenge, createDailyShareText, DAILY_COUNTRY_COUNT, DAILY_MAX_SCORE, DAILY_POINTS_PER_ROUND, scoreDailyMapTapRound, scoreDailyRound, type DailyRoundMark, type DailyRoundResult } from "../core/dailyChallenge";
 import { dailyThemeForDate, type DailyTheme } from "../core/dailyThemes";
 import { streetViewRoundForReplay, streetViewRoundId } from "../core/streetview";
@@ -19,7 +20,7 @@ import { createDailyIntroScreen, createDailyPracticeCompleteScreen } from "../ui
 import { createAuthControls } from "../ui/components/AuthPanel";
 import { createSocialClient, resolveSocialUrl } from "../core/social/SocialClient";
 import type { SocialServerMessage } from "../core/social/socialProtocol";
-import { createLandingScreen } from "../ui/screens/LandingScreen";
+import { createGamesScreen, createLandingScreen } from "../ui/screens/LandingScreen";
 import { el } from "../ui/dom/createElement";
 import { buildRouteUrl, routeFromLocation, routeTitle, type AppRoute, type Screen } from "./router";
 import { trackGameComplete, trackRoute, trackSignIn } from "./analytics";
@@ -112,6 +113,8 @@ export function createApp(options: AppOptions): App {
     },
     onViewStats: () => navigate({ type: "stats" }),
   });
+  /** The start page's "Play today's ten" skips the page about the daily. */
+  let dailyStartsNow = false;
   // Navigation shell (docs/navigation.md): one context handed to every screen as `shell`.
   // The account trigger lives in `shell.controls`, which SiteHeader places on its right (GameBar
   // and FocusBar screens reach sound, theme and account through their own menus instead).
@@ -125,6 +128,7 @@ export function createApp(options: AppOptions): App {
       else navigate(SECTION_ROUTES[fallback]);
     },
     openGame: (mode, run = "practice", variant) => openGame(mode, run, variant),
+    playDaily: () => { dailyStartsNow = true; navigate({ type: "daily-challenge" }); },
     openDailyPuzzle: (game) => navigate({ type: game, daily: true }),
     openGamePicker: (picker) => {
       openGamePicker({
@@ -133,6 +137,7 @@ export function createApp(options: AppOptions): App {
         onPick: (mode, run) => openGame(mode, run),
       });
     },
+    joinRoom: (code) => navigate({ type: "multiplayer", joinCode: code }),
     openCountry: (code) => navigate({ type: "country-profile", code: code.toUpperCase() }),
     openLeaderboards: (mode, variant) => navigate({ type: "leaderboards", ...(mode ? { mode } : {}), ...(variant ? { variant } : {}) }),
     openAccount: () => authControls.openPanel(),
@@ -499,7 +504,7 @@ export function createApp(options: AppOptions): App {
     if (run !== navigationRun) return;
 
     // Elapsed time counts play only: resuming continues the clock from the saved total.
-    const dailyStartedAt = Date.now() - (saved?.elapsedMs ?? 0);
+    let dailyStartedAt = Date.now() - (saved?.elapsedMs ?? 0);
     const hydratedPromptState = saved?.stage === "prompt" && saved.engine ? hydrateGameState(options.countryIndex, saved.engine) : null;
     const restoredPromptState = hydratedPromptState ? { ...hydratedPromptState, hintLevel: Math.min(3, saved?.roundHintsUsed ?? 0) } : null;
     // A prompt stage saved as complete (it should have handed off) resumes at the next stage.
@@ -604,7 +609,20 @@ export function createApp(options: AppOptions): App {
       onDailyChallenge: () => undefined,
     };
 
+    function stageProgress(): DailyStageProgress {
+      const points = dailyMarks.map((mark, index) => dailyRounds[index]?.points ?? (mark === "correct" ? DAILY_POINTS_PER_ROUND : 0));
+      return { round: Math.min(DAILY_COUNTRY_COUNT, dailyMarks.length + 1), total: DAILY_COUNTRY_COUNT, points };
+    }
+
+    /** Looking over a finished map round is free: the clock waits until the next one. */
+    let answeredAt: number | null = null;
+    function resumeDailyClock(): void {
+      if (answeredAt !== null) dailyStartedAt += Date.now() - answeredAt;
+      answeredAt = null;
+    }
+
     function startDailyStreetViewRound(): void {
+      resumeDailyClock();
       persistDaily("street-view");
       const round = challenge.streetViewRound;
       if (!round || !options.countryIndex.byCode.has(round.countryCode)) {
@@ -633,7 +651,7 @@ export function createApp(options: AppOptions): App {
             date: challenge.date,
             title: challenge.theme?.title ?? "Daily challenge",
             round,
-            progress: { round: Math.min(DAILY_COUNTRY_COUNT, dailyMarks.length + 1), total: DAILY_COUNTRY_COUNT },
+            progress: stageProgress(),
             onResult: recordResult,
             onComplete: (result) => {
               recordResult(result);
@@ -662,6 +680,7 @@ export function createApp(options: AppOptions): App {
         dailyHintsUsed += result.hintsUsed;
         dailyRounds.push(result);
         addDailyMark(dailyRoundMark(result));
+        answeredAt = Date.now();
         // Save the scored round (and move on) before the answer shows, so refreshing can't replay it.
         persistDaily("map-tap");
       }
@@ -676,7 +695,7 @@ export function createApp(options: AppOptions): App {
             date: challenge.date,
             title: challenge.theme?.title ?? "Daily challenge",
             route,
-            progress: { round: Math.min(DAILY_COUNTRY_COUNT, dailyMarks.length + 1), total: DAILY_COUNTRY_COUNT },
+            progress: stageProgress(),
             onResult: recordResult,
             onComplete: (round) => {
               recordResult(round);
@@ -688,6 +707,7 @@ export function createApp(options: AppOptions): App {
     }
 
     async function startDailyMapTapRound(): Promise<void> {
+      resumeDailyClock();
       persistDaily("map-tap");
       const location = findMapTapLocation(challenge.mapTapTargetId);
       if (!location) {
@@ -707,6 +727,7 @@ export function createApp(options: AppOptions): App {
         dailyScore += points;
         dailyRounds.push({ categoryId: "map-tap", targetId: challenge.mapTapTargetId, points, hintsUsed: 0, wrongGuesses: 0, missed: false, distanceKm: mapTapResult.distanceKm });
         addDailyMark(points >= DAILY_POINTS_PER_ROUND ? "correct" : points > 0 ? "hint" : "miss");
+        answeredAt = Date.now();
         persistDaily("street-view");
       }
 
@@ -717,7 +738,7 @@ export function createApp(options: AppOptions): App {
             date: challenge.date,
             title: challenge.theme?.title ?? "Daily challenge",
             target: location,
-            progress: { round: Math.min(DAILY_COUNTRY_COUNT, dailyMarks.length + 1), total: DAILY_COUNTRY_COUNT },
+            progress: stageProgress(),
             onResult: recordResult,
             onComplete: (mapTapResult) => {
               recordResult(mapTapResult);
@@ -784,6 +805,9 @@ export function createApp(options: AppOptions): App {
           title: challenge.theme?.title ?? "Daily challenge",
           ...(challenge.promptSlots ? { promptSlots: challenge.promptSlots } : {}),
           ...(restoredPrompt ? { initialProgress: restoredPrompt } : {}),
+          ...(challenge.theme ? { focusCodes: challenge.theme.countryCodes } : {}),
+          // Reading about a finished round is free.
+          onPaused: (ms) => { dailyStartedAt += ms; },
           onProgress: (progress) => persistDaily("prompt", { ...progress, engine: engine.getState() }),
           onComplete: (dailyResult) => {
             dailyScore += dailyResult.score;
@@ -1310,6 +1334,10 @@ export function createApp(options: AppOptions): App {
       mount(createLandingScreen({ shell, storage: options.storage, countryIndex: options.countryIndex }));
       return;
     }
+    if (route.type === "games") {
+      mount(createGamesScreen({ shell, storage: options.storage, countryIndex: options.countryIndex }));
+      return;
+    }
     if (route.type === "solo-game") {
       runNavigation(startSolo(route.categoryIds, route.continueSaved ?? false, route.flagPool, route.run === "timed" ? "timed" : "practice"));
       return;
@@ -1326,7 +1354,8 @@ export function createApp(options: AppOptions): App {
       return;
     }
     if (route.type === "daily-challenge") {
-      runNavigation(startDailyChallenge());
+      runNavigation(startDailyChallenge(dailyStartsNow));
+      dailyStartsNow = false;
       return;
     }
     if (route.type === "daily-practice") {

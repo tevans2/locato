@@ -75,7 +75,7 @@ describe("Overland (single-run: every run counts)", () => {
     expect(ui.$(".shell-run-option")).toBeNull();
     expect(ui.$(".shell-run-best-value")?.textContent).toBe("312");
     expect(ui.$(".overland-progress-label")?.textContent).toBe(`Route 1 of ${OVERLAND_ATTEMPT_ROUTES}`);
-    expect(ui.all(".overland-end-name").map((item) => item.textContent)).toEqual([nameOf(first!.start), nameOf(first!.end)]);
+    expect(ui.$(".overland-route")?.textContent).toBe(`${nameOf(first!.start)} to ${nameOf(first!.end)}`);
     expect(ui.$(".overland-route-detail")?.textContent).toBe(`Name the countries in between. The shortest route crosses ${first!.minimum} countries.`);
     expect(ui.$(".overland-meter-label")?.textContent).toBe(`0 of ${first!.guessesAllowed}`);
     expect(ui.all(".world-map-country.is-ov-start, .world-map-country.is-ov-end")).toHaveLength(2);
@@ -95,7 +95,7 @@ describe("Overland (single-run: every run counts)", () => {
     expect(ui.all(".overland-guess")).toHaveLength(0);
 
     ui.guess(nameOf(onRoute).toLowerCase());
-    expect(ui.all(".overland-guess.is-route").map((row) => row.textContent)).toEqual([`1${nameOf(onRoute)}On route`]);
+    expect(ui.all(".overland-guess.is-route").map((row) => row.textContent)).toEqual([`${nameOf(onRoute)}On route`]);
     expect(ui.feedback()).toBe(`${nameOf(onRoute)}: On route.`);
     expect(ui.all(".world-map-country.is-ov-route")).toHaveLength(1);
     ui.guess(nameOf(onRoute));
@@ -171,7 +171,7 @@ describe("Overland (single-run: every run counts)", () => {
     const count = graph.countShortestRoutes(route.start, route.end);
     const mine = graph.shortestRoute(route.start, route.end)!;
     for (const code of mine.slice(1, -1)) ui.guess(nameOf(code));
-    expect(ui.all(".overland-chain-label")[0]?.textContent).toBe(`Your route · one of ${count} shortest`);
+    expect(ui.all(".overland-chain-label")[0]?.textContent).toBe(`Your route, one of ${count} shortest`);
     const toggle = ui.$<HTMLButtonElement>(".overland-all-toggle")!;
     const list = ui.$<HTMLElement>(".overland-all-routes")!;
     expect(toggle.textContent).toBe(`Show all ${count} shortest routes`);
@@ -300,24 +300,26 @@ describe("Overland in the daily challenge (round 8)", () => {
     const $ = <T extends HTMLElement = HTMLElement>(selector: string) => screen.element.querySelector<T>(selector)!;
     expect(screen.element.querySelector(".shell-focusbar")).not.toBeNull();
     expect(screen.element.querySelector(".shell-gamebar")).toBeNull();
-    expect($(".gb-daily-count").textContent).toBe("Round 8 of 10");
+    expect($(".daily-round-label").textContent).toBe("Round 8 of 10");
     expect($(".overland-progress").hidden).toBe(true);
-    expect($(".overland-eyebrow").textContent).toBe("Daily challenge · Overland");
+    expect($(".overland-eyebrow").textContent).toBe("Worth 10 points");
     for (const name of ["Italy", "Spain", "France", "Germany"]) {
       $<HTMLInputElement>("#overland-guess-input").value = name;
       $(".overland-guess-form").dispatchEvent(new Event("submit", { cancelable: true }));
     }
     expect(onResult).toHaveBeenCalledOnce();
     expect(onResult.mock.calls[0]![0]).toMatchObject({ status: "solved" });
-    expect($(".overland-outcome-points").textContent).toBe("+8 of 10");
-    expect($(".overland-next").textContent).toBe("Continue daily challenge");
+    expect($(".overland-outcome-points").textContent).toBe("+8 points");
+    // The bar keeps the points once the route is over.
+    expect($(".daily-score").textContent).toBe("8");
+    expect($(".overland-next").textContent).toBe("Next");
     $(".overland-next").click();
     expect(onComplete).toHaveBeenCalledOnce();
   });
 
   it("says Continue practice when replaying a missed round", () => {
     const screen = mountDaily({ practice: true, onComplete: vi.fn() });
-    expect(screen.element.querySelector(".overland-eyebrow")?.textContent).toBe("Daily practice · Overland");
+    expect(screen.element.querySelector(".overland-eyebrow")?.textContent).toBe("Practice, nothing is scored");
   });
 });
 
@@ -356,7 +358,7 @@ describe("Overland: today's route", () => {
     for (const code of path.slice(1)) again.guess(code);
     expect(again.$(".overland-outcome-title")?.textContent).toBe("Perfect route!");
     expect(again.$(".overland-next")).toBeNull();
-    expect(again.$(".overland-today-stats")?.textContent).toContain("Streak1 day");
+    expect(again.$(".today-stats")?.textContent).toContain("Streak1 day");
     expect(readOverlandDailyStats(localStorage, DATE)).toEqual({ streak: 1, bestStreak: 1, played: 1, solved: 1 });
     again.screen.destroy();
 

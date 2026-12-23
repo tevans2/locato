@@ -13,6 +13,8 @@ import { el } from "../dom/createElement";
 import { createRunList, formatKm, formatNumber, insertIntoResults, shareSquare, shellOrFallback } from "./practiceRun";
 import { createBestBar, createRankedResults, readSingleBest, submitRankedAttempt, type PostRankedAttempt } from "./rankedAttempt";
 import { shareLink } from "../../core/shareLink";
+import "../../styles/guess-card.css";
+import "../../styles/street.css";
 
 
 export interface GeoGuessrScreenOptions {
@@ -62,7 +64,7 @@ function icon(name: "back" | "pin" | "expand" | "collapse" | "reset" | "settings
 }
 
 function action(label: string, symbol: Parameters<typeof icon>[0], className = ""): HTMLButtonElement {
-  return el("button", { className: `geo-button ${className}`, attrs: { type: "button", "aria-label": label, title: label }, children: [icon(symbol)] });
+  return el("button", { className: `geo-button ${className}`.trim(), attrs: { type: "button", "aria-label": label, title: label }, children: [icon(symbol)] });
 }
 
 function isFiniteNumber(value: unknown): value is number { return typeof value === "number" && Number.isFinite(value); }
@@ -108,16 +110,20 @@ export function createGeoGuessrScreen(options: GeoGuessrScreenOptions, overrides
   let rankedLoaded = false;
 
   const panorama = options.ranked ? createPrivateStreetView(options.ranked, signal) : services.createPanorama(signal);
-  const roundLabel = el("strong", { text: "01", className: "geo-round-number" });
-  const scoreLabel = el("strong", { text: "0", className: "geo-total-score" });
-  const steps = el("ol", { className: "geo-round-steps", attrs: { "aria-label": "Round progress" }, children: Array.from({ length: GEOGUESSR_ROUND_LIMIT }, (_, i) => el("li", { text: String(i + 1), attrs: { "aria-label": `Round ${i + 1}` } })) });
-  const session = el("div", { className: "geo-session", children: [el("div", { className: "geo-round", children: [el("span", { className: "geo-label", text: "Round" }), roundLabel, el("span", { className: "geo-round-limit", text: "/ 05" })] }), steps, el("div", { className: "geo-score", children: [scoreLabel, el("span", { text: "pts", className: "geo-label" })] })] });
+  const roundLabel = el("strong", { text: "1", className: "stat-value geo-round-number" });
+  const scoreLabel = el("strong", { text: "0", className: "stat-value geo-total-score" });
+  const session = el("div", {
+    className: "stats-panel",
+    children: [
+      el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Round" }), roundLabel, el("span", { className: "stat-label", text: `of ${GEOGUESSR_ROUND_LIMIT}` })] }),
+      el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Score" }), scoreLabel] }),
+    ],
+  });
   const fullscreenEnabled = typeof document !== "undefined" && document.fullscreenEnabled === true;
-  const topbar = el("div", { className: "geo-topbar" });
 
   const pinStatus = el("span", { className: "geo-pin-status", text: "Place a pin" });
   const mapTitle = el("strong", { text: "Your guess" });
-  const submitButton = el("button", { className: "geo-button geo-lock", attrs: { type: "button", disabled: "true" }, children: [el("span", { text: "Place a pin to guess" }), icon("arrow")] });
+  const submitButton = el("button", { className: "primary-action geo-lock", attrs: { type: "button", disabled: "true" }, children: [el("span", { text: "Place a pin to guess" }), icon("arrow")] });
   const mapExpand = action("Expand guess map", "expand");
   const mapCollapse = action("Hide guess map", "close");
   const map = services.createMap({ signal, onGuessChange(point) {
@@ -128,47 +134,46 @@ export function createGeoGuessrScreen(options: GeoGuessrScreenOptions, overrides
     submitButton.querySelector("span")!.textContent = "Lock in guess";
   } });
   map.element.id = "geo-guess-map";
-  const mapHeader = el("div", { className: "geo-map-header", children: [icon("map"), el("div", { className: "geo-map-heading", children: [mapTitle, pinStatus] }), mapExpand, mapCollapse] });
+  const mapHeader = el("div", { className: "geo-map-header", children: [el("div", { className: "geo-map-heading", children: [mapTitle, pinStatus] }), mapExpand, mapCollapse] });
   const mapDock = el("aside", { className: "geo-map-panel", attrs: { "aria-label": "Guess map" }, children: [mapHeader, map.element, submitButton] });
   const mapReveal = action("Open guess map", "map", "geo-open-map");
-  mapReveal.append(el("span", { text: "Place your guess" }), el("kbd", { text: "M" }));
+  mapReveal.append(el("span", { text: "Open the map" }));
   mapReveal.setAttribute("aria-controls", "geo-guess-map");
   const resetButton = action("Return to starting point", "reset", "geo-reset");
   resetButton.append(el("span", { text: "Return to start" }));
-  const help = el("span", { className: "geo-explore-hint", text: "Explore the street. Find your location on the map." });
-  const bottomTools = el("div", { className: "geo-bottom-tools", children: [resetButton, help] });
+  const bottomTools = el("div", { className: "geo-bottom-tools", children: [resetButton] });
   const loadingText = el("p", { text: "Loading Street View…" });
   const errorTitle = el("h1", { text: "Loading your location", attrs: { tabindex: "-1" } });
-  const retryButton = el("button", { className: "geo-button geo-primary", text: "Try again", attrs: { type: "button", hidden: "true" } });
-  const exitButton = el("button", { className: "geo-button geo-secondary", text: "Try another game", attrs: { type: "button", hidden: "true" }, on: { click: () => shell.openGamePicker({ current: "geoguessr" }) } });
+  const retryButton = el("button", { className: "primary-action geo-primary", text: "Try again", attrs: { type: "button", hidden: "true" } });
+  const exitButton = el("button", { className: "secondary-action geo-secondary", text: "Try another game", attrs: { type: "button", hidden: "true" }, on: { click: () => shell.openGamePicker({ current: "geoguessr" }) } });
   const alternativeGames = el("div", {
     className: "geo-alt-games",
     attrs: { hidden: "true" },
     children: [
-      el("button", { className: "geo-button geo-primary", text: "Play MapTap", attrs: { type: "button" }, on: { click: () => shell.openGame("map-tap") } }),
-      el("button", { className: "geo-button geo-secondary", text: "Play Worldsplit", attrs: { type: "button" }, on: { click: () => shell.openGame("worldsplit") } }),
-      el("button", { className: "geo-button geo-secondary", text: "Try another game", attrs: { type: "button" }, on: { click: () => shell.openGamePicker({ current: "geoguessr" }) } }),
+      el("button", { className: "primary-action geo-primary", text: "Play MapTap", attrs: { type: "button" }, on: { click: () => shell.openGame("map-tap") } }),
+      el("button", { className: "secondary-action geo-secondary", text: "Play Worldsplit", attrs: { type: "button" }, on: { click: () => shell.openGame("worldsplit") } }),
+      el("button", { className: "secondary-action geo-secondary", text: "Try another game", attrs: { type: "button" }, on: { click: () => shell.openGamePicker({ current: "geoguessr" }) } }),
     ],
   });
-  const loadingPanel = el("section", { className: "geo-loading-panel", attrs: { role: "status" }, children: [el("div", { className: "geo-loading-icon", children: [icon("pin")] }), errorTitle, loadingText, el("div", { className: "geo-loading-actions", children: [retryButton, exitButton] }), alternativeGames] });
-  const resultPanel = el("section", { className: "geo-result-card", attrs: { hidden: "true", "aria-label": "Round result" } });
-  const mapLegend = el("div", { className: "geo-map-legend", children: [el("span", { className: "geo-legend-guess", text: "Your pin" }), el("span", { className: "geo-legend-target", text: "Actual location" })] });
-  const element = el("section", { className: "game-screen geoguessr-screen", attrs: { "data-phase": "loading" }, children: [panorama.element, el("div", { className: "geo-vignette", attrs: { "aria-hidden": "true" } }), loadingPanel, topbar, bottomTools, mapDock, mapReveal, resultPanel, mapLegend] });
+  const loadingPanel = el("section", { className: "geo-loading-panel", attrs: { role: "status" }, children: [errorTitle, loadingText, el("div", { className: "geo-loading-actions", children: [retryButton, exitButton] }), alternativeGames] });
+  const resultPanel = el("section", { className: "map-card geo-result-card", attrs: { hidden: "true", "data-map-card": "", "aria-label": "Round result" } });
+  const stage = el("div", { className: "geo-stage", attrs: { "data-map-stage": "" }, children: [panorama.element, bottomTools, mapDock, mapReveal, loadingPanel, resultPanel] });
+  const element = el("section", { className: "game-screen geoguessr-screen", attrs: { "data-phase": "loading" } });
   const toggleFullscreen = (): void => {
     const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-    void request.catch(() => { help.textContent = "Fullscreen is unavailable in this browser."; });
+    void request.catch(() => { /* Not every browser allows it; the game plays on as it is. */ });
   };
   const fullscreenItems = fullscreenEnabled ? [{ label: "Fullscreen", icon: "maximize" as const, onSelect: toggleFullscreen }] : [];
   const bar = createBestBar(element, shell, {
     gameMode: "geoguessr",
     storage: bestStorage,
+    stats: session,
     extraMenuItems: [
       ...fullscreenItems,
       { label: "Restart run", icon: "rotate-ccw", onSelect: () => { if (options.ranked || services.isConfigured()) void loadGame(); } },
     ],
   });
-  bar.element.classList.add("geo-gamebar");
-  topbar.append(bar.element, session);
+  element.append(bar.element, stage);
 
   const totalScore = () => results.reduce((sum, item) => sum + item.score, 0);
   const countryName = (location: GeoGuessrLocation) => options.countryIndex.byCode.get(location.countryCode)?.name ?? location.countryCode;
@@ -197,13 +202,8 @@ export function createGeoGuessrScreen(options: GeoGuessrScreenOptions, overrides
     if (next !== "collapsed") requestAnimationFrame(() => { if (!signal.aborted) map.resize(); });
   }
   function updateHud(): void {
-    roundLabel.textContent = String(roundIndex + 1).padStart(2, "0");
+    roundLabel.textContent = String(roundIndex + 1);
     scoreLabel.textContent = formatNumber(totalScore());
-    [...steps.children].forEach((step, i) => {
-      step.classList.toggle("is-done", i < results.length);
-      step.classList.toggle("is-current", i === roundIndex && status !== "complete");
-      if (i === roundIndex) step.setAttribute("aria-current", "step"); else step.removeAttribute("aria-current");
-    });
   }
   function showError(): void {
     setPhase("error");
@@ -239,7 +239,7 @@ export function createGeoGuessrScreen(options: GeoGuessrScreenOptions, overrides
   function revealResult(item: GeoGuessrGuessResult, index: number): void {
     mapTitle.textContent = `Round ${index + 1} · ${countryName(item.target)}`;
     pinStatus.textContent = `${formatDistance(item.distanceKm)} between your pin and the location`;
-    map.reveal(item.target, [{ ...item.guess, label: "Your pin", color: "#d8ec99" }]);
+    map.reveal(item.target, [{ ...item.guess, label: "Your pin", color: "#e2684a" }]);
     requestAnimationFrame(() => { if (!signal.aborted) map.resize(); });
   }
   function nextRound(): void {
@@ -265,12 +265,14 @@ export function createGeoGuessrScreen(options: GeoGuessrScreenOptions, overrides
     map.setAcceptingGuesses(false);
     updateHud();
     revealResult(result, roundIndex);
-    const heading = el("h2", { text: countryName(result.target), attrs: { tabindex: "-1" } });
-    const progress = el("div", { className: "geo-result-meter", children: [el("span", { attrs: { style: `width:${result.score / GEOGUESSR_MAX_ROUND_SCORE * 100}%` } })] });
-    const nextButton = el("button", { className: "geo-button geo-primary", attrs: { type: "button" }, children: [el("span", { text: roundIndex === GEOGUESSR_ROUND_LIMIT - 1 ? "See final score" : "Next round" }), icon("arrow")], on: { click: nextRound } });
-    resultPanel.replaceChildren(el("span", { className: "geo-label", text: `Round ${roundIndex + 1} result` }), el("img", { className: "geo-result-flag", attrs: { src: `/assets/flags/${result.target.countryCode.toLowerCase()}.svg`, alt: "", width: "44", height: "30" } }), heading,
-      el("div", { className: "geo-result-distance", children: [el("strong", { text: formatDistance(result.distanceKm) }), el("span", { text: "from the location" })] }),
-      el("div", { className: "geo-round-points", children: [el("strong", { text: `+${formatNumber(result.score)}` }), el("span", { text: `/ ${formatNumber(GEOGUESSR_MAX_ROUND_SCORE)} pts` })] }), progress, nextButton);
+    const heading = el("h1", { attrs: { tabindex: "-1" }, children: [el("img", { className: "small-flag", attrs: { src: `/assets/flags/${result.target.countryCode.toLowerCase()}.svg`, alt: "", width: "36", height: "24" } }), el("span", { text: countryName(result.target) })] });
+    const nextButton = el("button", { className: "primary-action next-action geo-primary", attrs: { type: "button" }, children: [el("span", { text: roundIndex === GEOGUESSR_ROUND_LIMIT - 1 ? "See final score" : "Next round" }), icon("arrow")], on: { click: nextRound } });
+    resultPanel.replaceChildren(
+      el("p", { className: "round-line", text: `+${formatNumber(result.score)} of ${formatNumber(GEOGUESSR_MAX_ROUND_SCORE)} points` }),
+      heading,
+      el("p", { className: "round-more geo-result-distance", text: `Your pin was ${formatDistance(result.distanceKm)} away.` }),
+      nextButton,
+    );
     heading.focus();
   }
   function showFinal(): void {

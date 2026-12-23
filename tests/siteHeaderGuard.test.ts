@@ -42,7 +42,7 @@ describe("SiteHeader leave guard", () => {
     other.element.querySelector<HTMLButtonElement>(".shell-brand")!.click();
     other.element.querySelector<HTMLAnchorElement>('.shell-tab[data-section="daily"]')!.click();
     await flush();
-    expect(leave.calls).toEqual(["home", "section:daily"]);
+    expect(leave.calls).toEqual(["home", "home"]);
   });
 
   it("navigates straight away without a pending question", () => {
@@ -51,7 +51,7 @@ describe("SiteHeader leave guard", () => {
     document.body.append(page.element);
     page.element.querySelector<HTMLAnchorElement>('.shell-nav-link[data-section="daily"]')!.click();
     expect(ctx.confirmLeave).not.toHaveBeenCalled();
-    expect(ctx.calls).toEqual(["section:daily"]);
+    expect(ctx.calls).toEqual(["home"]);
   });
 
   it("uses an explicit leaveGuard and runs onLeave once confirmed", async () => {

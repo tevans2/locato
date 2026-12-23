@@ -1,9 +1,5 @@
-// Single source of truth for player and role colors across solo MapTap, daily, and
-// multiplayer reveals. Keep in sync with the CSS custom properties in game.css.
-export const PLAYER_COLORS = ["#38bdf8", "#fb923c", "#a78bfa", "#34d399", "#f472b6", "#fbbf24", "#60a5fa", "#f87171"] as const;
-
-export const GUESS_COLOR = PLAYER_COLORS[0];
-export const TARGET_COLOR = "#fb7185";
+/** One colour per player, for their pin, their plane and their line on the scoreboard. */
+export const PLAYER_COLORS = ["#1f7a8c", "#e8643c", "#6a5fb4", "#d99a1c", "#3f9868", "#b3383f", "#27496d", "#8a6a3f"] as const;
 
 export function playerColor(index: number): string {
   return PLAYER_COLORS[index % PLAYER_COLORS.length]!;

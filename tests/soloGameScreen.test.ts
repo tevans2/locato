@@ -133,7 +133,7 @@ describe("SoloGameScreen practice vs timed", () => {
   it("lists passed countries on the results card, each linking to the Atlas", () => {
     const { root, shell, engine, answerCurrent } = setup();
     const skipped = engine.getState().currentCountryId!;
-    root.querySelector<HTMLButtonElement>(".solo-key-hint button[aria-label='Reveal this answer']")!.click();
+    root.querySelector<HTMLButtonElement>(".pass-action")!.click();
     answerCurrent();
     answerCurrent();
     const chip = root.querySelector<HTMLButtonElement>(".shell-results [data-country]");
@@ -180,6 +180,16 @@ describe("SoloGameScreen practice vs timed", () => {
     expect(onExit).toHaveBeenCalled();
   });
 
+  it("goes back to what a daily round is worth after an answer that earned the same number", () => {
+    const { root, answerCurrent } = setup({ dailyChallenge: { date: "2026-10-01", onComplete: vi.fn() } });
+    const line = () => root.querySelector(".round-line")!.textContent;
+    expect(line()).toBe("Worth 10 points");
+    answerCurrent();
+    expect(line()).toBe("Right first time, 10 points");
+    root.querySelector<HTMLButtonElement>("[data-next]")!.click();
+    expect(line()).toBe("Worth 10 points");
+  });
+
   it("records why daily points were lost, and retains the details when resumed", () => {
     const onProgress = vi.fn();
     const onComplete = vi.fn();
@@ -190,11 +200,14 @@ describe("SoloGameScreen practice vs timed", () => {
     ui.root.querySelector<HTMLButtonElement>(".hint-action")!.click();
     ui.answerCurrent();
     expect(ui.root.querySelector(".feedback")!.textContent).toContain("+5 points");
-    expect(ui.root.querySelector(".stats-panel")!.textContent).toContain("5/100");
+    expect(ui.root.querySelector(".daily-score")!.textContent).toContain("5");
     const initialProgress = onProgress.mock.calls.at(-1)![0];
     expect(initialProgress.rounds).toEqual([{ categoryId: "flags", countryCode: firstCode, points: 5, hintsUsed: 1, wrongGuesses: 1, missed: false }]);
     const resumed = setup({ engine: ui.engine, dailyChallenge: { date: "2026-10-01", onComplete, initialProgress } });
-    resumed.root.querySelector<HTMLButtonElement>(".mobile-pass-action")!.click();
+    resumed.root.querySelector<HTMLButtonElement>(".pass-action")!.click();
+    // The answer stays up until Next.
+    expect(onComplete).not.toHaveBeenCalled();
+    resumed.root.querySelector<HTMLButtonElement>("[data-next]")!.click();
     expect(onComplete).toHaveBeenCalledOnce();
     expect(onComplete.mock.calls[0]![0]).toMatchObject({ score: 5, hintsUsed: 1, marks: ["hint", "miss"] });
     expect(onComplete.mock.calls[0]![0].rounds).toHaveLength(2);

@@ -16,9 +16,11 @@ import {
 import { createRandomSeed, createSeededRandom } from "../../core/game/random";
 import { el } from "../dom/createElement";
 import { playCorrect, playVictory } from "../dom/sfx";
-import { createLessonTopBar } from "../components/academy/lessonChrome";
+import { createLessonTopBar, stat } from "../components/academy/lessonChrome";
+import { createMapHero, type MapHero } from "../components/mapHero";
+import { MAP_COLOURS } from "../map/palette";
+import type { WorldCanvas } from "../map/worldCanvas";
 import { createLessonMap, type LessonMap } from "../components/academy/lessonMap";
-import { confetti, icon } from "../components/academy/lessonMedia";
 import { createChoiceStep, type StepAnswer, type StepView } from "../components/academy/lessonSteps";
 import "../../styles/academy-lesson.css";
 
@@ -50,15 +52,15 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
   const length = options.length ?? PLACEMENT_LENGTH;
   const abort = new AbortController();
 
-  const root = el("section", { className: "lx placement-screen", attrs: { "data-shell": "focus", "data-phase": "intro", "aria-label": "Academy placement quiz" } });
+  const root = el("section", { className: "lx placement-screen", attrs: { "data-shell": "focus", "data-phase": "intro", "aria-label": "Find your level" } });
   const announcer = el("p", { className: "lx-sr-only", attrs: { "aria-live": "polite" } });
-  const top = createLessonTopBar({ title: "Placement", exitLabel: "Leave placement", onExit: () => options.onDone() });
+  const top = createLessonTopBar({ title: "Find your level", exitLabel: "Leave", onExit: () => options.onDone() });
   const stageInner = el("div", { className: "lx-stage-inner" });
   const stage = el("main", { className: "lx-stage", children: [stageInner] });
-  const footerInner = el("div", { className: "lx-footer-inner" });
-  const footer = el("footer", { className: "lx-footer", children: [footerInner] });
+  const footer = el("footer", { className: "lx-footer" });
 
   let map: LessonMap | null = null;
+  let page: MapHero | null = null;
   let state: PlacementState | null = null;
   let view: StepView | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -81,10 +83,19 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
 
   // ------------------------------------------------------------------------------------------
 
+  /** A card of words beside the world map, before the quiz and after it. */
+  function showPage(className: string, words: readonly HTMLElement[], show: (world: WorldCanvas) => void): void {
+    page?.destroy();
+    page = createMapHero({ label: "World map", className: `lx-page ${className}`, words, show });
+    stageInner.replaceChildren(page.element);
+    root.replaceChildren(top.element, stage, announcer);
+    page.element.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+  }
+
   function showIntro(): void {
     root.dataset.phase = "intro";
-    const start = el("button", { className: "lx-btn lx-btn-primary lx-placement-start", attrs: { type: "button" }, children: [document.createTextNode("Start placement"), icon("arrow")] });
-    const skip = el("button", { className: "lx-btn lx-btn-ghost lx-placement-skip", text: "Skip — I'm a beginner", attrs: { type: "button" } });
+    const start = el("button", { className: "lx-btn lx-btn-primary lx-placement-start", attrs: { type: "button" }, text: "Start" });
+    const skip = el("button", { className: "lx-btn lx-btn-ghost lx-placement-skip", text: "Start from the beginning", attrs: { type: "button" } });
     start.addEventListener("click", startQuiz);
     skip.addEventListener("click", () => {
       const time = now();
@@ -92,40 +103,27 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
       options.onDone();
     });
 
-    const card = el("section", {
-      className: "lx-intro",
-      children: [
-        el("div", { className: "lx-intro-art", attrs: { "aria-hidden": "true" }, children: [icon("compass")] }),
-        el("p", { className: "lx-kicker", children: [el("span", { className: "lx-kicker-skill", text: "Placement quiz" })] }),
-        el("h2", { className: "lx-intro-title", text: "Let's find your level", attrs: { tabindex: "-1" } }),
+    showPage(
+      "lx-intro",
+      [
+        el("h2", { className: "lx-intro-title", text: "Find your level", attrs: { tabindex: "-1" } }),
         el("p", {
           className: "lx-intro-body",
-          text: "A few quick questions on flags, outlines, capitals and the map. It adapts as you go, so you'll skip what you already know.",
-        }),
-        el("ul", {
-          className: "lx-intro-facts",
-          children: [
-            fact(`${length}`, "quick questions"),
-            fact("~2", "minutes"),
-            fact("0", "penalties for guessing"),
-          ],
+          text: `${length} quick questions on flags, shapes, capitals and the map, about two minutes. They get harder or easier as you go, and wrong answers cost nothing.`,
         }),
         el("div", { className: "lx-intro-actions", children: [start, skip] }),
       ],
-    });
-    stageInner.replaceChildren(card);
-    footerInner.replaceChildren();
-    root.replaceChildren(top.element, stage, announcer);
-    stage.classList.add("is-centered");
-    card.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+      (world) => world.whole({ now: true }),
+    );
   }
 
   function startQuiz(): void {
     map ??= createLessonMap(options.worldCountryFeatures, countryIndex);
     state = createPlacementState(countryIndex, random, length);
-    stage.classList.remove("is-centered");
+    page?.destroy();
+    page = null;
     top.element.querySelector(".lx-top-progress")?.replaceChildren(dots);
-    root.replaceChildren(top.element, stage, footer, announcer);
+    root.replaceChildren(top.element, stage, announcer);
     showQuestion();
   }
 
@@ -143,14 +141,13 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
     renderDots();
     const step = createChoiceStep(
       { code: question.code, skill: question.skill, options: question.options },
-      { countryIndex, map, random, onAnswer: (answer) => onAnswer(answer, question.code), skipLabel: "Not sure" },
+      { countryIndex, map, random, onAnswer: (answer) => onAnswer(answer, question.code), skipLabel: "Not sure", position: `${state.results.length + 1} of ${length}` },
     );
     view = step;
     step.element.classList.add("is-entering");
-    const counter = el("span", { className: "lx-kicker-meta", text: `${state.results.length + 1} of ${length}` });
-    step.element.querySelector(".lx-kicker")?.append(counter);
     stageInner.replaceChildren(step.element);
-    footerInner.replaceChildren(step.footer);
+    footer.replaceChildren(step.footer);
+    step.side.append(footer);
     stage.scrollTop = 0;
     step.mounted();
     step.focus();
@@ -196,7 +193,7 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
         el("button", {
           className: "lx-btn lx-btn-primary lx-result-start",
           attrs: { type: "button" },
-          children: [document.createTextNode(`Start ${group.title}`), icon("arrow")],
+          text: `Start with ${group.title}`,
           on: { click: () => options.onStartLesson(group.id) },
         }),
       );
@@ -204,34 +201,32 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
     actions.push(
       el("button", {
         className: `lx-btn ${group ? "lx-btn-ghost" : "lx-btn-primary"} lx-result-academy`,
-        text: "Go to Academy",
+        text: "Go to Learn",
         attrs: { type: "button" },
         on: { click: () => options.onDone(group?.id) },
       }),
     );
 
     const tierBlurb: Record<number, string> = {
-      0: "A clean slate — the best place to start. We'll introduce countries a few at a time.",
-      1: "You know the famous faces. Time to fill in the map around them.",
-      2: "You've clearly been around. We'll focus on the regions you're less sure of.",
-      3: "Impressive! You know your deep cuts. Lessons will sharpen the trickiest ones.",
+      0: "Lessons will introduce countries a few at a time.",
+      1: "You have the best-known countries. Next come the ones around them.",
+      2: "Lessons will focus on the regions you’re less sure of.",
+      3: "You know the hard ones too. Lessons will go over the few you missed.",
     };
 
-    const card = el("section", {
-      className: "lx-result",
-      children: [
-        ...(summary.estimatedTier > 0 ? [confetti(24, random)] : []),
-        el("div", { className: "lx-done-seal", attrs: { "aria-hidden": "true" }, children: [icon(summary.estimatedTier > 0 ? "spark" : "compass")] }),
-        el("p", { className: "lx-kicker", children: [el("span", { className: "lx-kicker-skill", text: "Your level" })] }),
+    const answered = new Map((state?.results ?? []).map((result) => [result.code, result.correct]));
+    showPage(
+      "lx-result",
+      [
         el("h2", { className: "lx-result-title", text: summary.label, attrs: { tabindex: "-1" } }),
         el("p", { className: "lx-result-body", text: tierBlurb[summary.estimatedTier] ?? "" }),
         el("div", {
           className: "lx-done-stats",
           children: [
-            resultStat(`${summary.correct}/${summary.total}`, "Answered right", "in the quiz"),
+            stat(`${summary.correct}/${summary.total}`, "right"),
             ...(summary.extrapolatedCount > 0
-              ? [resultStat(`~${summary.extrapolatedCount}`, "Likely familiar", "pre-filled from your level; reviews will check")]
-              : [resultStat(String(summary.testedCorrect), plural(summary.testedCorrect, "Country", "Countries") + " on your map", "from the quiz")]),
+              ? [stat(`~${summary.extrapolatedCount}`, "Likely familiar", "Reviews will check them")]
+              : [stat(String(summary.testedCorrect), `${summary.testedCorrect === 1 ? "country" : "countries"} on your map`)]),
           ],
         }),
         ...(group
@@ -239,7 +234,7 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
               el("div", {
                 className: "lx-result-start-card",
                 children: [
-                  el("span", { className: "lx-compare-label", text: "We'll start you at" }),
+                  el("span", { className: "lx-compare-label", text: "Start with" }),
                   el("strong", { text: group.title }),
                   el("span", { className: "lx-compare-sub", text: group.blurb }),
                 ],
@@ -248,13 +243,12 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
           : []),
         el("div", { className: "lx-done-actions", children: actions }),
       ],
-    });
-    stageInner.replaceChildren(card);
-    footerInner.replaceChildren();
-    root.replaceChildren(top.element, stage, announcer);
-    stage.classList.add("is-centered");
+      (world) => {
+        world.set({ fills: Object.fromEntries([...answered].map(([code, right]) => [code, right ? MAP_COLOURS.right : MAP_COLOURS.miss])) });
+        world.whole({ now: true });
+      },
+    );
     playVictory();
-    card.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
     const prefilled = summary.extrapolatedCount > 0 ? ` About ${summary.extrapolatedCount} more countries pre-filled as likely familiar.` : "";
     announce(`Placement complete. ${summary.label}. ${summary.correct} of ${summary.total} right.${prefilled}`);
   }
@@ -282,21 +276,7 @@ export function createPlacementScreen(options: PlacementScreenOptions): Screen {
       if (timer) clearTimeout(timer);
       view?.destroy();
       map?.destroy();
+      page?.destroy();
     },
   };
-}
-
-function fact(value: string, label: string): HTMLElement {
-  return el("li", { children: [el("strong", { text: value }), el("span", { text: label })] });
-}
-
-function plural(count: number, one: string, many: string): string {
-  return count === 1 ? one : many;
-}
-
-function resultStat(value: string, label: string, note: string): HTMLElement {
-  return el("div", {
-    className: "lx-stat",
-    children: [el("strong", { text: value }), el("span", { className: "lx-stat-label", text: label }), el("span", { className: "lx-stat-note", text: note })],
-  });
 }

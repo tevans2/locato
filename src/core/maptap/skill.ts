@@ -69,7 +69,7 @@ export function difficultyForSkill(level: MapTapSkillLevel, roundIndex: number):
 }
 
 export function describeMapTapSkill(level: MapTapSkillLevel): string {
-  if (level === "rookie") return "Warm-up — easy targets while you find your bearings.";
-  if (level === "explorer") return "Finding your range — targets are mixing up a notch.";
-  return "Seasoned explorer — expect trickier pins.";
+  if (level === "rookie") return "Easy ones first, while you find your bearings.";
+  if (level === "explorer") return "These get a little harder as you go.";
+  return "You're good at this, so expect tricky ones.";
 }

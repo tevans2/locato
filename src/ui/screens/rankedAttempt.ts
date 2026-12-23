@@ -67,6 +67,8 @@ export function readSingleBest(storage: Storage | null | undefined, mode: GameMo
 export interface BestBarOptions {
   readonly gameMode: GameModeId;
   readonly storage?: Storage | null;
+  /** The run's numbers, in the middle of the bar. */
+  readonly stats?: HTMLElement;
   readonly extraMenuItems?: readonly GameBarMenuItem[];
   readonly onHowToPlay?: () => void;
 }
@@ -88,6 +90,7 @@ export function createBestBar(root: HTMLElement, shell: ShellContext, options: B
     onBack: () => shell.goBack("play"),
     backLabel: "Back",
     best: best(),
+    ...(options.stats ? { stats: options.stats } : {}),
     ...(options.onHowToPlay ? { onHowToPlay: options.onHowToPlay } : {}),
     ...(options.extraMenuItems ? { extraMenuItems: options.extraMenuItems } : {}),
   });

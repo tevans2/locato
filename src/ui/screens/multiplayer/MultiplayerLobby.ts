@@ -71,9 +71,9 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
   // ---------- Header: the code and the link ----------
 
   const codeText = el("strong", { className: "mp-room-code", text: "·····" });
-  const copyButton = el("button", { className: "shell-btn mp-copy", attrs: { type: "button" }, children: [shellIcon("copy", 17, 2), el("span", { text: "Copy invite link" })] });
+  const copyButton = el("button", { className: "shell-btn shell-btn-quiet mp-copy", attrs: { type: "button" }, children: [el("span", { text: "Copy invite link" })] });
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const shareButton = el("button", { className: "shell-btn shell-btn-quiet mp-share", attrs: { type: "button", ...(canShare ? {} : { hidden: "" }) }, children: [shellIcon("share-2", 17, 2), el("span", { text: "Share" })] });
+  const shareButton = el("button", { className: "shell-btn shell-btn-quiet mp-share", attrs: { type: "button", ...(canShare ? {} : { hidden: "" }) }, children: [el("span", { text: "Share" })] });
   copyButton.addEventListener("click", () => {
     if (!room) return;
     const link = roomLink(room.roomCode);
@@ -96,14 +96,13 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
   }, { signal });
   shareButton.addEventListener("click", () => {
     if (!room) return;
-    void navigator.share({ title: "Play locato with me", text: `Join my locato room ${room.roomCode}`, url: roomLink(room.roomCode) }).catch(() => undefined);
+    void navigator.share({ title: "Play Locato with me", text: `Join my Locato room ${room.roomCode}`, url: roomLink(room.roomCode) }).catch(() => undefined);
   }, { signal });
 
   const header = el("header", {
     className: "mp-room-head",
     children: [
       el("div", { className: "mp-room-id", children: [el("span", { className: "mp-field-label", text: "Room code" }), codeText] }),
-      el("p", { className: "mp-room-hint", text: "Friends open the link (or type the code under Multiplayer) to join." }),
       el("div", { className: "mp-room-actions", children: [copyButton, shareButton] }),
     ],
   });
@@ -113,16 +112,16 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
   const playerCount = el("span", { className: "mp-count" });
   const playerList = el("ul", { className: "mp-players" });
   const inviteBody = el("div", { className: "mp-invites" });
-  const inviteBlock = el("div", { className: "mp-invite-block", attrs: { hidden: "" }, children: [el("h3", { className: "mp-subtitle", text: "Invite friends online" }), inviteBody] });
+  const inviteBlock = el("div", { className: "mp-invite-block", attrs: { hidden: "" }, children: [el("h3", { className: "mp-subtitle", text: "Friends online" }), inviteBody] });
   const playersCard = el("section", {
-    className: "mp-card mp-players-card",
+    className: "mp-players-card",
     attrs: { "aria-labelledby": "mp-players-title" },
     children: [el("header", { className: "mp-card-head", children: [el("h2", { className: "mp-card-title", text: "Players", attrs: { id: "mp-players-title" } }), playerCount] }), playerList, inviteBlock],
   });
 
   function renderPlayers(): void {
     if (!room) return;
-    playerCount.textContent = `${room.players.length} / 8`;
+    playerCount.textContent = `${room.players.length} of 8`;
     playerList.replaceChildren(
       ...room.players.map((player) => {
         const isYou = player.id === localPlayerId;
@@ -201,7 +200,7 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
     const button = el("button", {
       className: `mp-kind-pill is-${info.kind}`,
       attrs: { type: "button", role: "radio", "aria-checked": "false" },
-      children: [shellIcon(info.icon, 16, 2), el("span", { text: info.label })],
+      children: [el("span", { text: info.label })],
       on: { click: () => switchKind(info.kind) },
     });
     return { info, button };
@@ -221,7 +220,7 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
   const flagPoolField = el("label", {
     className: "mp-setting is-wide mp-switch",
     children: [
-      el("span", { className: "mp-switch-copy", children: [el("strong", { text: "Include territories" }), el("span", { className: "mp-muted mp-small", text: "Adds flags like Greenland, Puerto Rico and Hong Kong." })] }),
+      el("span", { className: "mp-switch-copy", children: [el("strong", { text: "Include territories" }), el("span", { className: "mp-muted mp-small", text: "Flags like Greenland, Puerto Rico and Hong Kong." })] }),
       territoriesSwitch,
       el("span", { className: "mp-switch-track", attrs: { "aria-hidden": "true" } }),
     ],
@@ -236,17 +235,16 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
     className: "mp-settings-editor",
     children: [kindGroup, el("div", { className: "mp-settings-grid", children: [quizModesField, flagPoolField, mapTapField, rounds.field, timer.field, flight.field] })],
   });
-  const summaryIcon = el("span", { className: "mp-kind-icon" });
   const summaryLabel = el("strong", { className: "mp-summary-label" });
   const summaryFacts = el("ul", { className: "mp-facts" });
   const summary = el("div", {
     className: "mp-settings-summary",
-    children: [el("div", { className: "mp-summary-head", children: [summaryIcon, summaryLabel] }), summaryFacts, el("p", { className: "mp-muted mp-small", text: "The host picks the game." })],
+    children: [summaryLabel, summaryFacts],
   });
   const settingsCard = el("section", {
-    className: "mp-card mp-settings-card",
+    className: "mp-settings-card",
     attrs: { "aria-labelledby": "mp-settings-title" },
-    children: [el("header", { className: "mp-card-head", children: [el("h2", { className: "mp-card-title", text: "Game", attrs: { id: "mp-settings-title" } })] }), editor, summary],
+    children: [el("h2", { className: "sr-only", text: "Game", attrs: { id: "mp-settings-title" } }), editor, summary],
   });
 
   function renderSettings(isHost: boolean): void {
@@ -255,7 +253,6 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
     editor.hidden = !isHost;
     summary.hidden = isHost;
     const info = roomKindInfo(kind);
-    summaryIcon.replaceChildren(shellIcon(info.icon, 20, 1.9));
     summaryLabel.textContent = info.label;
     summaryFacts.replaceChildren(...describeRoom(room).map((fact) => el("li", { text: fact })));
     if (!isHost) return;
@@ -285,9 +282,9 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
 
   // ---------- The one button ----------
 
-  const startButton = el("button", { className: "shell-btn mp-start-game", attrs: { type: "button" }, children: [shellIcon("play", 18, 2.2), el("span", { text: "Start game" })] });
+  const startButton = el("button", { className: "shell-btn next-action mp-start-game", attrs: { type: "button" }, children: [el("span", { text: "Start the game" }), shellIcon("arrow-right", 20, 2)] });
   const startNote = el("p", { className: "mp-start-note" });
-  const waiting = el("p", { className: "mp-waiting", children: [el("span", { className: "mp-live-dot", attrs: { "aria-hidden": "true" } }), el("span")] });
+  const waiting = el("p", { className: "mp-waiting", children: [el("span")] });
   const leaveButton = el("button", { className: "shell-btn shell-btn-quiet mp-leave", text: "Leave room", attrs: { type: "button" } });
   startButton.addEventListener("click", () => options.send({ type: "START_GAME" }), { signal });
   leaveButton.addEventListener("click", () => options.onLeave(), { signal });
@@ -299,14 +296,14 @@ export function createMultiplayerLobby(options: MultiplayerLobbyOptions): Multip
     startButton.hidden = !isHost;
     startNote.hidden = !isHost;
     waiting.hidden = isHost;
-    startNote.textContent = others === 0 ? "You can start on your own, or wait for friends to join." : `${others + 1} players in. Anyone who joins later watches, then plays the next game.`;
+    startNote.textContent = others === 0 ? "Start on your own, or wait for friends to join." : `${others + 1} players are in. Anyone who joins later watches, then plays the next game.`;
     const host = room.players.find((player) => player.id === room!.hostPlayerId);
-    waiting.lastElementChild!.textContent = `Waiting for ${host?.name ?? "the host"} to start the game…`;
+    waiting.lastElementChild!.textContent = `Waiting for ${host?.name ?? "the host"} to start the game.`;
   }
 
   const element = el("div", {
     className: "mp-lobby",
-    children: [header, el("div", { className: "mp-lobby-grid", children: [playersCard, settingsCard] }), actionBar],
+    children: [el("div", { className: "mp-lobby-room", children: [header, playersCard] }), el("div", { className: "mp-lobby-side", children: [settingsCard, actionBar] })],
   });
 
   return {
