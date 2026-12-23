@@ -21,10 +21,7 @@ export function createDailyIntroScreen(options: {
   const theme = challenge.theme;
   const hero = createMapHero({
     label: theme ? `Map of today's part of the world, ${theme.title}` : "World map",
-    show: (map) => {
-      map.set({ seas: true });
-      showCountries(map, theme?.countryCodes ?? [], true);
-    },
+    show: (map) => showCountries(map, theme?.countryCodes ?? [], true),
     words: [
       el("p", { className: "hero-when", text: formatDailyDate(challenge.date) }),
       el("h1", { className: "daily-theme-title", text: theme?.title ?? "Today's world tour" }),

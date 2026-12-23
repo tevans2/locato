@@ -24,6 +24,8 @@ void main() {
 const COLUMNS = 48;
 const ROWS = 10;
 const PRINT_WIDTH = 720;
+/** The same crisp edge as the site's plates, so a white flag stands out on a pale page. */
+const HEM = 9;
 const UNIFORMS = ["R", "V", "T", "P"] as const;
 
 interface Loom {
@@ -103,6 +105,9 @@ export function createFlagShelf(host: HTMLElement, canvas: HTMLCanvasElement): F
     const texture = gl.createTexture();
     const upload = (): void => {
       if (gone) return;
+      pen.strokeStyle = "#0d2b33";
+      pen.lineWidth = HEM * 2;
+      pen.strokeRect(0, 0, paper.width, paper.height);
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paper);

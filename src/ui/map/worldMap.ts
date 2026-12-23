@@ -5,7 +5,7 @@ import type { LngLat } from "./projection";
 
 export interface WorldMapOptions {
   readonly label: string;
-  /** A map that is played on: the pointer is a crosshair. */
+  /** A map that is played on: the pointer is a plain cross. */
   readonly aim?: boolean;
   /** A picture of the map: it doesn't move, though countries on it can still be picked. */
   readonly still?: boolean;
@@ -33,6 +33,8 @@ export interface WorldMap {
 const ZOOM_IN = "M10 4v12M4 10h12";
 const ZOOM_OUT = "M4 10h12";
 const WHOLE = "M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4";
+/** Quick enough to follow the fingers, slow enough to round off the wheel's steps. */
+const WHEEL_PACE = 26;
 /** Further than this and a press is a drag, not a pick. */
 const DRAG_PIXELS = 5;
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70] };
@@ -124,7 +126,7 @@ export function createWorldMap(options: WorldMapOptions): WorldMap {
     if (down.size === 2) {
       const [a, b] = [...down.values()] as [readonly [number, number], readonly [number, number]];
       const apart = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (pinch) map.zoom(apart / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, false);
+      if (pinch) map.zoom(apart / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Infinity);
       pinch = apart;
       map.pan(dx / 2, dy / 2);
       return;
@@ -154,7 +156,7 @@ export function createWorldMap(options: WorldMapOptions): WorldMap {
     if (still) return;
     event.preventDefault();
     const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 40 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? event.deltaY * 400 : event.deltaY;
-    map.zoom(Math.exp(-Math.max(-300, Math.min(300, pixels)) * (event.ctrlKey ? 0.012 : 0.0022)), ...spot(event), Math.abs(pixels) > 40);
+    map.zoom(Math.exp(-Math.max(-300, Math.min(300, pixels)) * (event.ctrlKey ? 0.012 : 0.0022)), ...spot(event), WHEEL_PACE);
   }, { signal, passive: false });
   canvas.addEventListener("keydown", (event) => {
     if (still || event.metaKey || event.altKey) return;

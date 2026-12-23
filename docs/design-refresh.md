@@ -14,8 +14,9 @@ plain panels with a crisp outline, no decoration. The daily challenge is one cli
 `src/ui/map/` draws every map in the app on a canvas, from `public/assets/world-atlas.json`
 (built from the existing country shapes by `scripts/build-world-atlas.mjs`).
 
-- `worldCanvas.ts` draws countries, sea names, pins, tags, lines and the crosshair, and moves the view
-  (`fit`, `whole`). `worldMap.ts` adds dragging, zooming, picking and the zoom buttons.
+- `worldCanvas.ts` draws countries, pins, tags and lines, and moves the view (`fit`, `whole`). Seas have no
+  names. Every zoom goes through one spring there, so big and small turns of the wheel move alike and the
+  place under the pointer stays put (`tests/mapZoom.test.ts`). `worldMap.ts` adds dragging, zooming, picking and the zoom buttons.
 - `renderWorldMap.ts`, `PinMap.ts`, `OverlandMap.ts` and the lesson maps are thin layers over it. They
   keep an invisible SVG of the countries for keyboard use, screen readers and tests.
 - `components/mapHero.ts` is the card of words over a still map used on the front page, results and lessons.
@@ -29,7 +30,7 @@ plain panels with a crisp outline, no decoration. The daily challenge is one cli
 
 - Clue games put the clue on the left and the answer on the right (`.play-layout`).
 - Map games fill the screen with the map, with the question in a card at the bottom left
-  (`.is-on-map`), a crosshair pointer and the zoom buttons at the bottom right.
+  (`.is-on-map`), the plain `crosshair` cursor and the zoom buttons at the bottom right.
 - On phones both become clue or map above, answer below, and the page never scrolls sideways.
 - The daily stops after every round to show the answer; that time isn't counted. Practice moves on by
   itself after a right answer and stops after a pass. Timed runs never stop.
@@ -41,6 +42,7 @@ plain panels with a crisp outline, no decoration. The daily challenge is one cli
 - Sizes: 14 16 18 22 28 34 44. Space: 4 8 12 16 24 32 48 64 96. Corners: 8, or 5 inside a panel.
 - Tokens are in `src/styles/tokens.css`, light and dark. The admin page keeps its own
   (`admin-tokens.css`).
+- Every page has the same pale background, the games page too; its white flags have the panels' ink edge.
 - Panels have a thin outline (`--edge-line`) when they sit on a map, and none on a plain page.
 - Not used: uppercase labels, eyebrows, emoji as icons, gradients, blurs, badges, coloured side bars.
 - Movement is short (`--fast`, `--mid`) and always with `--ease`; `prefers-reduced-motion` turns it off.

@@ -3,7 +3,6 @@ import { currentTheme } from "../theme";
 /** The map's own colours, once per theme. Land stays light in both, so answers read the same. */
 export interface MapPalette {
   readonly water: string;
-  readonly seaName: string;
   readonly land: string;
   /** Land that isn't one of the 196. */
   readonly otherLand: string;
@@ -13,8 +12,8 @@ export interface MapPalette {
   readonly held: string;
 }
 
-const LIGHT: MapPalette = { water: "#b5dcea", seaName: "#3b7a94", land: "#fbf8f0", otherLand: "#f1eee4", border: "#cbc3b1", dot: "#a0967f", held: "#ebe1c8" };
-const DARK: MapPalette = { water: "#1f4a59", seaName: "#8fc0d0", land: "#d9d5c8", otherLand: "#c6c2b5", border: "#a39c8b", dot: "#8d8470", held: "#efe9d6" };
+const LIGHT: MapPalette = { water: "#b5dcea", land: "#fbf8f0", otherLand: "#f1eee4", border: "#cbc3b1", dot: "#a0967f", held: "#ebe1c8" };
+const DARK: MapPalette = { water: "#1f4a59", land: "#d9d5c8", otherLand: "#c6c2b5", border: "#a39c8b", dot: "#8d8470", held: "#efe9d6" };
 
 export function mapPalette(): MapPalette {
   return currentTheme() === "dark" ? DARK : LIGHT;
