@@ -8,12 +8,12 @@ afterEach(() => {
   Reflect.deleteProperty(window, "google");
   document.body.replaceChildren(); vi.unstubAllEnvs(); vi.restoreAllMocks();
 });
-function google() {
+function google(fitBounds = vi.fn()) {
   const create = vi.fn();
   const listener = vi.fn();
   const remove = vi.fn();
   const maps = {
-    Map: class { constructor() { create(); } addListener = listener.mockReturnValue({ remove }); setCenter() {} setZoom() {} fitBounds() {} },
+    Map: class { constructor() { create(); } addListener = listener.mockReturnValue({ remove }); setCenter() {} setZoom() {} fitBounds = fitBounds; },
     LatLngBounds: class { extend() { return this; } }, Polyline: class { setMap() {} },
     event: { trigger: vi.fn() },
     importLibrary: vi.fn(async () => ({ AdvancedMarkerElement: class { map: unknown; constructor(options: { map: unknown }) { this.map = options.map; } } })),
@@ -49,6 +49,23 @@ describe("GeoGuessr guess map", () => {
     map.element.querySelector<HTMLButtonElement>("button")!.click();
     await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
     expect(map.element.querySelector<HTMLElement>('[role="status"]')?.hidden).toBe(true);
+  });
+  it("frames the result clear of the card on the left, but not of one below the map", async () => {
+    const fitBounds = vi.fn();
+    const { create } = google(fitBounds);
+    const { map } = await setup();
+    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+    const stage = document.createElement("div"); stage.dataset.mapStage = "";
+    const card = document.createElement("section"); card.dataset.mapCard = "";
+    stage.append(map.element, card); document.body.append(stage);
+    const box = (left: number, width: number) => () => ({ left, width, right: left + width }) as DOMRect;
+    map.element.getBoundingClientRect = box(0, 1200);
+    card.getBoundingClientRect = box(48, 380);
+    map.reveal({ lat: 0, lng: -78 }, [{ lat: 20, lng: -5, label: "Your pin" }]);
+    expect(fitBounds.mock.lastCall![1]).toEqual({ top: 64, right: 64, bottom: 64, left: 492 });
+    card.getBoundingClientRect = box(0, 1200);
+    map.reveal({ lat: 0, lng: -78 }, [{ lat: 20, lng: -5, label: "Your pin" }]);
+    expect(fitBounds.mock.lastCall![1]).toEqual({ top: 64, right: 64, bottom: 64, left: 64 });
   });
   it("ignores clicks after submission and removes its listener on exit", async () => {
     const { create, listener, remove } = google();
