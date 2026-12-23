@@ -86,6 +86,8 @@ describe("Street View Country frame loading", () => {
       expect(shownLocations.has(activeLocation)).toBe(false);
       shownLocations.add(activeLocation);
       expect(getComputedStyle(active).position).toBe("absolute");
+      // Google names the place along the top of its frame, so that strip stays above the picture.
+      expect(getComputedStyle(active).top).toMatch(/^(-160px|calc\(-1 \* (160px|var\(--google-label\))\))$/);
       expect(getComputedStyle(active).opacity).not.toBe("0");
       expect(active.hidden).toBe(false);
       expect(input.disabled).toBe(false);

@@ -19,7 +19,7 @@ interface GoogleMapsListener {
 
 interface GoogleMapInstance {
   addListener(eventName: "click", handler: (event: GoogleMapMouseEvent) => void): GoogleMapsListener;
-  fitBounds(bounds: GoogleLatLngBounds, padding?: number): void;
+  fitBounds(bounds: GoogleLatLngBounds, padding?: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number }): void;
   setCenter(center: LngLatPoint): void;
   setZoom(zoom: number): void;
 }
@@ -188,6 +188,15 @@ export function createGeoGuessMap(options: GeoGuessMapOptions): GeoGuessMap {
     return new AdvancedMarkerElement({ map, position: point, title: label, content: markerElement(className, label, color) });
   }
 
+  /** How much of the map's left side the result card hides, so neither pin ends up under it. */
+  function coveredLeft(): number {
+    const card = element.closest("[data-map-stage]")?.querySelector<HTMLElement>("[data-map-card]:not([hidden])");
+    if (!card) return 0;
+    const [mapBox, cardBox] = [element.getBoundingClientRect(), card.getBoundingClientRect()];
+    // A card as wide as the map sits below it (phones), not on it.
+    return cardBox.width < mapBox.width * 0.7 ? Math.max(0, cardBox.right - mapBox.left) : 0;
+  }
+
   function applyReveal(target: LngLatPoint, guesses: readonly GeoGuessMapMarker[]): void {
     if (!map || !maps) return;
     clearMarkersAndLines();
@@ -225,7 +234,7 @@ export function createGeoGuessMap(options: GeoGuessMapOptions): GeoGuessMap {
       return;
     }
 
-    map.fitBounds(bounds, 64);
+    map.fitBounds(bounds, { top: 64, right: 64, bottom: 64, left: 64 + coveredLeft() });
   }
 
   function loadMap(): void {

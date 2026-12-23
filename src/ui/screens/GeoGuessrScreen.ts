@@ -264,7 +264,6 @@ export function createGeoGuessrScreen(options: GeoGuessrScreenOptions, overrides
     setMapSize("expanded");
     map.setAcceptingGuesses(false);
     updateHud();
-    revealResult(result, roundIndex);
     const heading = el("h1", { attrs: { tabindex: "-1" }, children: [el("img", { className: "small-flag", attrs: { src: `/assets/flags/${result.target.countryCode.toLowerCase()}.svg`, alt: "", width: "36", height: "24" } }), el("span", { text: countryName(result.target) })] });
     const nextButton = el("button", { className: "primary-action next-action geo-primary", attrs: { type: "button" }, children: [el("span", { text: roundIndex === GEOGUESSR_ROUND_LIMIT - 1 ? "See final score" : "Next round" }), icon("arrow")], on: { click: nextRound } });
     resultPanel.replaceChildren(
@@ -273,6 +272,8 @@ export function createGeoGuessrScreen(options: GeoGuessrScreenOptions, overrides
       el("p", { className: "round-more geo-result-distance", text: `Your pin was ${formatDistance(result.distanceKm)} away.` }),
       nextButton,
     );
+    // After the card is filled in, so the map can keep both pins clear of it.
+    revealResult(result, roundIndex);
     heading.focus();
   }
   function showFinal(): void {

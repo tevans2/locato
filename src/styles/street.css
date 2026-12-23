@@ -1,6 +1,9 @@
 /* Street View: guessing the country (picture left, answer right) and GeoGuessr (all picture). */
 .streetview-stage { position: relative; overflow: hidden; border-radius: var(--r); background: var(--sea); }
 .streetview-stage :is(.streetview-frame, .private-street-view) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* Google's frame names the place along its top edge, which gives the answer away. Keep that strip out of sight. */
+.streetview-stage { --google-label: 160px; }
+.streetview-stage .streetview-frame { top: calc(-1 * var(--google-label)); height: calc(100% + var(--google-label)); }
 .streetview-frame.is-buffer { visibility: hidden; }
 .streetview-loader { position: absolute; inset: 0; display: grid; place-items: center; background: var(--sea); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .streetview-loader.is-active { opacity: 1; }
@@ -25,7 +28,7 @@
 /* ---- GeoGuessr ----------------------------------------------------------------------------- */
 .geo-stage { position: relative; overflow: hidden; background: var(--sea); }
 .geo-panorama { position: absolute; inset: 0; }
-.geo-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; height: 44px; font-weight: 500; transition: background var(--fast); }
+.geo-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; height: 44px; padding: 0; background: none; color: var(--ink); font-weight: 500; transition: background var(--fast); }
 .geo-button:hover:not(:disabled) { background: var(--tint); }
 .geo-bottom-tools { position: absolute; z-index: 2; left: var(--edge); bottom: 40px; }
 :is(.geo-reset, .geo-open-map) { padding: 0 16px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
