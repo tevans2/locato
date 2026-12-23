@@ -13,6 +13,7 @@ import { recordWorldAchievements, type Achievement } from "../../storage/achieve
 import type { Screen } from "../../app/router";
 import type { AuthControls } from "../components/AuthPanel";
 import { el } from "../dom/createElement";
+import { nameInSentence } from "../components/roundAbout";
 import { createAtlasView, setAtlasOpen, updateAtlasView } from "../dom/renderAtlas";
 import { createFeedbackView, hideFeedback, showFeedback } from "../dom/renderFeedback";
 import type { GlobeMapView } from "../dom/renderGlobeMap";
@@ -77,7 +78,6 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
   let showMissingCountries = false;
   let targetCountryId: CountryId | null = null;
   let lastFocusedSpotTargetId: CountryId | null = null;
-  let spotFocusTimeoutId: number | null = null;
   let puzzleContinent: Continent = CONTINENTS.find((continent) => continent.toLowerCase() === options.puzzleContinent?.trim().toLowerCase()) ?? "Africa";
   let puzzlePlacedCount = 0;
   let puzzleTotalCount = countryIndex.countries.filter((country) => country.continent === puzzleContinent).length;
@@ -100,9 +100,8 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
   // Run audit (src/core/runAudit): when each country was found and how it was typed, plus the
   // server's ticket for the run, so a posted time can be checked. Name all countries only.
   const audited = !options.ranked && isAuditedMode(playMode);
-  let rankedRequesting = false;
-  let rankedRequests = 0;
-  let spotTransition = false;
+  /** What the player did on a new target before the server had checked the last one. */
+  let waitingMove: (() => void) | null = null;
   let recorder: RunRecorder | null = null;
   let auditTicket: Promise<string | null> | null = null;
   let auditEnded = false;
@@ -159,7 +158,7 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
   function chooseNextTargetCountryId(): CountryId | null {
     if (options.ranked) {
       if (playMode !== "click-country") return null;
-      const name = options.ranked.state.question?.text.replace(/^Click /, "").replace(/\.$/, "");
+      const name = options.ranked.asked?.text.replace(/^Click /, "").replace(/\.$/, "");
       return countryIndex.countries.find((c) => c.name === name && !guessedCountryIds.has(c.id))?.id ?? null;
     }
     const remainingCountries = countryIndex.countries.filter((country) => !guessedCountryIds.has(country.id));
@@ -177,19 +176,12 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     targetCountryId = chooseNextTargetCountryId();
   }
 
-  function clearSpotFocusTimeout(): void {
-    if (spotFocusTimeoutId !== null) {
-      window.clearTimeout(spotFocusTimeoutId);
-      spotFocusTimeoutId = null;
-    }
-  }
-
   function focusSpotTargetIfNeeded(force = false): void {
     if (playMode !== "spot-country" || roundEnded() || targetCountryId === null) return;
     if (!force && lastFocusedSpotTargetId === targetCountryId) return;
 
     lastFocusedSpotTargetId = targetCountryId;
-    map.focusCountry(targetCountryId);
+    map.focusCountry(targetCountryId, { quick: true });
   }
 
   function getTargetCountry(): Country | null {
@@ -240,15 +232,16 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
       targetCountryId: playMode === "spot-country" && !roundEnded() ? targetCountryId : null,
       clickableCountryIds: runGivenUp ? activeSet : playMode === "click-country" ? null : new Set<CountryId>(),
       showMissingCountryIds: visibleMissingCountryIds,
-      ...(options.ranked && playMode === "spot-country" && !spotTransition && !roundEnded() ? { targetPaths: options.ranked.state.question?.paths ?? [] } : {}),
+      ...(options.ranked && playMode === "spot-country" && !roundEnded() ? { targetPaths: options.ranked.asked?.paths ?? [] } : {}),
     });
   }
 
   function renderTimer(): void {
     if (!timed) return;
     clockValue.textContent = formatElapsedTime(options.ranked?.elapsedMs() ?? playTimer.currentElapsedMs());
-    timerLast.textContent = formatStoredTime(playTimer.readLast());
-    timerBest.textContent = formatStoredTime(playTimer.readBest());
+    const best = playTimer.readBest();
+    bestStat.hidden = best === null;
+    bestTime.textContent = formatStoredTime(best);
   }
 
   async function finishTimerRun(finalTimeMs: number): Promise<TimedPostOutcome> {
@@ -270,13 +263,23 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     return { isNewLocalBest, ...posting };
   }
 
-  function questionText(): string {
-    if (playMode === "puzzle") return `Put ${puzzleContinent} back together`;
-    if (playMode === "name-all") return nameAllContinent ? `Name every country in ${nameAllContinent}` : "Name every country";
-    if (runGivenUp) return "Round ended";
-    if (roundEnded()) return "Complete";
-    if (playMode === "spot-country") return "Which country is this?";
-    return `Find ${getTargetCountry()?.name ?? "the country"}`;
+  /** The question. The continent is beside it when it can be changed, so there it is only spoken. */
+  function renderQuestion(): void {
+    const target = getTargetCountry();
+    if (playMode === "puzzle") panelHeading.textContent = timed ? `Put ${puzzleContinent} back together` : "Put it back together";
+    else if (runGivenUp) panelHeading.textContent = "Round over";
+    else if (complete()) panelHeading.textContent = "Every country found";
+    else if (playMode === "name-all") panelHeading.replaceChildren(document.createTextNode("Name every country"), ...(nameAllContinent ? [el("span", { ...(timed ? {} : { className: "sr-only" }), text: ` in ${nameAllContinent}` })] : []));
+    else panelHeading.textContent = playMode === "spot-country" ? "Which country is this?" : `Find ${target ? nameInSentence(target) : "the country"}`;
+  }
+
+  /** The line under the question until there is a guess to talk about. */
+  function noteText(): string {
+    if (playMode === "puzzle") return "Drag each piece to its place.";
+    if (roundEnded()) return "";
+    if (timed && progressOfRun() === 0) return "The clock starts on your first guess.";
+    if (playMode === "click-country") return "Click it on the map.";
+    return playMode === "spot-country" ? "The one in yellow." : "In any order.";
   }
 
   function render(): void {
@@ -286,7 +289,7 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     const targetActive = (playMode === "click-country" || playMode === "spot-country") && !finished;
     setWorldMapTargetCountry(map, playMode === "spot-country" && targetCountryId !== null && targetActive ? targetCountryId : null);
     if (options.ranked && playMode === "spot-country") {
-      const question = spotTransition ? null : options.ranked.state.question;
+      const question = options.ranked.asked;
       map.showAnonymousTarget(question?.id ?? null, question?.paths ?? []);
     }
     updateAtlasView(atlas, countryIndex.countries, guessedCountryIds);
@@ -297,32 +300,20 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     map.element.hidden = puzzleModeActive || globeActive;
     globe.element.hidden = puzzleModeActive || !globeActive;
     puzzle.element.hidden = !puzzleModeActive;
-    panelHeading.textContent = questionText();
-    const total = puzzleModeActive ? puzzleTotalCount : runCountries().length;
-    const found = puzzleModeActive ? puzzlePlacedCount : guessedCountryIds.size;
-    roundLine.textContent = playMode === "name-all" || puzzleModeActive || finished ? `${found} of ${total}${puzzleModeActive ? " placed" : ""}` : `${found + 1} of ${total}`;
-    const typingModeActive = namingModeActive || spotCountryModeActive;
-    form.hidden = !typingModeActive;
-    input.disabled = finished || !typingModeActive;
-    submitButton.disabled = finished || !typingModeActive;
+    renderQuestion();
+    note.textContent = noteText();
+    const typing = (namingModeActive || spotCountryModeActive) && !finished;
+    form.hidden = !typing;
+    input.disabled = !typing;
+    submitButton.disabled = !typing;
     foundLabel.textContent = puzzleModeActive ? "Placed" : "Found";
     foundCount.textContent = String(puzzleModeActive ? puzzlePlacedCount : guessedCountryIds.size);
     remainingCount.textContent = String(puzzleModeActive ? Math.max(0, puzzleTotalCount - puzzlePlacedCount) : Math.max(0, runCountries().length - guessedCountryIds.size));
-    nameAllPrompt.hidden = !namingModeActive || (timed && !nameAllContinent);
-    puzzlePrompt.hidden = !puzzleModeActive;
-    clickPrompt.hidden = playMode !== "click-country" || finished;
-    // Seeing what is left would answer the question in every mode but naming them all.
-    showMissingButton.hidden = puzzleModeActive;
-    mapSurfaceButton.hidden = puzzleModeActive;
-    mapSurfaceButton.textContent = mapSurface === "flat" ? "3D globe" : "Flat map";
-    mapSurfaceButton.setAttribute("aria-pressed", String(mapSurface === "globe"));
-    giveUpButton.hidden = !namingModeActive;
-    giveUpButton.disabled = !namingModeActive || finished;
-    checkPuzzleButton.hidden = !puzzleModeActive;
-    checkPuzzleButton.disabled = !puzzleModeActive || !finished;
+    if (scopeSelect) scopeSelect.hidden = namingModeActive && finished;
+    // Nothing to give up on until something is found.
+    giveUpButton.hidden = !namingModeActive || finished || guessedCountryIds.size === 0;
+    checkPuzzleButton.hidden = !puzzleModeActive || !finished;
     checkPuzzleButton.textContent = puzzleAccuracyPercent === null ? "Check accuracy" : `Accuracy ${puzzleAccuracyPercent}%`;
-    showMissingButton.textContent = showMissingCountries ? "Hide missing" : "Show missing";
-    showMissingButton.setAttribute("aria-pressed", String(showMissingCountries));
     setWorldMapMissingCountries(map, new Set(showMissingCountries && !puzzleModeActive ? runCountries().filter((country) => !guessedCountryIds.has(country.id)).map((country) => country.id) : []));
     map.element.classList.toggle("is-click-country-mode", (playMode === "click-country" && !finished) || runGivenUp);
     globe.element.classList.toggle("is-click-country-mode", (playMode === "click-country" && !finished) || runGivenUp);
@@ -340,9 +331,8 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     if (captureReview && !runGivenUp) captureReviewForCurrentRun();
     recordCurrentRun(false); // record the run being abandoned before clearing it
     resetAuditedRun();
-    clearSpotFocusTimeout();
     lastFocusedSpotTargetId = null;
-    spotTransition = false;
+    waitingMove = null;
     setAtlasOpen(atlas, false);
     guessedCountryIds.clear();
     runGivenUp = false;
@@ -369,7 +359,7 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     }
     playTimer.reset();
     render();
-    showFeedback(feedback, feedbackMessage, "neutral");
+    if (feedbackMessage) showFeedback(feedback, feedbackMessage, "neutral");
     if ((playMode === "name-all" || playMode === "spot-country") && shouldAutoFocusTextInput()) input.focus();
   }
 
@@ -426,49 +416,17 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     noteAuditedFind(country);
     guessedCountryIds.add(country.id);
     clearWrongPicks();
-    map.showCountryLabel(country.id);
     recordWorldProgress(false);
 
-    if (playMode === "spot-country") {
-      if (options.ranked) spotTransition = true;
-      targetCountryId = null;
-      lastFocusedSpotTargetId = null;
-      render();
-      input.value = "";
-
-      if (complete()) {
-        if (options.ranked && options.ranked.state.status !== "complete") showFeedback(feedback, `${country.name} found.`, "good");
-        if (!options.ranked || options.ranked.state.status === "complete") finishWorldRun();
-        return;
-      }
-
-      showFeedback(feedback, `${country.name} found.`, "good");
-      clearSpotFocusTimeout();
-      const showNextSpotTarget = () => {
-        if (options.ranked && rankedRequesting) { spotFocusTimeoutId = window.setTimeout(showNextSpotTarget, 16); return; }
-        spotFocusTimeoutId = null;
-        spotTransition = false;
-        map.showCountryLabel(null);
-        setNextTargetCountry();
-        render();
-      };
-      spotFocusTimeoutId = window.setTimeout(showNextSpotTarget, 520);
-      return;
-    }
-
-    if (playMode === "click-country" && !complete()) setNextTargetCountry();
+    // The next one is asked straight away: the map is already turning green behind it.
+    if (playMode === "spot-country") targetCountryId = null;
+    if ((playMode === "click-country" || playMode === "spot-country") && !complete()) setNextTargetCountry();
     render();
     input.value = "";
 
     if (complete()) {
       if (options.ranked && options.ranked.state.status !== "complete") showFeedback(feedback, `${country.name} found.`, "good");
       if (!options.ranked || options.ranked.state.status === "complete") finishWorldRun();
-      return;
-    }
-
-    if (playMode === "click-country") {
-      const nextCountry = getTargetCountry();
-      showFeedback(feedback, `${country.name} found.${nextCountry ? ` Next: ${nextCountry.name}.` : ""}`, "good");
       return;
     }
 
@@ -482,58 +440,82 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     const targetCountry = getTargetCountry();
     if (!targetCountry) return;
 
-    const country = showMiss
-      ? submitCountryGuess(countryIndex, input.value, guessedCountryIds)
-      : detectCountryGuess(countryIndex, input.value, guessedCountryIds);
+    const country = guessedCountry(showMiss);
+    if (country?.id === targetCountry.id) recordGuess(country);
+    else showSpotMiss(country, showMiss);
+  }
 
-    if (country?.id === targetCountry.id) {
-      recordGuess(country);
-      return;
-    }
+  function guessedCountry(manual: boolean): Country | null {
+    return (manual ? submitCountryGuess : detectCountryGuess)(countryIndex, input.value, guessedCountryIds);
+  }
 
-    if (country && country.id !== targetCountry.id) {
-      runWrongGuesses += 1;
-      showFeedback(feedback, `That's ${country.name}, not the highlighted country.`, "bad");
-      if (showMiss && shouldAutoFocusTextInput()) input.select();
-      return;
-    }
-
-    if (showMiss && input.value.trim()) {
-      runWrongGuesses += 1;
-      showFeedback(feedback, "Not quite. Name the highlighted country.", "neutral");
-      if (shouldAutoFocusTextInput()) input.select();
-    }
+  function showSpotMiss(country: Country | null, manual: boolean): void {
+    if (country) showFeedback(feedback, `That's ${country.name}, not the highlighted country.`, "bad");
+    else if (manual && input.value.trim()) showFeedback(feedback, "Not quite. Name the highlighted country.", "neutral");
+    else return;
+    runWrongGuesses += 1;
+    if (manual && shouldAutoFocusTextInput()) input.select();
   }
 
   function requestRankedAnswer(manual: boolean): void {
+    const ranked = options.ranked!;
     const value = input.value.trim();
     if (!value) return;
-    const prediction = rankedGuessCountry(countryIndex, options.ranked!.state.question, playMode, value, !manual, guessedCountryIds);
+    const isSpot = playMode === "spot-country";
+    if (isSpot && ranked.isLeaving) { waitingMove = () => requestRankedAnswer(manual); return; }
+    const prediction = rankedGuessCountry(countryIndex, ranked.state.question, playMode, value, !manual, guessedCountryIds);
     if (!manual && !prediction) return;
-    options.ranked!.noteGuess(); playTimer.startIfNeeded();
-    const action = { type: "answer" as const, answer: value, auto: !manual };
-    void rankedMove(action, prediction);
+    ranked.noteGuess(); playTimer.startIfNeeded();
+    if (isSpot && !prediction) showSpotMiss(guessedCountry(true), true);
+    void rankedMove({ type: "answer", answer: value, auto: !manual }, prediction);
   }
 
+  /** Shows what a move did at once, then has the server check it. */
   async function rankedMove(action: Omit<RankedAction, "runId" | "questionId">, prediction: Country | null = null): Promise<void> {
-    if (!options.ranked || (rankedRequesting && playMode !== "name-all") || roundEnded()) return;
-    rankedRequests++; rankedRequesting = true;
-    const questionId = options.ranked.state.question?.id;
-    if (prediction) recordGuess(prediction);
+    const ranked = options.ranked;
+    if (!ranked || roundEnded()) return;
+    const asksOneByOne = playMode !== "name-all";
+    const { question, index: before } = ranked.state;
+    if (prediction) {
+      if (asksOneByOne) ranked.leaveQuestion();
+      recordGuess(prediction);
+    }
+    const takeBack = (message: string): void => {
+      if (prediction) {
+        if (asksOneByOne) ranked.returnToQuestion();
+        guessedCountryIds.delete(prediction.id);
+        waitingMove = null;
+      }
+      render();
+      showFeedback(feedback, message, "bad");
+    };
+    const confirm = (country: Country | null): void => {
+      if (country && !guessedCountryIds.has(country.id)) recordGuess(country);
+      else render();
+      if (complete() && ranked.state.status === "complete" && lastResults === null) finishWorldRun();
+    };
     try {
-      const state = await options.ranked.move(action);
+      const state = await ranked.move(action);
       if (controller.signal.aborted) return;
       const detail = state.result;
-      if (detail && (playMode === "name-all" || detail.questionId === questionId) && detail.kind === "correct" && detail.countryCode) {
-        const country = countryIndex.byCode.get(detail.countryCode);
-        if (country && !guessedCountryIds.has(country.id)) recordGuess(country);
-        else render();
-        if (complete() && state.status === "complete" && lastResults === null) finishWorldRun();
-      } else if (prediction) {
-        guessedCountryIds.delete(prediction.id); render(); showFeedback(feedback, "Could not verify that country. Please enter it again.", "bad");
-      } else if (!action.auto) { runWrongGuesses++; showFeedback(feedback, state.feedback ?? "Try again.", "bad"); if (shouldAutoFocusTextInput()) input.select(); }
-    } catch (error) { if (!controller.signal.aborted) { if (prediction) guessedCountryIds.delete(prediction.id); render(); showFeedback(feedback, (error as Error).message, "bad"); } }
-    finally { rankedRequests--; rankedRequesting = rankedRequests > 0; }
+      if (detail && (!asksOneByOne || detail.questionId === question?.id) && detail.kind === "correct" && detail.countryCode) confirm(countryIndex.byCode.get(detail.countryCode) ?? null);
+      else if (prediction) takeBack("Could not verify that country. Please enter it again.");
+      // The other modes have already said what was wrong.
+      else if (!asksOneByOne && !action.auto) { runWrongGuesses++; showFeedback(feedback, state.feedback ?? "Try again.", "bad"); if (shouldAutoFocusTextInput()) input.select(); }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      // The move may have counted with only its reply lost, so ask before taking anything back.
+      await ranked.catchUp();
+      if (controller.signal.aborted) return;
+      const counted = prediction && (asksOneByOne ? ranked.state.index > before : ranked.state.found?.includes(prediction.code));
+      if (counted) confirm(prediction);
+      else takeBack((error as Error).message);
+    }
+    if (waitingMove && !ranked.isLeaving) {
+      const move = waitingMove;
+      waitingMove = null;
+      move();
+    }
   }
 
   function checkInput(showMiss = false): void {
@@ -571,33 +553,26 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     }
 
     if (playMode !== "click-country" || roundEnded()) return;
-    if (options.ranked) {
-      const country = countryIndex.byId[countryId];
-      if (country) {
-        options.ranked.noteGuess(); playTimer.startIfNeeded();
-        void rankedMove({ type: "place", countryCode: country.code }, country.id === targetCountryId ? country : null);
-      }
-      return;
-    }
+    if (options.ranked?.isLeaving) { waitingMove = () => handleCountryClick(countryId); return; }
 
     const clickedCountry = countryIndex.byId[countryId];
     const targetCountry = getTargetCountry();
     if (!clickedCountry || !targetCountry) return;
 
     if (guessedCountryIds.has(countryId)) {
-      showFeedback(feedback, `${clickedCountry.name} is already found. Find ${targetCountry.name}.`, "neutral");
+      showFeedback(feedback, `You’ve already found ${nameInSentence(clickedCountry)}.`, "neutral");
       return;
     }
 
-    if (countryId !== targetCountry.id) {
+    const isRight = countryId === targetCountry.id;
+    if (options.ranked) { options.ranked.noteGuess(); playTimer.startIfNeeded(); }
+    if (!isRight) {
       runWrongGuesses += 1;
       map.pathByCountryId.get(countryId)?.classList.add("is-wrong");
-      map.showCountryLabel(countryId);
-      showFeedback(feedback, `Not ${clickedCountry.name}. Find ${targetCountry.name}.`, "bad");
-      return;
+      showFeedback(feedback, `That’s ${nameInSentence(clickedCountry)}.`, "bad");
     }
-
-    recordGuess(clickedCountry);
+    if (options.ranked) void rankedMove({ type: "place", countryCode: clickedCountry.code }, isRight ? clickedCountry : null);
+    else if (isRight) recordGuess(clickedCountry);
   }
 
   /** Ending or wiping a run with countries already found asks first (docs/navigation.md: never lose progress silently). */
@@ -621,7 +596,7 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     input.value = "";
     activeReviewCountryId = null;
     render();
-    showFeedback(feedback, `Round ended. Click any red country to see its name.`, "neutral");
+    showFeedback(feedback, `Click any red country to see its name.`, "neutral");
     presentResults({ outcome: "given-up", finalTimeMs });
   }
 
@@ -776,68 +751,40 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     attrs: { id: "guess-input", name: "guess", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", inputmode: "text", enterkeyhint: "done", placeholder: "Type a country" },
   });
   const submitButton = el("button", { className: "primary-action guess-submit-action", text: "Guess", attrs: { type: "submit" } });
-  const resetButton = el("button", { className: "ghost-action", text: "Restart", attrs: { type: "button" } });
-  if (timed) resetButton.textContent = "Restart run";
   // Timed runs: the live clock sits in the GameBar pill.
   const clockValue = el("span", { className: "game-run-clock-value", text: formatElapsedTime(0), attrs: { "aria-label": "Elapsed time" } });
   const resultsHost = el("div", { className: "game-results-host", attrs: { hidden: "" } });
-  const showResultsButton = el("button", { className: "primary-action game-show-results", text: "See results", attrs: { type: "button", hidden: "" } });
+  const showResultsButton = el("button", { className: "primary-action next-action game-show-results", text: "See results", attrs: { type: "button", hidden: "" } });
   const foundLabel = el("span", { className: "stat-label", text: "Found" });
   const foundCount = el("strong", { className: "stat-value", text: "0" });
   const remainingCount = el("strong", { className: "stat-value", text: String(countryIndex.countries.length) });
-  const timerLast = el("strong", { className: "stat-value", text: "—" });
-  const timerBest = el("strong", { className: "stat-value", text: "—" });
+  const bestTime = el("strong", { className: "stat-value", text: "—" });
+  const bestStat = el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Best" }), bestTime] });
+  bestStat.hidden = true;
   const panelHeading = el("h1", { text: "Name every country" });
-  const roundLine = el("p", { className: "round-line" });
-  const clickPrompt = el("p", { className: "round-more", text: "Click it on the map." });
-  const puzzleContinentSelect = el("select", {
-    className: "puzzle-continent-select",
-    attrs: { id: "puzzle-continent", name: "puzzleContinent", "aria-label": "Puzzle continent" },
-    children: CONTINENTS.map((continent) => el("option", { text: continent, attrs: { value: continent } })),
-  });
-  puzzleContinentSelect.value = puzzleContinent;
-  const puzzlePrompt = el("div", {
-    className: "scope-prompt puzzle-prompt",
+  const note = el("p", { className: "round-more card-note" });
+  /** Which countries to play, beside the question. A timed run is locked to the continent its board is for. */
+  const scopeSelect = timed || (playMode !== "puzzle" && playMode !== "name-all") ? null : el("select", {
+    className: "scope-select",
+    attrs: playMode === "puzzle"
+      ? { id: "puzzle-continent", name: "puzzleContinent", "aria-label": "Puzzle continent" }
+      : { id: "name-all-continent", name: "nameAllContinent", "aria-label": "Countries to name" },
     children: [
-      // A timed puzzle is locked to the continent its board is for.
-      ...(timed
-        ? [el("strong", { className: "puzzle-continent-locked", text: puzzleContinent })]
-        : [el("label", { className: "sr-only", text: "Puzzle continent", attrs: { for: "puzzle-continent" } }), puzzleContinentSelect]),
-      el("p", { className: "round-more", text: "Drag each piece to where it belongs. Nothing snaps into place." }),
+      ...(playMode === "puzzle" ? [] : [el("option", { text: "World", attrs: { value: "" } })]),
+      ...CONTINENTS.map((continent) => el("option", { text: continent, attrs: { value: continent } })),
     ],
   });
-  const nameAllContinentSelect = el("select", {
-    className: "puzzle-continent-select",
-    attrs: { id: "name-all-continent", name: "nameAllContinent", "aria-label": "Countries to name" },
-    children: [el("option", { text: "Whole world", attrs: { value: "" } }), ...CONTINENTS.map((continent) => el("option", { text: continent, attrs: { value: continent } }))],
-  });
-  const nameAllPrompt = el("div", {
-    className: "scope-prompt name-all-prompt",
-    // A timed run is locked to the continent its board is for.
-    children: timed
-      ? [el("strong", { className: "puzzle-continent-locked", text: nameAllContinent ?? "World" })]
-      : [el("label", { className: "sr-only", text: "Countries to name", attrs: { for: "name-all-continent" } }), nameAllContinentSelect],
-  });
+  if (scopeSelect) scopeSelect.value = playMode === "puzzle" ? puzzleContinent : nameAllContinent ?? "";
   const statsPanel = el("div", {
     className: "stats-panel country-guess-stats country-guess-score",
     children: [
       el("div", { className: "stat-card", children: [foundLabel, foundCount] }),
       el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Remaining" }), remainingCount] }),
+      bestStat,
     ],
   });
-  const timerPanel = timed
-    ? el("div", {
-        className: "stats-panel solo-timer-stats",
-        children: [
-          el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Previous" }), timerLast] }),
-          el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Best" }), timerBest] }),
-        ],
-      })
-    : null;
-  const showMissingButton = el("button", { className: "secondary-action", text: "Show missing", attrs: { type: "button", "aria-pressed": "false" } });
-  const mapSurfaceButton = el("button", { className: "ghost-action", text: "3D globe", attrs: { type: "button", "aria-pressed": "false" } });
-  const giveUpButton = el("button", { className: "ghost-action is-danger", text: "Give up", attrs: { type: "button" } });
-  const checkPuzzleButton = el("button", { className: "primary-action puzzle-check-button", text: "Check accuracy", attrs: { type: "button" } });
+  const giveUpButton = el("button", { className: "ghost-action", text: "Give up", attrs: { type: "button" } });
+  const checkPuzzleButton = el("button", { className: "primary-action next-action puzzle-check-button", text: "Check accuracy", attrs: { type: "button" } });
   playTimer = createPlayTimer({
     storage: options.storage,
     keys: timerKeysForMode(playMode, "countries", nameAllContinent ?? undefined),
@@ -887,95 +834,87 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     },
     { signal: controller.signal },
   );
-  showMissingButton.addEventListener(
-    "click",
-    () => {
-      dismissKeyboardIfTouchInput(input);
-      showMissingCountries = !showMissingCountries;
-      render();
-    },
-    { signal: controller.signal },
-  );
-  mapSurfaceButton.addEventListener(
-    "click",
-    async () => {
-      dismissKeyboardIfTouchInput(input);
-      if (!globeView && mapSurface === "flat") {
-        mapSurfaceButton.disabled = true;
-        mapSurfaceButton.textContent = "Preparing globe…";
-        try {
-          const { createGlobeMapView } = await import("../dom/renderGlobeMap");
-          if (controller.signal.aborted) return;
-          globeView = createGlobeMapView(options.worldCountryFeatures, countryIndex, { onCountryClick: handleCountryClick });
-          globeHost.append(globeView.element);
-        } catch {
-          if (!controller.signal.aborted) showFeedback(feedback, "The 3D globe is unavailable on this device. You can keep playing on the flat map.", "neutral");
-          return;
-        } finally {
-          if (!controller.signal.aborted) {
-            mapSurfaceButton.disabled = false;
-            mapSurfaceButton.textContent = "3D globe";
-          }
-        }
+  function toggleMissing(): void {
+    dismissKeyboardIfTouchInput(input);
+    showMissingCountries = !showMissingCountries;
+    render();
+  }
+
+  let globeLoading = false;
+  async function toggleGlobe(): Promise<void> {
+    if (globeLoading) return;
+    dismissKeyboardIfTouchInput(input);
+    if (!globeView) {
+      globeLoading = true;
+      showFeedback(feedback, "Getting the globe ready…", "neutral");
+      try {
+        const { createGlobeMapView } = await import("../dom/renderGlobeMap");
+        if (controller.signal.aborted) return;
+        globeView = createGlobeMapView(options.worldCountryFeatures, countryIndex, { onCountryClick: handleCountryClick });
+        globeHost.append(globeView.element);
+        hideFeedback(feedback);
+      } catch {
+        if (!controller.signal.aborted) showFeedback(feedback, "The 3D globe is unavailable on this device. You can keep playing on the flat map.", "neutral");
+        return;
+      } finally {
+        globeLoading = false;
       }
-      mapSurface = mapSurface === "flat" ? "globe" : "flat";
-      map.showCountryLabel(null);
-      globe.showCountryLabel(null);
-      render();
-    },
-    { signal: controller.signal },
-  );
+    }
+    mapSurface = mapSurface === "flat" ? "globe" : "flat";
+    map.showCountryLabel(null);
+    globe.showCountryLabel(null);
+    render();
+  }
+
+  async function restart(): Promise<void> {
+    if (!(await confirmLosingProgress("Restart this run?", "You'll start again from zero, and the countries you've found so far are cleared.", "Restart"))) return;
+    dismissKeyboardIfTouchInput(input);
+    resetGame(
+      timed
+        ? `Timer reset. Start with your first ${options.ranked ? "guess" : "correct move"}.`
+        : playMode === "click-country"
+          ? "Fresh click challenge ready."
+          : playMode === "spot-country"
+            ? "Fresh spot challenge ready."
+            : playMode === "puzzle"
+              ? `Fresh ${puzzleContinent} puzzle ready.`
+              : freshRunMessage(),
+    );
+  }
+
   giveUpButton.addEventListener("click", () => void giveUpNameAllRun(), { signal: controller.signal });
   checkPuzzleButton.addEventListener("click", handlePuzzleCheck, { signal: controller.signal });
 
-  puzzleContinentSelect.addEventListener(
+  function changePuzzle(continent: Continent): void {
+    recordCurrentRun(false); // abandoning the current continent's puzzle
+    puzzleContinent = continent;
+    puzzle.setContinent(puzzleContinent);
+    handlePuzzleProgress(puzzle.getState());
+    playTimer.reset();
+    currentRunRecorded = false; // a fresh puzzle run starts
+    render();
+    puzzleAccuracyPercent = null;
+    puzzleChecked = false;
+    hideFeedback(feedback);
+  }
+
+  function changeCountriesToName(continent: Continent | null): void {
+    recordCurrentRun(false); // abandoning the current scope's run before its total changes
+    nameAllContinent = continent;
+    resetGame("", false);
+    hideFeedback(feedback);
+  }
+
+  scopeSelect?.addEventListener(
     "change",
     () => {
-      recordCurrentRun(false); // abandoning the current continent's puzzle
-      const nextContinent = CONTINENTS.find((continent) => continent === puzzleContinentSelect.value) ?? "Africa";
-      puzzleContinent = nextContinent;
-      puzzle.setContinent(puzzleContinent);
-      handlePuzzleProgress(puzzle.getState());
-      playTimer.reset();
-      currentRunRecorded = false; // a fresh puzzle run starts
-      render();
-      puzzleAccuracyPercent = null;
-      puzzleChecked = false;
-      showFeedback(feedback, `${puzzleContinent} puzzle loaded. Place every country cutout, then check your accuracy.`, "neutral");
-    },
-    { signal: controller.signal },
-  );
-  nameAllContinentSelect.value = nameAllContinent ?? "";
-  nameAllContinentSelect.addEventListener(
-    "change",
-    () => {
-      recordCurrentRun(false); // abandoning the current scope's run before its total changes
-      nameAllContinent = CONTINENTS.find((continent) => continent === nameAllContinentSelect.value) ?? null;
-      resetGame(nameAllContinent ? `Name every country in ${nameAllContinent}.` : "Fresh world map ready.", false);
-    },
-    { signal: controller.signal },
-  );
-  resetButton.addEventListener(
-    "click",
-    async () => {
-      if (!(await confirmLosingProgress("Restart this run?", "You'll start again from zero, and the countries you've found so far are cleared.", "Restart"))) return;
-      dismissKeyboardIfTouchInput(input);
-      resetGame(
-        timed
-          ? `Timer reset. Start with your first ${options.ranked ? "guess" : "correct move"}.`
-          : playMode === "click-country"
-            ? "Fresh click challenge ready."
-            : playMode === "spot-country"
-              ? "Fresh spot challenge ready."
-              : playMode === "puzzle"
-                ? `Fresh ${puzzleContinent} puzzle ready.`
-                : freshRunMessage(),
-      );
+      const continent = CONTINENTS.find((item) => item === scopeSelect.value) ?? null;
+      if (playMode === "puzzle") changePuzzle(continent ?? "Africa");
+      else changeCountriesToName(continent);
     },
     { signal: controller.signal },
   );
   showResultsButton.addEventListener("click", reopenResults, { signal: controller.signal });
-  atlas.openButton.addEventListener("click", () => setAtlasOpen(atlas, true), { signal: controller.signal });
   atlas.closeButton.addEventListener("click", () => setAtlasOpen(atlas, false), { signal: controller.signal });
   atlas.overlay.addEventListener("click", () => setAtlasOpen(atlas, false), { signal: controller.signal });
 
@@ -990,7 +929,14 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
         onBack: () => shell.goBack(timed ? () => shell.openLeaderboards(playMode, boardVariant() || undefined) : "play"),
         backLabel: timed ? "Back to leaderboards" : "Back",
         onHowToPlay: () => showFeedback(feedback, getGameModeOption(playMode).description, "neutral"),
-        extraMenuItems: [{ label: timed ? "Restart run" : "Start a fresh run", icon: "rotate-ccw", onSelect: () => resetButton.click() }],
+        extraMenuItems: [
+          { label: timed ? "Restart run" : "Start a fresh run", icon: "rotate-ccw", onSelect: () => void restart() },
+          { label: "Progress", icon: "check", onSelect: () => setAtlasOpen(atlas, true) },
+          ...(playMode === "puzzle" ? [] : [
+            { label: () => (showMissingCountries ? "Hide missing countries" : "Show missing countries"), icon: "eye" as const, hidden: roundEnded, onSelect: toggleMissing },
+            { label: () => (mapSurface === "flat" ? "3D globe" : "Flat map"), icon: "globe" as const, onSelect: () => void toggleGlobe() },
+          ]),
+        ],
         leaveGuard: () => (timed && !roundEnded() && progressOfRun() > 0 ? "This timed run is still going — it won't be posted." : null),
         timedVariant: () => boardVariant() || undefined,
       })
@@ -1012,27 +958,23 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
             className: "answer-panel country-guess-panel",
             attrs: { "data-map-card": "" },
             children: [
-              el("div", { className: "panel-top", children: [roundLine, el("div", { className: "panel-title", children: [panelHeading] })] }),
-              nameAllPrompt,
-              puzzlePrompt,
-              form,
+              el("div", { className: "panel-top", children: [el("div", { className: "panel-title", children: [panelHeading, ...(scopeSelect ? [scopeSelect] : [])] })] }),
               el("div", {
                 className: "panel-rest",
                 children: [
+                  note,
                   feedback.element,
-                  clickPrompt,
-                  ...(playMode === "puzzle" ? [puzzle.tray] : []),
+                  ...(playMode === "name-all" ? [el("div", { className: "round-tools", children: [giveUpButton] })] : []),
+                  ...(playMode === "puzzle" ? [puzzle.tray, checkPuzzleButton] : []),
                   showResultsButton,
-                  checkPuzzleButton,
-                  // Map tools first; run-level actions (Progress, Restart, Give up) are quiet links below them.
-                  ...(playMode === "puzzle" ? [] : [el("div", { className: "round-tools", children: [showMissingButton, mapSurfaceButton] })]),
-                  el("div", { className: "run-tools", children: [...(timerPanel ? [timerPanel] : []), atlas.element, resetButton, giveUpButton] }),
                 ],
               }),
+              form,
             ],
           }),
         ],
       }),
+      atlas.element,
     ],
   });
 
@@ -1040,8 +982,7 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
   markShellScreen(element, "game");
   render();
 
-  if (timed) showFeedback(feedback, "The clock starts on your first guess.", "neutral");
-  else hideFeedback(feedback);
+  hideFeedback(feedback);
   bindKeyboardAwareInput(element, input, controller.signal);
   if ((playMode === "name-all" || playMode === "spot-country") && shouldAutoFocusTextInput()) queueMicrotask(() => input.focus());
 
@@ -1050,7 +991,6 @@ export function createCountryGuessingScreen(options: CountryGuessingScreenOption
     destroy: () => {
       recordCurrentRun(false); // leaving the screen ends the run; record progress so it isn't lost
       playTimer.destroy();
-      clearSpotFocusTimeout();
       map.destroy();
       globe.destroy();
       puzzle.destroy();

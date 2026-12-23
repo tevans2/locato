@@ -59,7 +59,6 @@
 .geo-result-card { z-index: 5; bottom: 40px; max-height: calc(100% - 64px); }
 .geo-result-card h1 { display: flex; align-items: center; gap: 12px; }
 .geo-result-card h1:focus { outline: none; }
-.geo-result-card .next-action { margin-top: 20px; }
 .geo-result-card .shell-results { width: auto; padding: 0; border-radius: 0; box-shadow: none; }
 
 @media (max-width: 799px), (max-width: 999px) and (orientation: portrait) {
@@ -73,5 +72,5 @@
   .geoguessr-screen:is([data-phase="result"], [data-phase="complete"]) .geo-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
   .geoguessr-screen:is([data-phase="result"], [data-phase="complete"]) .geo-map-panel { position: relative; grid-row: 1; }
   .geoguessr-screen:is([data-phase="result"], [data-phase="complete"]) .geo-panorama { display: none; }
-  .geo-result-card { bottom: 0; grid-row: 2; }
+  .geo-result-card { bottom: 0; grid-row: 2; max-height: 56dvh; }
 }

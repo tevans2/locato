@@ -10,7 +10,10 @@ import { SITE_SECTIONS, type RunType, type ShellContext } from "./types";
 import "../../styles/shell.css";
 
 export interface GameBarMenuItem {
-  readonly label: string;
+  /** A function when the words follow the game ("Show missing" / "Hide missing"); read as the menu opens. */
+  readonly label: string | (() => string);
+  /** Leaves the row out while it has nothing to do; read as the menu opens. */
+  readonly hidden?: () => boolean;
   readonly icon?: ShellIconName;
   readonly onSelect: () => void;
 }
@@ -183,7 +186,9 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
 
   const topRows: HTMLButtonElement[] = [];
   if (options.onHowToPlay) topRows.push(menuRow("How to play", "help", options.onHowToPlay));
-  for (const item of options.extraMenuItems ?? []) topRows.push(menuRow(item.label, item.icon ?? "arrow-right", item.onSelect));
+  const wordsOf = (item: GameBarMenuItem): string => (typeof item.label === "function" ? item.label() : item.label);
+  const extraRows = (options.extraMenuItems ?? []).map((item) => ({ item, row: menuRow(wordsOf(item), item.icon ?? "arrow-right", item.onSelect) }));
+  topRows.push(...extraRows.map(({ row }) => row));
   const preferenceRows = createPreferenceMenuItems(ctx.storage, signal);
   const accountRow = menuRow(ctx.signedIn() ? "Account" : "Sign in", "user-round", () => ctx.openAccount());
   const sectionRows = SITE_SECTIONS.map((section) =>
@@ -219,6 +224,10 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
   function openMenu(): void {
     if (!menu.hidden) return;
     accountRow.querySelector(".shell-menu-label")!.textContent = ctx.signedIn() ? "Account" : "Sign in";
+    for (const { item, row } of extraRows) {
+      row.querySelector(".shell-menu-label")!.textContent = wordsOf(item);
+      row.hidden = item.hidden?.() ?? false;
+    }
     menu.hidden = false;
     menuButton.setAttribute("aria-expanded", "true");
     overlay = trapOverlay({ surface: menu, onDismiss: () => closeMenu(), ignore: [menuButton] });

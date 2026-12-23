@@ -1,13 +1,12 @@
 /* Overland and Mystery country: guesses on a card, each one coloured in on the map. */
-.map-card > .round-more { margin-top: 6px; }
-.guess-play { display: grid; gap: 14px; margin-top: 16px; }
+.guess-play { display: grid; gap: 12px; margin-top: 14px; }
 .guess-play > :is(.guess-trail, .mystery-hint-notes):empty, .guess-play > .round-more:empty { display: none; }
-:is(.overland-progress, .mystery-progress) { justify-content: space-between; }
-:is(.overland-running-score, .mystery-running-score) { font-weight: 500; }
 .guess-meter { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .guess-meter > div { flex: 1; display: flex; gap: 4px; }
 .guess-meter > div > span { flex: 1; height: 8px; border-radius: 2px; background: var(--track); }
-.hint-row { justify-content: space-between; width: 100%; font-weight: 500; }
+/* A row of the card, edge to edge above the answer row. */
+.map-card .hint-row { justify-content: space-between; min-height: 48px; margin: 2px calc(-1 * var(--pad)) -16px; padding: 0 var(--pad); border-top: 1px solid var(--hair); border-radius: 0; background: none; box-shadow: none; color: var(--ink); font-weight: 500; }
+.map-card .hint-row:hover:not(:disabled) { background: var(--tint); color: var(--ink); }
 :is(.overland-hint-cost, .mystery-hint-cost) { color: var(--soft); }
 .overland-initial { font-weight: 600; color: var(--ink); }
 .overland-initial + .overland-initial { margin-left: 8px; }
@@ -21,7 +20,6 @@
 :is(.overland-guess-name, .mystery-guess-name) { flex: 1; min-width: 0; font-weight: 500; }
 .overland-guess-verdict { color: var(--soft); font-size: 14px; }
 :is(.overland-swatch, .mystery-swatch) { flex: none; width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px #0d2b3330; }
-.mystery-guesses { margin-top: 14px; }
 .mystery-guess-distance { font-variant-numeric: tabular-nums; }
 .mystery-guess-direction { display: flex; align-items: center; justify-content: flex-end; gap: 4px; width: 46px; color: var(--soft); font-size: 14px; }
 .mystery-arrow { display: grid; }
@@ -41,7 +39,7 @@
 :is(.mystery-swatch, .mystery-pip).is-found { background: var(--leaf); }
 
 /* How it ended. */
-.guess-outcome { display: grid; gap: 10px; margin-top: 8px; animation: rise .42s var(--ease); }
+.guess-outcome { display: grid; gap: 10px; animation: rise .42s var(--ease); }
 :is(.overland-outcome-head, .mystery-outcome-head) { display: flex; justify-content: space-between; gap: 12px; font-weight: 500; }
 :is(.overland-outcome-title, .mystery-outcome-title) { font-weight: 600; }
 .guess-outcome[data-status="solved"] :is(.overland-outcome-points, .mystery-outcome-points) { color: var(--right); }
@@ -55,7 +53,6 @@
 .overland-chain-stop.is-missed { text-decoration: underline dotted 1px; text-underline-offset: 4px; }
 .overland-all-routes { display: grid; gap: 8px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
 .guess-outcome .next-action { margin-top: 10px; }
-.map-card .run-tools { margin-top: 8px; }
 
 /* Today's route and today's mystery, once done. */
 .today-summary { display: grid; gap: 14px; margin-top: 6px; }
@@ -74,10 +71,11 @@
 
 @media (max-width: 799px), (max-width: 999px) and (orientation: portrait) {
   .guess-play { gap: 10px; margin-top: 10px; }
+  .map-card .hint-row { min-height: 44px; margin-bottom: -12px; }
   .overland-guesses { display: flex; flex-wrap: wrap; gap: 2px 16px; }
   .overland-guesses > li { min-height: 28px; border: 0; }
   .overland-guess-verdict { display: none; }
-  .mystery-guesses { max-height: 132px; overflow-y: auto; margin-top: 8px; }
-  .is-mobile-typing :is(.guess-meter, .guess-trail, .hint-row, .map-card > .round-more, .mystery-known) { display: none; }
+  .mystery-guesses { max-height: 132px; overflow-y: auto; }
+  .is-mobile-typing :is(.guess-play, .overland-eyebrow, .mystery-eyebrow) { display: none; }
 }
 .map-card .text-link { min-height: 40px; }

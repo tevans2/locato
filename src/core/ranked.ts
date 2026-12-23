@@ -8,7 +8,7 @@ import type { WorldSplitResult } from "./worldsplit";
 import type { OverlandGuess, OverlandHint, OverlandRoundStatus, OverlandRoute } from "./overland";
 import type { MysteryClues } from "./mystery/clues";
 
-/** Only the current challenge crosses the wire. Future queues stay on the server. */
+/** The current challenge crosses the wire, and in quick-fire modes the clue after it. The rest of the queue stays on the server. */
 export interface RankedQuestion {
   readonly id: string;
   readonly kind: "text" | "image" | "flag-colors" | "name-all" | "click" | "spot" | "puzzle" | "pin" | "street" | "split" | "flight" | "route" | "mystery";
@@ -23,7 +23,7 @@ export interface RankedQuestion {
   readonly route?: OverlandRoute;
   /** Mystery country: only how many guesses there are; the country itself stays on the server. */
   readonly mystery?: { readonly guessesAllowed: number };
-  /** Current-clue presentation only. Never authorizes an answer or exposes future questions. */
+  /** Current-clue presentation only, never sent for the next one. Never authorizes an answer. */
   readonly answerToken?: string;
 }
 
@@ -77,6 +77,8 @@ export interface RankedState {
   /** Timed runs: reveal penalties already included in timeMs, so live clocks can add them too. */
   readonly penaltyMs?: number;
   readonly question: RankedQuestion | null;
+  /** Quick-fire modes: the clue after this one, so it can be loaded and shown without a wait. It comes without its answer. */
+  readonly next?: RankedQuestion;
   readonly plane?: PlaneState;
   readonly reaches?: readonly { readonly code: string; readonly seconds: number }[];
   readonly found?: readonly string[];

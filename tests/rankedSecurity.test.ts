@@ -181,6 +181,41 @@ describe("ranked authority", () => {
     expect((await service.ranked.asset(user.id, state.runId, oldId, url)).status).toBe(404);
   });
 
+  it("sends one clue ahead in quick-fire games, without its answer, and nothing after it", async () => {
+    const { service, user, request } = await harness(true);
+    const state = stateOf(await service.startRankedGame(user.id, { gameMode: "flags", variant: "" }));
+    const next = state.next!;
+    expect(next.id).not.toBe(state.question!.id);
+    expect(next).not.toHaveProperty("answerToken");
+    expect(Object.keys(next).sort()).toEqual(["asset", "id", "kind", "text"]);
+    const queue = (service.ranked as unknown as { runs: Map<string, { queue: { country: { code: string; name: string } }[] }> }).runs.get(state.runId)!.queue;
+    expect(JSON.stringify(state)).not.toContain(queue[1]!.country.name);
+    const artwork = await request(next.asset!);
+    expect(artwork.status).toBe(200);
+    expect(artwork.headers.get("content-type")).toBe("image/png");
+    expect((await service.ranked.asset("other", state.runId, next.id, new URL(next.asset!, "http://localhost"))).status).toBe(404);
+    // An answer for the next clue counts for nothing until its turn.
+    expect(await service.ranked.action(user.id, { runId: state.runId, questionId: next.id, type: "answer", answer: queue[1]!.country.name })).toMatchObject({ error: "That challenge is no longer active." });
+    const after = stateOf(await service.ranked.action(user.id, { runId: state.runId, questionId: state.question!.id, ...answerFor(service.ranked, state) }));
+    expect(after.question).toMatchObject({ id: next.id, asset: next.asset });
+    expect(after.next!.id).not.toBe(next.id);
+  });
+
+  it("uncovers nothing of the next hidden flag, and has no next clue to send at the end or in scored games", async () => {
+    const { service, user } = await harness();
+    let state = stateOf(await service.startRankedGame(user.id, { gameMode: "flag-colors", variant: "" }));
+    const hidden = await service.ranked.asset(user.id, state.runId, state.next!.id, new URL(state.next!.asset!, "http://localhost"));
+    expect(PNG.sync.read(Buffer.from(await hidden.arrayBuffer())).data.every((b) => b === 0)).toBe(true);
+    state = stateOf(await service.ranked.action(user.id, { runId: state.runId, questionId: state.question!.id, ...answerFor(service.ranked, state) }));
+    expect(state).not.toHaveProperty("next");
+    // Passing the only one left asks it again under a new id.
+    const passed = stateOf(await service.ranked.action(user.id, { runId: state.runId, questionId: state.question!.id, type: "skip" }));
+    expect(passed.question!.id).not.toBe(state.question!.id);
+    for (const gameMode of ["map-tap", "geoguessr", "streetview-country", "mystery", "overland", "worldsplit", "name-all", "puzzle"]) {
+      expect(stateOf(await service.startRankedGame(user.id, { gameMode, variant: gameMode === "puzzle" ? "Europe" : "" }))).not.toHaveProperty("next");
+    }
+  });
+
   it("recomputes split scores instead of accepting claimed percentages or scores", async () => {
     const { time, service, user } = await harness();
     const state = stateOf(await service.startRankedGame(user.id, { gameMode: "worldsplit", variant: "" }));

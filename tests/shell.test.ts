@@ -130,6 +130,30 @@ describe("SiteHeader and TabBar", () => {
 });
 
 describe("GameBar and game picker", () => {
+  it("reads a game's own menu rows afresh each time the menu opens", () => {
+    let missingShown = false;
+    let begun = false;
+    const bar = createGameBar(makeContext(), {
+      gameMode: "name-all",
+      run: "practice",
+      onBack: () => undefined,
+      extraMenuItems: [{ label: () => (missingShown ? "Hide missing" : "Show missing"), icon: "globe", hidden: () => !begun, onSelect: () => { missingShown = !missingShown; } }],
+    });
+    document.body.append(bar.element);
+    const more = bar.element.querySelector<HTMLButtonElement>(".shell-gamebar-more")!;
+    const row = () => [...bar.element.querySelectorAll<HTMLButtonElement>(".shell-menu button")].find((button) => /missing/.test(button.textContent ?? ""))!;
+    more.click();
+    expect(row().hidden).toBe(true);
+    more.click();
+    begun = true;
+    more.click();
+    expect(row().hidden).toBe(false);
+    expect(row().textContent).toBe("Show missing");
+    row().click();
+    more.click();
+    expect(row().textContent).toBe("Hide missing");
+  });
+
   it("opens the picker from the switcher and starts the chosen game through ctx", async () => {
     const ctx = makeContext();
     const bar = createGameBar(ctx, { gameMode: "shapes", run: "practice", onBack: () => ctx.calls.push("onBack") });

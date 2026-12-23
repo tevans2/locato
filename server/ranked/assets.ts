@@ -61,6 +61,8 @@ export class FlagReveal {
   }
 }
 
+/** Every flag and outline fits (about 6 MB), so each one is drawn once and never keeps a round waiting again. */
+const MAX_ARTWORK = 600;
 const artwork = new Map<string, Uint8Array<ArrayBuffer>>();
 /** Rasterize visible clues so SVG IDs, editor metadata and embedded titles cannot leak names. */
 export function gameArtwork(path: string): Uint8Array<ArrayBuffer> {
@@ -69,6 +71,6 @@ export function gameArtwork(path: string): Uint8Array<ArrayBuffer> {
   const svg = readFileSync(assetPath(path), "utf8");
   const bytes = new Uint8Array(new Resvg(svg, { fitTo: { mode: "width", value: 600 }, font: { loadSystemFonts: false } }).render().asPng());
   artwork.set(path, bytes);
-  if (artwork.size > 64) artwork.delete(artwork.keys().next().value!);
+  if (artwork.size > MAX_ARTWORK) artwork.delete(artwork.keys().next().value!);
   return bytes;
 }

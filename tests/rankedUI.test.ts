@@ -363,3 +363,108 @@ it.each(["flags", "name-all", "spot-country", "streetview-country"] as const)("r
   ui.$<HTMLFormElement>(mode === "streetview-country" ? ".streetview-guess-form" : ".guess-form").dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(ui.state().index).toBe(1));
 });
+
+const clueOf = (root: ParentNode) => root.querySelector<HTMLElement>(".flag-slot > :not(.is-early)")!;
+const type = (input: HTMLInputElement, value: string) => { input.value = value; input.dispatchEvent(new Event("input")); };
+
+it.each(["flags", "shapes"] as const)("shows the next %s clue, already loaded, before the server has checked the last answer", async (mode) => {
+  const ui = await setup(mode, ["CA", "ZA", "BR"]);
+  const next = ui.state().next!;
+  const early = ui.$(".flag-slot > .is-early");
+  expect(early.getAttribute("aria-hidden")).toBe("true");
+  const release = ui.holdMoves();
+  type(ui.$("#guess-input"), ui.answer().answer!);
+  expect(ui.state().index).toBe(0); // The server has not answered yet.
+  expect(clueOf(ui.screen.element)).toBe(early); // The same element, so nothing is downloaded again.
+  expect(early.hasAttribute("aria-hidden")).toBe(false);
+  expect(ui.$(".round-line").textContent).toBe("2 of 3");
+  release(); await vi.waitFor(() => expect(ui.state().index).toBe(1));
+  expect(ui.state().question!.id).toBe(next.id);
+  await vi.waitFor(() => expect(ui.$(".flag-slot > .is-early")).not.toBeNull());
+  expect(clueOf(ui.screen.element)).toBe(early);
+});
+
+it.each(["codes", "capitals"] as const)("shows the next %s clue before the server has checked the last answer", async (mode) => {
+  const ui = await setup(mode, ["CA", "ZA"]);
+  const release = ui.holdMoves();
+  type(ui.$("#guess-input"), ui.answer().answer!);
+  expect(ui.state().index).toBe(0);
+  expect(clueOf(ui.screen.element).textContent).toBe(ui.state().next!.text);
+  release(); await vi.waitFor(() => expect(ui.state().index).toBe(1));
+});
+
+it.each(["spot-country", "click-country"] as const)("asks for the next country in %s before the server has checked the last one", async (mode) => {
+  const ui = await setup(mode, ["CA", "ZA"]);
+  const release = ui.holdMoves();
+  const highlighted = ui.$(".anonymous-map-highlight");
+  const code = privateChallenge(ui.service.ranked, ui.state()).country!.code;
+  if (mode === "spot-country") {
+    type(ui.$("#guess-input"), ui.answer().answer!);
+    expect(ui.$(".anonymous-map-highlight")).not.toBeNull();
+    expect(ui.$(".anonymous-map-highlight")).not.toBe(highlighted);
+  } else {
+    ui.$(`.world-map-country[data-country-id='${ui.countries.byCode.get(code)!.id}']`).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(ui.$(".answer-panel h1").textContent).toBe(`Find ${code === "CA" ? "South Africa" : "Canada"}`);
+  }
+  expect(ui.state().index).toBe(0);
+  release(); await vi.waitFor(() => expect(ui.state().index).toBe(1));
+});
+
+it.each(["flags", "spot-country"] as const)("keeps an answer to the next clue in %s that is typed before the last one is checked", async (mode) => {
+  const ui = await setup(mode, ["CA", "ZA"]);
+  const first = privateChallenge(ui.service.ranked, ui.state()).country!.name;
+  const release = ui.holdMoves();
+  const input = ui.$<HTMLInputElement>("#guess-input");
+  type(input, first);
+  type(input, first === "Canada" ? "South Africa" : "Canada");
+  expect(input.value).not.toBe("");
+  ui.advance(5_000); release();
+  await vi.waitFor(() => expect(ui.state().status).toBe("complete"));
+  expect(ui.state().wrongAnswers).toBe(0);
+});
+
+it("moves on at once when passing, then names what was passed", async () => {
+  const ui = await setup("flags", ["CA", "ZA", "BR"]);
+  const early = ui.$(".flag-slot > .is-early");
+  const passed = privateChallenge(ui.service.ranked, ui.state()).country!.name;
+  const release = ui.holdMoves();
+  type(ui.$("#guess-input"), "half an ans");
+  ui.button("Pass").click();
+  expect(clueOf(ui.screen.element)).toBe(early);
+  expect(ui.$<HTMLInputElement>("#guess-input").value).toBe("");
+  release();
+  await vi.waitFor(() => expect(ui.$(".feedback").textContent).toContain(`Skipped — that was ${passed}`));
+  expect(clueOf(ui.screen.element)).toBe(early);
+});
+
+it("says a guess is wrong at once and counts it once", async () => {
+  const ui = await setup("flags", ["CA", "ZA"]);
+  const release = ui.holdMoves();
+  ui.$<HTMLInputElement>("#guess-input").value = "Narnia"; ui.button("Guess").click();
+  expect(ui.$(".feedback").textContent).toContain("Not quite");
+  type(ui.$("#guess-input"), ui.answer().answer!); // A right answer doesn't wait for the wrong one to be checked.
+  expect(ui.$(".round-line").textContent).toBe("2 of 2");
+  release(); await vi.waitFor(() => expect(ui.state().index).toBe(1));
+  expect(ui.state().wrongAnswers).toBe(1);
+});
+
+it("goes back to the question if an answer never reaches the server, and carries on if only the reply was lost", async () => {
+  const ui = await setup("flags", ["CA", "ZA", "BR"]);
+  const send = ui.fetcher.getMockImplementation()!;
+  const first = clueOf(ui.screen.element).getAttribute("src");
+  ui.fetcher.mockImplementationOnce(async () => { throw new Error("The connection dropped."); });
+  type(ui.$("#guess-input"), ui.answer().answer!);
+  expect(clueOf(ui.screen.element).getAttribute("src")).not.toBe(first);
+  await vi.waitFor(() => expect(ui.$(".feedback").textContent).toContain("The connection dropped."));
+  expect(clueOf(ui.screen.element).getAttribute("src")).toBe(first);
+  expect(ui.$(".round-line").textContent).toBe("1 of 3");
+
+  ui.fetcher.mockImplementationOnce(async (path, init) => { await send(path, init); throw new Error("The connection dropped."); });
+  type(ui.$("#guess-input"), ui.answer().answer!);
+  await vi.waitFor(() => expect(ui.state().index).toBe(1));
+  const second = clueOf(ui.screen.element).getAttribute("src");
+  type(ui.$("#guess-input"), ui.answer().answer!);
+  await vi.waitFor(() => expect(ui.state().index).toBe(2));
+  expect(second).not.toBe(first);
+  expect(ui.$(".feedback").textContent).not.toContain("dropped");
+});

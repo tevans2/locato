@@ -7,7 +7,7 @@ import { prefersReducedMotion } from "../shell/layer";
 /**
  * The Overland map. Land is drawn as one shape with no borders, so the map shows where the two
  * ends are without giving the route away. Each guessed country is filled in with its verdict's
- * colour and named, hints add dashed outlines, and a finished route turns the borders on, draws
+ * colour (the card lists them by name), hints add dashed outlines, and a finished route turns the borders on, draws
  * the way through and fills in what was missed.
  */
 export type OverlandMapTone = "start" | "end" | OverlandVerdict | "missed";
@@ -45,7 +45,7 @@ export function createOverlandMap(features: readonly WorldCountryFeature[], coun
     if (code) pathByCode.set(code, path);
   }
 
-  /** The two ends carry tags; every country named on the way is written beside its shape. */
+  /** The two ends carry tags, being the question; what was missed is written on at the end. A guess is only coloured in. */
   function nameMarked(): void {
     view.map.whenReady(() => {
       const labels = [...tones].flatMap(([code, tone]) => {
@@ -54,7 +54,7 @@ export function createOverlandMap(features: readonly WorldCountryFeature[], coun
       });
       view.map.set({
         tags: labels.filter(({ tone }) => tone === "start" || tone === "end"),
-        names: labels.filter(({ tone }) => tone !== "start" && tone !== "end"),
+        names: labels.filter(({ tone }) => tone === "missed"),
       });
     });
   }

@@ -53,6 +53,9 @@ function setup(options: { shell?: Partial<ShellContext>; postAttempt?: PostRanke
   return { screen, $, all, input, guess, feedback, playRoute };
 }
 
+/** The run's numbers in the middle of the bar. */
+const barStats = (root: ParentNode): (string | null)[] => [...root.querySelectorAll(".shell-gamebar-stats .stat-value")].map((value) => value.textContent);
+
 describe("Overland (single-run: every run counts)", () => {
   it("puts the cursor in the guess box when the screen opens on a desktop", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
@@ -74,9 +77,9 @@ describe("Overland (single-run: every run counts)", () => {
     expect(ui.$(".shell-run-pill")?.dataset.run).toBe("single");
     expect(ui.$(".shell-run-option")).toBeNull();
     expect(ui.$(".shell-run-best-value")?.textContent).toBe("312");
-    expect(ui.$(".overland-progress-label")?.textContent).toBe(`Route 1 of ${OVERLAND_ATTEMPT_ROUTES}`);
+    expect(barStats(ui.screen.element)).toEqual([`1 of ${OVERLAND_ATTEMPT_ROUTES}`, "0"]);
     expect(ui.$(".overland-route")?.textContent).toBe(`${nameOf(first!.start)} to ${nameOf(first!.end)}`);
-    expect(ui.$(".overland-route-detail")?.textContent).toBe(`Name the countries in between. The shortest route crosses ${first!.minimum} countries.`);
+    expect(ui.$(".overland-route-detail")?.textContent).toBe(`Name at least ${first!.minimum} countries in between.`);
     expect(ui.$(".overland-meter-label")?.textContent).toBe(`0 of ${first!.guessesAllowed}`);
     expect(ui.all(".world-map-country.is-ov-start, .world-map-country.is-ov-end")).toHaveLength(2);
     ui.$<HTMLButtonElement>(".shell-gamebar-more")!.click();
@@ -203,8 +206,7 @@ describe("Overland (single-run: every run counts)", () => {
     expect(ui.$(".overland-map")?.classList.contains("has-borders")).toBe(true);
     expect(ui.$(".overland-next")?.textContent).toBe("Next route");
     ui.$<HTMLButtonElement>(".overland-next")!.click();
-    expect(ui.$(".overland-progress-label")?.textContent).toBe(`Route 2 of ${OVERLAND_ATTEMPT_ROUTES}`);
-    expect(ui.$(".overland-running-score")?.textContent).toBe("0 pts");
+    expect(barStats(ui.screen.element)).toEqual([`2 of ${OVERLAND_ATTEMPT_ROUTES}`, "0"]);
     expect(ui.$(".overland-map")?.classList.contains("has-borders")).toBe(false);
   });
 
@@ -263,8 +265,7 @@ describe("Overland (single-run: every run counts)", () => {
     expect(again.textContent).toBe("Play again");
     again.click();
     await vi.waitFor(() => expect(stage.hidden).toBe(true));
-    expect(ui.$(".overland-progress-label")?.textContent).toBe(`Route 1 of ${OVERLAND_ATTEMPT_ROUTES}`);
-    expect(ui.$(".overland-running-score")?.textContent).toBe("0 pts");
+    expect(barStats(ui.screen.element)).toEqual([`1 of ${OVERLAND_ATTEMPT_ROUTES}`, "0"]);
     expect(ui.all(".overland-guess")).toHaveLength(0);
   });
 
@@ -301,7 +302,6 @@ describe("Overland in the daily challenge (round 8)", () => {
     expect(screen.element.querySelector(".shell-focusbar")).not.toBeNull();
     expect(screen.element.querySelector(".shell-gamebar")).toBeNull();
     expect($(".daily-round-label").textContent).toBe("Round 8 of 10");
-    expect($(".overland-progress").hidden).toBe(true);
     expect($(".overland-eyebrow").textContent).toBe("Worth 10 points");
     for (const name of ["Italy", "Spain", "France", "Germany"]) {
       $<HTMLInputElement>("#overland-guess-input").value = name;
@@ -348,7 +348,7 @@ describe("Overland: today's route", () => {
   it("resumes a route in progress and can't be replayed once it's over", () => {
     const first = mountToday();
     expect(first.$(".overland-eyebrow")?.textContent).toBe("Today's route · 14 Oct");
-    expect(first.$(".overland-progress")?.hidden).toBe(true);
+    expect(barStats(first.screen.element)).toEqual([]);
     const path = graph.shortestRoute(todays.start, todays.end)!.slice(1, -1);
     first.guess(path[0]!);
     first.screen.destroy();
