@@ -55,6 +55,15 @@ function setup(options: { daily?: boolean; shell?: Partial<ShellContext>; start?
   return { screen, globe, validateGuess, fetchRound, onComplete, $, $$, ready, start, pin: async () => { guess({ lat: 1, lng: 1 }); await vi.waitFor(() => expect($(".maptap-result-panel")?.hidden).toBe(false)); } };
 }
 
+/** The run's numbers in the middle of the bar. */
+const barStats = (root: ParentNode): (string | null)[] => [...root.querySelectorAll(".shell-gamebar-stats .stat-value")].map((value) => value.textContent);
+
+/** Picks a row of the ⋯ menu. */
+function chooseFromMenu(root: ParentNode, words: string): void {
+  root.querySelector<HTMLButtonElement>(".shell-gamebar-more")!.click();
+  [...root.querySelectorAll<HTMLButtonElement>(".shell-menu button")].find((row) => row.textContent === words)!.click();
+}
+
 describe("MapTap practice run", () => {
   it("renders in the GameBar layout as a practice run", async () => {
     const ui = setup();
@@ -62,7 +71,7 @@ describe("MapTap practice run", () => {
     expect(ui.screen.element.dataset.shell).toBe("game");
     expect(ui.$(".shell-gamebar .shell-switcher-name")?.textContent).toBe("MapTap");
     expect(ui.$(".shell-run-pill")?.dataset.run).toBe("practice");
-    expect(ui.$(".maptap-run-label")?.textContent).toBe("Target 1 of 10");
+    expect(barStats(ui.screen.element)[0]).toBe("1 of 10");
   });
 
   it("offers no second try once the answer is revealed, so a target can't be re-pinned", async () => {
@@ -81,7 +90,7 @@ describe("MapTap practice run", () => {
     for (let i = 0; i < MAP_TAP_RUN_LENGTH; i++) {
       await ui.ready();
       await ui.pin();
-      expect(ui.$(".maptap-run-total")?.textContent).toBe((Array.from({ length: i + 1 }, (_, k) => 1000 + k * 100).reduce((a, b) => a + b, 0)).toLocaleString("en-US"));
+      expect(barStats(ui.screen.element)[1]).toBe((Array.from({ length: i + 1 }, (_, k) => 1000 + k * 100).reduce((a, b) => a + b, 0)).toLocaleString("en-US"));
       const next = ui.$<HTMLButtonElement>(".maptap-result-panel .primary-action")!;
       expect(next.textContent).toBe(i === MAP_TAP_RUN_LENGTH - 1 ? "See results" : "Next target");
       next.click();
@@ -99,8 +108,7 @@ describe("MapTap practice run", () => {
     stage.querySelector<HTMLButtonElement>(".shell-results-primary")!.click();
     expect(stage.hidden).toBe(true);
     await ui.ready();
-    expect(ui.$(".maptap-run-label")?.textContent).toBe("Target 1 of 10");
-    expect(ui.$(".maptap-run-total")?.textContent).toBe("0");
+    expect(barStats(ui.screen.element)).toEqual(["1 of 10", "0"]);
   });
 
   it("asks before leaving part-way through a run", async () => {
@@ -162,7 +170,6 @@ describe("MapTap category setup", () => {
     ui.start();
     expect(ui.$(".maptap-setup")?.hidden).toBe(true);
     expect(ui.$(".maptap-play-panel")?.hidden).toBe(false);
-    expect(ui.$(".maptap-active-categories")?.textContent).toBe("Mountain ranges, Oceans & seas");
 
     for (let i = 0; i < MAP_TAP_RUN_LENGTH; i++) {
       await ui.ready();
@@ -181,7 +188,7 @@ describe("MapTap category setup", () => {
     stage.querySelector<HTMLButtonElement>(".shell-results-primary")!.click();
     await ui.ready();
     expect(ui.$(".maptap-setup")?.hidden).toBe(true);
-    expect(ui.$(".maptap-run-label")?.textContent).toBe("Target 1 of 10");
+    expect(barStats(ui.screen.element)[0]).toBe("1 of 10");
     expect(["mountain-range", "ocean"]).toContain(ui.fetchRound.mock.calls[0]?.[0]?.category);
   });
 
@@ -190,7 +197,7 @@ describe("MapTap category setup", () => {
     const ui = setup({ shell: { confirmLeave } });
     await ui.ready();
     // Nothing scored yet: straight back to setup, no prompt.
-    ui.$<HTMLButtonElement>(".maptap-change-categories")!.click();
+    chooseFromMenu(ui.screen.element, "Change categories");
     await vi.waitFor(() => expect(ui.$(".maptap-setup")?.hidden).toBe(false));
     expect(confirmLeave).not.toHaveBeenCalled();
 
@@ -199,21 +206,20 @@ describe("MapTap category setup", () => {
     await ui.pin();
     ui.$<HTMLButtonElement>(".maptap-result-panel .primary-action")!.click();
     await ui.ready();
-    ui.$<HTMLButtonElement>(".maptap-change-categories")!.click();
+    chooseFromMenu(ui.screen.element, "Change categories");
     await vi.waitFor(() => expect(confirmLeave).toHaveBeenCalledOnce());
     expect(String(confirmLeave.mock.calls[0]?.[0])).toContain("1 of 10 targets");
     expect(String(confirmLeave.mock.calls[0]?.[0])).toContain("discards");
     // Declined: the run carries on.
     expect(ui.$(".maptap-play-panel")?.hidden).toBe(false);
-    expect(ui.$(".maptap-run-label")?.textContent).toBe("Target 2 of 10");
+    expect(barStats(ui.screen.element)[0]).toBe("2 of 10");
 
     confirmLeave.mockResolvedValueOnce(true);
-    ui.$<HTMLButtonElement>(".maptap-change-categories")!.click();
+    chooseFromMenu(ui.screen.element, "Change categories");
     await vi.waitFor(() => expect(ui.$(".maptap-setup")?.hidden).toBe(false));
     ui.start();
     await ui.ready();
-    expect(ui.$(".maptap-run-label")?.textContent).toBe("Target 1 of 10");
-    expect(ui.$(".maptap-run-total")?.textContent).toBe("0");
+    expect(barStats(ui.screen.element)).toEqual(["1 of 10", "0"]);
   });
 
   it("skips setup in the daily challenge", async () => {
@@ -221,7 +227,7 @@ describe("MapTap category setup", () => {
     await ui.ready();
     expect(ui.$(".maptap-setup")?.hidden).toBe(true);
     expect(ui.$(".maptap-play-panel")?.hidden).toBe(false);
-    expect(ui.$(".maptap-change-categories")).toBeNull();
+    expect(ui.screen.element.textContent).not.toContain("Change categories");
     expect(ui.fetchRound).not.toHaveBeenCalled();
   });
 });
@@ -240,13 +246,12 @@ describe("MapTap ranked attempt", () => {
     await ui.ready();
     expect(ui.$(".maptap-setup")?.hidden).toBe(true);
     expect(ui.$(".maptap-play-panel")?.hidden).toBe(false);
-    expect(ui.$(".maptap-change-categories")).toBeNull();
+    expect(ui.$(".shell-menu")?.textContent).not.toContain("Change categories");
     const pill = ui.$(".shell-run-pill")!;
     expect(pill.dataset.run).toBe("timed");
     expect(pill.querySelector(".shell-run-label")?.textContent).toBe("Ranked");
     expect(pill.querySelector(".shell-run-clock")?.childElementCount).toBe(0);
-    expect(ui.$(".maptap-run-label")?.textContent).toBe(`Target 1 of ${MAP_TAP_ATTEMPT_TARGETS}`);
-    expect(ui.$(".maptap-active-categories")?.textContent).toContain("All location types");
+    expect(barStats(ui.screen.element)[0]).toBe(`1 of ${MAP_TAP_ATTEMPT_TARGETS}`);
     await ui.pin();
     expect(ui.validateGuess.mock.calls[0]?.[0]).toMatchObject({ decayKm: 1000 });
     // No difficulty filter and no adaptive ramp: every round asks for "any difficulty".
@@ -311,7 +316,7 @@ describe("MapTap ranked attempt", () => {
     primary.click();
     await ui.ready();
     expect(ui.$(".maptap-setup")?.hidden).toBe(true);
-    expect(ui.$(".maptap-run-label")?.textContent).toBe(`Target 1 of ${MAP_TAP_ATTEMPT_TARGETS}`);
+    expect(barStats(ui.screen.element)[0]).toBe(`1 of ${MAP_TAP_ATTEMPT_TARGETS}`);
   });
 
   it("tells a signed-in player their rank once posted", async () => {

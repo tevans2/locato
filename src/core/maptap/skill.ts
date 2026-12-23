@@ -67,9 +67,3 @@ export function difficultyForSkill(level: MapTapSkillLevel, roundIndex: number):
   if (level === "expert") return roundIndex % 2 === 0 ? "medium" : "hard";
   return roundIndex % 2 === 0 ? "easy" : "medium";
 }
-
-export function describeMapTapSkill(level: MapTapSkillLevel): string {
-  if (level === "rookie") return "Easy ones first, while you find your bearings.";
-  if (level === "explorer") return "These get a little harder as you go.";
-  return "You're good at this, so expect tricky ones.";
-}

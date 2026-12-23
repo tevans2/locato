@@ -28,6 +28,8 @@ export interface RankedBarOptions {
   readonly gameMode: GameModeId;
   /** True while the attempt is under way (leaving then asks first). */
   readonly inProgress: () => boolean;
+  /** The run's numbers, in the middle of the bar. */
+  readonly stats?: HTMLElement;
   readonly extraMenuItems?: readonly GameBarMenuItem[];
   readonly onHowToPlay?: () => void;
 }
@@ -42,6 +44,7 @@ export function createRankedBar(root: HTMLElement, shell: ShellContext, options:
     onBack: () => shell.goBack(() => shell.openLeaderboards(options.gameMode)),
     backLabel: "Back to leaderboards",
     leaveGuard: () => (options.inProgress() ? RANKED_LEAVE_MESSAGE : null),
+    ...(options.stats ? { stats: options.stats } : {}),
     ...(options.onHowToPlay ? { onHowToPlay: options.onHowToPlay } : {}),
     ...(options.extraMenuItems ? { extraMenuItems: options.extraMenuItems } : {}),
   });

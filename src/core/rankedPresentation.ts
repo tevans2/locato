@@ -5,7 +5,7 @@ import type { RankedQuestion } from "./ranked";
 
 /**
  * An opaque current-clue fingerprint for synchronous presentation, not an anti-cheat secret.
- * A dictionary can recover the CURRENT answer. Future clues stay private, and the server
+ * A dictionary can recover the CURRENT answer. The next clue is sent without one, and the server
  * independently validates every move; this value can never authorize scores or timing.
  */
 export function rankedAnswerToken(questionId: string, countryCode: string): string {

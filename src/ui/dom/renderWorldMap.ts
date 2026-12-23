@@ -70,7 +70,8 @@ export interface WorldMapView {
   readonly map: WorldCanvas;
   readonly pathByCountryId: ReadonlyMap<CountryId, SVGPathElement>;
   readonly setLabel: (label: string) => void;
-  readonly focusCountry: (countryId: CountryId, options?: { readonly animate?: boolean }) => void;
+  /** `quick` is for the next question of a run. */
+  readonly focusCountry: (countryId: CountryId, options?: { readonly animate?: boolean; readonly quick?: boolean }) => void;
   readonly focusCountries: (codes: readonly string[], options?: FitOptions) => void;
   /** Fit an area given in the map data's own space (`projectWorldMapPosition`). */
   readonly focusBounds: (bounds: MapArea, options?: { readonly animate?: boolean }) => void;
@@ -157,9 +158,9 @@ export function createWorldMapView(features: readonly WorldCountryFeature[], cou
     map,
     pathByCountryId,
     setLabel: world.setLabel,
-    focusCountry(countryId, { animate = true } = {}) {
+    focusCountry(countryId, { animate = true, quick = false } = {}) {
       const code = countryIndex.byId[countryId]?.code;
-      if (code) map.fit([code], { pad: 56, zoom: 0.4, min: 0.1, now: !animate });
+      if (code) map.fit([code], { pad: 56, zoom: 0.4, min: 0.1, now: !animate, quick });
     },
     focusCountries(codes, fit = {}) {
       map.fit(codes, fit);
@@ -194,7 +195,7 @@ export function createWorldMapView(features: readonly WorldCountryFeature[], cou
           if (path.parentNode !== states) return;
           anonymous = map.countryShaped(outlines.flat().map(([x, y]) => toLngLat(x, y)));
           paint();
-          if (anonymous) map.fit([anonymous], { pad: 56, zoom: 0.4, min: 0.1 });
+          if (anonymous) map.fit([anonymous], { pad: 56, zoom: 0.4, min: 0.1, quick: true });
         });
       }
       paint();

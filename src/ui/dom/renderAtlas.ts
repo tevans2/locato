@@ -71,7 +71,7 @@ export function createAtlasView(countries: readonly Country[]): AtlasView {
   });
   overlay.hidden = true;
   drawer.hidden = true;
-  const element = el("div", { className: "atlas-shell", children: [openButton, overlay, drawer] });
+  const element = el("div", { className: "atlas-shell", children: [overlay, drawer] });
 
   return { element, openButton, closeButton, overlay, drawer, progressByContinent, revealedList };
 }

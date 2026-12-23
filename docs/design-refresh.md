@@ -31,9 +31,19 @@ plain panels with a crisp outline, no decoration. The daily challenge is one cli
 - Clue games put the clue on the left and the answer on the right (`.play-layout`).
 - Map games fill the screen with the map, with the question in a card at the bottom left
   (`.is-on-map`), the plain `crosshair` cursor and the zoom buttons at the bottom right.
+- On a map game the bar holds the run and the card holds the question. The bar has the numbers
+  (`createBarStats`), the clock and, under ⋯, everything that isn't an answer (Restart, Progress, 3D globe,
+  Change categories). The card has the question, one line under it where feedback takes the note's place with
+  Give up, Hint or Pass at its end, and the answer row along its bottom edge. The card grows upwards, so the
+  answer row never moves. Don't repeat the question in the feedback.
+- A guessed country is filled in, never named on the map. Names appear for the two ends of an Overland route,
+  for MapTap's answer, and for missed countries once a run is over (`tests/mapGuessLabels.test.ts`).
 - On phones both become clue or map above, answer below, and the page never scrolls sideways.
 - The daily stops after every round to show the answer; that time isn't counted. Practice moves on by
   itself after a right answer and stops after a pass. Timed runs never stop.
+- The next question is on screen in the same frame as the answer. Clues are loaded before they are asked
+  (`PromptView.prepare`), don't fade in, and never wait for a pause or for the server: in a timed run the move
+  is checked behind the next clue (`rankedSoloEngine.ts`).
 
 ## Type, space and colour
 

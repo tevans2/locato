@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { indexCountries, type RawCountry } from "../src/core/countries";
 import { createGameEngine } from "../src/core/game";
+import { rawCountries } from "../src/core/countries";
 import { createSoloGameScreen, type SoloGameScreenOptions } from "../src/ui/screens/SoloGameScreen";
 import type { ShellContext } from "../src/ui/shell/types";
 
@@ -212,5 +213,35 @@ describe("SoloGameScreen practice vs timed", () => {
     expect(onComplete.mock.calls[0]![0]).toMatchObject({ score: 5, hintsUsed: 1, marks: ["hint", "miss"] });
     expect(onComplete.mock.calls[0]![0].rounds).toHaveLength(2);
     expect(onComplete.mock.calls[0]![0].rounds[1]).toMatchObject({ points: 0, missed: true });
+  });
+});
+
+describe("the next clue", () => {
+  const index = indexCountries(rawCountries);
+  const inSlot = (root: ParentNode, early: boolean) => [...root.querySelectorAll<HTMLElement>(".flag-slot > *")].filter((clue) => clue.classList.contains("is-early") === early);
+
+  it.each(["practice", "timed"] as const)("is loaded before it is asked and put on screen as it is (%s)", (run) => {
+    const engine = createGameEngine({ countryIndex: index, categoryIds: ["flags"], seed: "ahead", now: 1000 });
+    const { root } = setup({ countryIndex: index, engine, run });
+    const input = root.querySelector<HTMLInputElement>("#guess-input")!;
+    for (let round = 0; round < 8; round += 1) {
+      const { queue, currentCountryId } = engine.getState();
+      const early = inSlot(root, false).concat(inSlot(root, true));
+      expect(early.map((clue) => clue.getAttribute("src"))).toEqual([currentCountryId!, ...queue.remainingCountryIds.slice(0, 6)].map((id) => index.byId[id]!.flagSrc));
+      input.value = index.byId[currentCountryId!]!.name;
+      input.dispatchEvent(new Event("input"));
+      // The very element that was loaded ahead, in the same moment as the answer.
+      expect(inSlot(root, false)).toEqual([early[1]]);
+      expect(early[1]!.hasAttribute("aria-hidden")).toBe(false);
+    }
+  });
+
+  it("leaves the picture alone when only the words change", () => {
+    const engine = createGameEngine({ countryIndex: index, categoryIds: ["shapes"], seed: "ahead", now: 1000 });
+    const { root } = setup({ countryIndex: index, engine, selectedGameMode: "shapes" });
+    const [clue] = inSlot(root, false);
+    root.querySelector<HTMLButtonElement>(".hint-action")!.click();
+    expect(root.querySelector<HTMLElement>(".hint-popover")!.hidden).toBe(false);
+    expect(inSlot(root, false)).toEqual([clue]);
   });
 });

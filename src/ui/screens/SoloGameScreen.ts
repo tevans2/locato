@@ -17,13 +17,13 @@ import { recordSoloAchievements, type Achievement } from "../../storage/achievem
 import type { Screen } from "../../app/router";
 import type { AuthControls } from "../components/AuthPanel";
 import { createDailyBar } from "../components/dailyBar";
-import { createRoundAbout } from "../components/roundAbout";
+import { createRoundAbout, nameInSentence } from "../components/roundAbout";
 import { createFlagPoolSelector } from "../dom/flagPoolSelector";
 import { el } from "../dom/createElement";
 import { createAtlasView, setAtlasOpen, updateAtlasView, type AtlasView } from "../dom/renderAtlas";
 import { appendFeedbackAction, createFeedbackView, hideFeedback, showFeedback, type FeedbackView } from "../dom/renderFeedback";
 import { ACADEMY_COUNTRY_CODES } from "../../core/academy/groups";
-import { createFlagImage, createOutline, createPromptView, updatePromptView, type PromptView } from "../dom/renderPrompt";
+import { createFlagImage, createOutline, createPromptView, fetchEarly, type PromptView } from "../dom/renderPrompt";
 import { createStatsView, updateFreePlayStatsView, updateStatsView, type StatsView } from "../dom/renderStats";
 import { createFlagColorRevealView } from "../dom/renderFlagColorReveal";
 import { createWorldMapView, setWorldMapTargetCountry, updateWorldMapView, type WorldMapView } from "../dom/renderWorldMap";
@@ -44,6 +44,9 @@ installHintFacts(HINT_FACTS);
 /** Answered prompts after which Restart asks before wiping the run. */
 export const RESTART_CONFIRM_THRESHOLD = 5;
 
+/** Clues loaded before they are asked: enough that fast answers stay behind the downloads. */
+const CLUES_AHEAD = 6;
+
 export interface DailyPromptProgress {
   readonly score: number;
   readonly hintsUsed: number;
@@ -59,7 +62,7 @@ export interface SoloGameScreenOptions {
   readonly shell?: ShellContext;
   readonly countryIndex: CountryIndex;
   readonly engine: GameEngine;
-  readonly ranked?: { readonly session: RankedSession; readonly prompt: () => PromptContent | null; readonly subscribe: (callback: (events: readonly GameEvent[]) => void) => () => void };
+  readonly ranked?: { readonly session: RankedSession; readonly prompt: () => PromptContent | null; readonly upcoming: () => readonly PromptContent[]; readonly subscribe: (callback: (events: readonly GameEvent[], problem?: string) => void) => () => void };
   readonly selectedGameMode: PromptGameModeId;
   /**
    * From the route: "timed" runs show the clock in the GameBar and post to the leaderboard
@@ -194,7 +197,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   const freePlayToggle = el("button", {
     className: "freeplay-toggle",
     text: "Free play",
-    attrs: { type: "button", "aria-pressed": "false", title: "Pick any country on the map and name its capital — no prompts" },
+    attrs: { type: "button" },
   });
   const shell = options.shell;
   // A timed run needs a leaderboard mode and never applies to the daily.
@@ -370,7 +373,8 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
         if (roundHints?.countryId !== event.countryId) roundHints = { countryId: event.countryId, hints: [] };
         showHintPopover(event.hint.title, event.hint.message, roundHints.hints);
         roundHints.hints.push(event.hint);
-        showFeedback(views.feedback, isDailyChallenge ? `Hint ready. This round is now worth up to ${scoreDailyRound(dailyRoundHintsUsed, false, dailyRoundWrongGuesses)} points.` : "Hint ready.", "neutral");
+        // The hint speaks for itself, and the line above the answer says what the round is worth now.
+        hideFeedback(views.feedback);
         continue;
       }
 
@@ -567,13 +571,11 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     about.replaceChildren();
     freePlayEnabled = enabled;
     resetFreePlayProgress();
-    freePlayToggle.classList.toggle("is-active", enabled);
-    freePlayToggle.setAttribute("aria-pressed", String(enabled));
+    freePlayToggle.textContent = enabled ? "One by one" : "Free play";
     hideHintPopover();
     hideFeedback(feedback);
     input.value = "";
     render(false);
-    showFeedback(feedback, enabled ? "Free play: type as many capitals as you can — any order." : "Back to guided prompts.", "neutral");
   }
 
   function resetRun(message: string): void {
@@ -591,6 +593,16 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     hideResultsIn(element, resultsHost);
     dispatchAndRender(engine.dispatch({ type: "RESET_GAME", now: Date.now() }));
     showFeedback(feedback, message, "neutral");
+  }
+
+  /** The clues after this one, as far ahead as someone answering fast can get while they load. */
+  function upcomingClues(state: GameState): readonly PromptContent[] {
+    if (options.ranked) return options.ranked.upcoming();
+    return state.queue.remainingCountryIds.filter((id) => !state.guessedCountryIds.has(id)).slice(0, CLUES_AHEAD).flatMap((id) => {
+      const country = countryIndex.byId[id];
+      const category = getCategory(dailyAssignments.get(id) ?? state.categoryIds[0] ?? "");
+      return country && category ? [category.prompt(country)] : [];
+    });
   }
 
   function render(persist = true): void {
@@ -617,8 +629,11 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
     guessLabel.textContent = isCapitalRecallMode ? "Capital" : "Your guess";
     input.placeholder = isCapitalRecallMode ? "Type a capital" : "Type a country";
     panelHeading.textContent = held
-      ? held.categoryId === "capital-recall" ? held.country.capital : held.country.name
-      : freePlayEnabled ? "Name every capital you can" : PANEL_TITLES[categoryId ?? options.selectedGameMode] ?? "Name the country";
+      // On its map the country is only coloured in, so the card says which one it was.
+      ? held.categoryId !== "capital-recall" ? held.country.name : isCapitalRecallMode && capitalRecallMap ? `${held.country.capital}, ${held.country.name}` : held.country.capital
+      : freePlayEnabled ? "Name every capital"
+      : isCapitalRecallMode && capitalRecallMap && current ? `Capital of ${nameInSentence(current)}`
+      : PANEL_TITLES[categoryId ?? options.selectedGameMode] ?? "Name the country";
     renderRoundLine(state);
     if (freePlayEnabled) {
       updateFreePlayStatsView(stats, {
@@ -636,9 +651,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       activeMapPromptKey = null;
       if (dailyMap) setWorldMapTargetCountry(dailyMap, null);
       capitalRecallMap.element.classList.toggle("is-freeplay", freePlayEnabled);
-      if (prompt.imageSlot.firstElementChild !== capitalRecallMap.element) {
-        prompt.imageSlot.replaceChildren(capitalRecallMap.element);
-      }
+      prompt.showElement(capitalRecallMap.element);
       capitalRecallMap.update(
         freePlayEnabled ? freePlayGuessedCountryIds : state.guessedCountryIds,
         freePlayEnabled ? freePlayLatestCountryId : held ? null : current?.id ?? null,
@@ -648,10 +661,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       activeFlagColorTarget = null;
       if (held) panelHeading.textContent = held.country.name;
       else if (content.kind === "map-click") panelHeading.replaceChildren(document.createTextNode("Find "), el("span", { className: "map-round-target", text: content.value }));
-      if (prompt.imageSlot.firstElementChild !== dailyMap.element) {
-        prompt.imageSlot.replaceChildren(dailyMap.element);
-        if (!held) dailyMap.map.carryOn();
-      }
+      if (prompt.showElement(dailyMap.element) && !held) dailyMap.map.carryOn();
       const targetId = held?.country.id ?? current?.id ?? null;
       const mapPromptKey = `${held ? "over" : state.roundNumber}:${content.kind}:${targetId ?? "none"}`;
       const found = held?.points != null && targetId !== null ? new Set([targetId]) : cleanDailyMapCountryIds;
@@ -662,7 +672,6 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       for (const [id, path] of dailyMap.pathByCountryId) path.classList.toggle("is-wrong", id === missedId);
       if (activeMapPromptKey !== mapPromptKey) {
         activeMapPromptKey = mapPromptKey;
-        dailyMap.showCountryLabel(held ? targetId : null);
         if (targetId !== null && (held || content.kind === "map-highlight")) dailyMap.focusCountry(targetId);
         else if (options.dailyChallenge?.focusCodes?.length) dailyMap.focusCountries(options.dailyChallenge.focusCodes, { pad: 72, min: 0.6 });
         else dailyMap.resetView();
@@ -671,7 +680,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       activeMapPromptKey = null;
       activeFlagColorTarget = null;
       const won = held.points === null ? "missed" : "won";
-      prompt.imageSlot.replaceChildren(content?.kind === "flag-colors" || (content?.kind === "image" && content.presentation !== "shape" && held.categoryId !== "shapes")
+      prompt.showElement(content?.kind === "flag-colors" || (content?.kind === "image" && content.presentation !== "shape" && held.categoryId !== "shapes")
         ? createFlagImage(held.country.flagSrc, `Flag of ${held.country.name}`)
         : createOutline(getCategory("shapes")!.prompt(held.country).value, `Outline of ${held.country.name}`, won));
     } else if (content?.kind === "flag-colors") {
@@ -680,15 +689,14 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
         activeFlagColorTarget = content.value;
         flagColorReveal.reset(content.value);
       }
-      if (prompt.imageSlot.firstElementChild !== flagColorReveal.element) {
-        prompt.imageSlot.replaceChildren(flagColorReveal.element);
-      }
+      prompt.showElement(flagColorReveal.element);
     } else {
       activeFlagColorTarget = null;
       activeMapPromptKey = null;
       if (dailyMap) setWorldMapTargetCountry(dailyMap, null);
-      updatePromptView(prompt, content);
+      prompt.show(content);
     }
+    prompt.prepare(upcomingClues(state));
     updateAtlasView(atlas, countries, freePlayEnabled ? freePlayGuessedCountryIds : state.guessedCountryIds);
     const playing = state.status === "playing";
     const acceptingInput = freePlayEnabled || playing;
@@ -809,6 +817,11 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       }
       const events = engine.dispatch({ type: "SUBMIT_GUESS", value: input.value, now: Date.now(), auto: true });
       if (events.length > 0) dispatchAndRender(events);
+      else if (!options.ranked && engine.getState().currentCategoryId === "flag-colors") {
+        // The flag being typed is compared the moment Enter is pressed.
+        const typed = countryForGuess(countryIndex, input.value);
+        if (typed) fetchEarly(typed.flagSrc);
+      }
     },
     { signal: controller.signal },
   );
@@ -825,6 +838,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       }
 
       revealAnswerArmed = false;
+      if (timed) input.value = "";
       dispatchAndRender(engine.dispatch({ type: "REVEAL_ANSWER", now: Date.now() }));
       return;
     }
@@ -836,6 +850,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
   function skipRound(): void {
     dismissKeyboardIfTouchInput(input);
     hideHintPopover();
+    if (timed) input.value = "";
     dispatchAndRender(engine.dispatch(isDailyChallenge ? { type: "REVEAL_ANSWER", now: Date.now() } : { type: "SKIP_ROUND", now: Date.now() }));
   }
 
@@ -938,7 +953,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       return;
     }
     if (freePlayEnabled) {
-      roundLine.textContent = "Free play, in any order";
+      roundLine.textContent = "In any order.";
       return;
     }
     const total = getGameStats(countryIndex, state).totalCountries;
@@ -955,7 +970,10 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
       onBack: () => shell.goBack(timed ? () => shell.openLeaderboards(options.selectedGameMode, leaderboardVariant || undefined) : "play"),
       backLabel: timed ? "Back to leaderboards" : "Back",
       onHowToPlay: () => showHintPopover("How to play", getGameModeOption(options.selectedGameMode).description),
-      extraMenuItems: [{ label: timed ? "Restart run" : "Start a fresh run", icon: "rotate-ccw", onSelect: restartFromMenu }],
+      extraMenuItems: [
+        { label: timed ? "Restart run" : "Start a fresh run", icon: "rotate-ccw", onSelect: restartFromMenu },
+        { label: "Progress", icon: "check", onSelect: () => setAtlasOpen(atlas, true) },
+      ],
       leaveGuard: () => (timedRunInProgress() ? "This timed run is still going — it won't be posted." : null),
       timedVariant: () => leaderboardVariant || undefined,
       stats: stats.element,
@@ -989,7 +1007,7 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
                   tools,
                   ...(dailyBar ? [] : [el("div", {
                     className: "run-tools",
-                    children: [...(timerPanel ? [timerPanel] : []), ...(flagPoolSelector ? [flagPoolSelector.element] : []), atlas.element, resetButton],
+                    children: [...(timerPanel ? [timerPanel] : []), ...(flagPoolSelector ? [flagPoolSelector.element] : []), atlas.openButton, resetButton],
                   })]),
                 ],
               }),
@@ -997,18 +1015,18 @@ export function createSoloGameScreen(options: SoloGameScreenOptions): Screen {
           }),
         ],
       }),
+      ...(dailyBar ? [] : [atlas.element]),
     ],
   });
   markShellScreen(element, isDailyChallenge ? "focus" : "game");
 
   bindKeyboardAwareInput(element, input, controller.signal);
   if (timed) playTimer.setMode("count-up");
-  const unsubscribeRanked = options.ranked?.subscribe((events) => {
+  const unsubscribeRanked = options.ranked?.subscribe((events, problem) => {
     if (controller.signal.aborted) return;
     dispatchAndRender(events);
     if (events.some((event) => event.type === "GUESS_WRONG") && shouldAutoFocusTextInput()) input.select();
-    const lastResult = engine.getState().lastResult;
-    if (!events.length && lastResult?.type === "wrong") showFeedback(feedback, lastResult.message, "bad");
+    if (problem) showFeedback(feedback, problem, "bad");
   });
   renderDailyProgress();
   render();

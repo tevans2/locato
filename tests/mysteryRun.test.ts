@@ -40,12 +40,15 @@ function setup(options: { shell?: Partial<ShellContext>; postAttempt?: PostRanke
   return { screen, $, all, guess };
 }
 
+/** The run's numbers in the middle of the bar. */
+const barStats = (root: ParentNode): (string | null)[] => [...root.querySelectorAll(".shell-gamebar-stats .stat-value")].map((value) => value.textContent);
+
 describe("Mystery country (single-run: every run counts)", () => {
   it("hides five countries with a Best badge, and gives clues for every guess", () => {
     const ui = setup();
     const target = targets[0]!;
     expect(ui.$(".shell-run-pill")?.dataset.run).toBe("single");
-    expect(ui.$(".mystery-progress-label")?.textContent).toBe(`Country 1 of ${MYSTERY_ATTEMPT_COUNTRIES}`);
+    expect(barStats(ui.screen.element)).toEqual([`1 of ${MYSTERY_ATTEMPT_COUNTRIES}`, "0"]);
     const [first, second] = decoys(target, 2);
     ui.guess(first!);
     ui.guess(second!);
@@ -110,7 +113,7 @@ describe("Mystery country (single-run: every run counts)", () => {
     expect(stage.querySelectorAll(".gb-run-row")).toHaveLength(MYSTERY_ATTEMPT_COUNTRIES);
     stage.querySelector<HTMLButtonElement>(".shell-results-primary")!.click();
     await vi.waitFor(() => expect(stage.hidden).toBe(true));
-    expect(ui.$(".mystery-progress-label")?.textContent).toBe(`Country 1 of ${MYSTERY_ATTEMPT_COUNTRIES}`);
+    expect(barStats(ui.screen.element)).toEqual([`1 of ${MYSTERY_ATTEMPT_COUNTRIES}`, "0"]);
   });
 });
 
@@ -123,7 +126,7 @@ describe("Mystery country: today's mystery", () => {
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     const first = setup({ today: DATE });
     expect(first.$(".mystery-eyebrow")?.textContent).toBe("Today's mystery · 14 Oct");
-    expect(first.$(".mystery-progress")?.hidden).toBe(true);
+    expect(barStats(first.screen.element)).toEqual([]);
     const decoy = decoys(target, 1)[0]!;
     first.guess(decoy);
     first.screen.destroy();

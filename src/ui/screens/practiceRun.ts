@@ -43,8 +43,28 @@ export function shellOrFallback(shell: ShellContext | undefined, onHome: () => v
   };
 }
 
+export interface BarStats {
+  readonly element: HTMLElement;
+  /** One value per label, in the same order. */
+  readonly set: (...values: readonly string[]) => void;
+}
+
+/** A run's numbers for the middle of the game bar ("Route 1 of 5", "Points 120"). */
+export function createBarStats(...labels: readonly string[]): BarStats {
+  const values = labels.map(() => el("strong", { className: "stat-value" }));
+  return {
+    element: el("div", {
+      className: "stats-panel",
+      children: labels.map((label, index) => el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: label }), values[index]!] })),
+    }),
+    set: (...next) => values.forEach((value, index) => { value.textContent = next[index] ?? ""; }),
+  };
+}
+
 export interface PracticeBarOptions {
   readonly gameMode: GameModeId;
+  /** The run's numbers, in the middle of the bar. */
+  readonly stats?: HTMLElement;
   readonly extraMenuItems?: readonly GameBarMenuItem[];
   /** Returns a message while a run is in progress so leaving asks first. */
   readonly leaveGuard?: () => string | null;
@@ -59,6 +79,7 @@ export function createPracticeBar(root: HTMLElement, shell: ShellContext, option
     run: "practice",
     onBack: () => shell.goBack("play"),
     backLabel: "Back",
+    ...(options.stats ? { stats: options.stats } : {}),
     ...(options.onHowToPlay ? { onHowToPlay: options.onHowToPlay } : {}),
     ...(options.extraMenuItems ? { extraMenuItems: options.extraMenuItems } : {}),
     ...(options.leaveGuard ? { leaveGuard: options.leaveGuard } : {}),

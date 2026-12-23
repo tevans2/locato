@@ -38,7 +38,7 @@ import { shellIcon } from "../shell/icons";
 import { prefersReducedMotion, shellLayer, trapOverlay } from "../shell/layer";
 import { shareResult, type ResultsMissedCountry } from "../shell/ResultsCard";
 import type { ShellContext } from "../shell/types";
-import { createResultsStage, createRunList, formatNumber, insertIntoResults, shellOrFallback } from "./practiceRun";
+import { createBarStats, createResultsStage, createRunList, formatNumber, insertIntoResults, shellOrFallback } from "./practiceRun";
 import { createBestBar, createRankedResults, readSingleBest, submitRankedAttempt, type PostRankedAttempt } from "./rankedAttempt";
 import type { RankedSession } from "./RankedSession";
 import { trackGameComplete } from "../../app/analytics";
@@ -174,7 +174,6 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
       const picked = countryIndex.byId[countryId];
       if (!picked || state.status !== "playing" || busy) return;
       guessInput.input.value = picked.name;
-      view.showCountryLabel(countryId);
       setFeedback(`${picked.name}: press Enter or Guess.`);
     },
   });
@@ -195,16 +194,7 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   // ---- Panel -------------------------------------------------------------------------------
   const todayLabel = today ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${today.date}T12:00:00Z`)) : "";
   const eyebrow = el("p", { className: "round-line mystery-eyebrow" });
-  const howToButton = el("button", { className: "ghost-action", text: "How to play", attrs: { type: "button" }, on: { click: openHowToPlay } });
-  const switchLink = today && options.onPlayRun
-    ? el("button", { className: "ghost-action", text: "Play five countries", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })
-    : !today && options.onToday
-      ? el("button", { className: "ghost-action mystery-today-link", text: "Today's mystery", attrs: { type: "button" }, on: { click: () => options.onToday?.() } })
-      : null;
-  const progressLabel = el("span", { className: "mystery-progress-label" });
-  const scoreLabel = el("strong", { className: "mystery-running-score", text: "0 pts" });
-  const progress = el("p", { className: "round-line mystery-progress", children: [progressLabel, scoreLabel] });
-  progress.hidden = totalCountries === 1;
+  const runStats = createBarStats("Country", "Points");
   eyebrow.hidden = totalCountries > 1;
 
   const guessInput = createCountryGuessInput({
@@ -231,11 +221,11 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   const playControls = el("div", {
     className: "guess-play mystery-play-controls",
     children: [
-      guessInput.form,
+      guessList,
       el("div", { className: "guess-meter", children: [meterPips, el("p", { children: [meterLabel, document.createTextNode(" guesses")] })] }),
-      hintButton,
-      hintNotes,
       known,
+      hintNotes,
+      hintButton,
     ],
   });
   const outcome = el("section", { className: "guess-outcome mystery-outcome", attrs: { "aria-live": "polite" } });
@@ -243,19 +233,19 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   const nextButton = el("button", { className: "primary-action next-action mystery-next", attrs: { type: "button" } });
 
   const title = el("h1", { className: "mystery-title", text: "Which country is it?" });
-  const detail = el("p", { className: "round-more mystery-detail", text: "Guess any country. You'll see how far off it is, and which way to go." });
+  const detail = el("p", { className: "round-more card-note mystery-detail", text: "Guess any country to see how close it is." });
   const panel = el("aside", {
     className: "map-card mystery-panel",
     attrs: { "data-map-card": "" },
     children: [
-      progress,
       eyebrow,
       title,
       detail,
+      feedback,
+      el("div", { className: "round-tools", children: [giveUpButton] }),
       playControls,
       outcome,
-      guessList,
-      el("div", { className: "run-tools", children: [giveUpButton, howToButton, ...(switchLink ? [switchLink] : [])] }),
+      guessInput.form,
     ],
   });
 
@@ -270,9 +260,7 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   }
 
   function updateProgress(): void {
-    const done = finished.length >= totalCountries;
-    progressLabel.textContent = done ? "Run complete" : `Country ${index + 1} of ${MYSTERY_ATTEMPT_COUNTRIES}`;
-    scoreLabel.textContent = `${formatNumber(totalScore())} pts`;
+    runStats.set(`${index + 1} of ${MYSTERY_ATTEMPT_COUNTRIES}`, formatNumber(totalScore()));
   }
 
   function clueChip(text: string, tone: "yes" | "no" | "neutral", label: string): HTMLElement {
@@ -346,8 +334,8 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
     giveUpButton.hidden = !playing;
     giveUpButton.disabled = busy || !playing;
     detail.hidden = state.guesses.length > 0 || !playing;
-    guessList.hidden = !playing;
     title.hidden = !playing;
+    guessInput.form.hidden = !playing;
     guessInput.setState({ disabled: !playing, busy });
   }
 
@@ -359,7 +347,6 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   // ---- Countries ---------------------------------------------------------------------------
   function startCountry(): void {
     for (const code of pathByCode.keys()) paint(code, null);
-    view.showCountryLabel(null);
     view.resetView({ animate: false });
     outcome.hidden = true;
     outcome.replaceChildren();
@@ -441,7 +428,6 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
     const guess = state.guesses[state.guesses.length - 1]!;
     paint(guess.code, heatOf(guess.clues));
     guessInput.clear();
-    view.showCountryLabel(null);
     render();
     setFeedback(guess.clues.correct ? `${nameOf(guess.code)} — that's it!` : `${nameOf(guess.code)}: ${formatNumber(guess.clues.distanceKm)} km away, head ${COMPASS_WORDS[guess.clues.direction!]}.`, heatOf(guess.clues));
     if (state.status !== "playing") {
@@ -536,6 +522,7 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
       today ? todaySummary() : nextButton,
     );
     playControls.hidden = true;
+    setFeedback("");
     outcome.hidden = false;
     render();
     updateProgress();
@@ -648,6 +635,7 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   const bar = createBestBar(element, shell, {
     gameMode: "mystery",
     storage: options.storage,
+    ...(today ? {} : { stats: runStats.element }),
     onHowToPlay: openHowToPlay,
     extraMenuItems: today
       ? options.onPlayRun ? [{ label: "Play a five-country run", icon: "compass", onSelect: () => options.onPlayRun?.() }] : []

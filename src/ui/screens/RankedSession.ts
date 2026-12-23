@@ -1,4 +1,4 @@
-import { rankedRequest, type RankedAction, type RankedState } from "../../core/ranked";
+import { rankedRequest, type RankedAction, type RankedQuestion, type RankedState } from "../../core/ranked";
 import type { GameModeId } from "../../core/gameModes";
 import { leaderboardConfig } from "../../core/leaderboards";
 import type { TimedRunPosting } from "../../core/timer/leaderboardSync";
@@ -10,9 +10,26 @@ export class RankedSession {
   private chain: Promise<unknown> = Promise.resolve();
   private offset = 0;
   private firstGuessAt: number | null = null;
+  private leftId: string | null = null;
   constructor(readonly mode: GameModeId, readonly variant = "") {}
   get state(): RankedState { if (!this.snapshot) throw new Error("The game has not started."); return this.snapshot; }
   get signal(): AbortSignal { return this.controller.signal; }
+  /**
+   * The question to show. Once the player is done with one, that is the next one straight away, while
+   * the server is still checking the answer. Null if the next one isn't known (the last of a run).
+   */
+  get asked(): RankedQuestion | null {
+    const { question, next } = this.state;
+    return this.isLeaving ? next ?? null : question;
+  }
+  /** The player is done with the server's current question and the server hasn't said so yet. */
+  get isLeaving(): boolean { return this.leftId !== null && this.leftId === this.state.question?.id; }
+  /** Shows the next question before the server has confirmed this one is done. */
+  leaveQuestion(): void { this.leftId = this.state.question?.id ?? null; }
+  /** The answer didn't count: back to the question the server has. */
+  returnToQuestion(): void { this.leftId = null; }
+  /** Asks the server where the run stands, after a move whose reply was lost. */
+  async catchUp(): Promise<void> { await this.move({ type: "poll" }).catch(() => {}); }
   elapsedMs(): number {
     if (this.state.timeMs !== null) return this.state.timeMs;
     const penalty = this.state.penaltyMs ?? 0;
@@ -26,6 +43,7 @@ export class RankedSession {
     await this.chain.catch(() => {});
     const value = this.accept(await rankedRequest<RankedState>("/api/ranked/start", { gameMode: this.mode, variant: this.variant }, this.signal));
     this.firstGuessAt = null;
+    this.leftId = null;
     return value;
   }
   move(action: Omit<RankedAction, "runId" | "questionId">): Promise<RankedState> {

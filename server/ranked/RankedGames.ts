@@ -59,6 +59,9 @@ interface Challenge {
   /** Mystery country: the hidden country's code. Never in a view until its round is over. */
   readonly mystery?: string;
 }
+/** Quick-fire modes, where the next clue has to be on screen the moment the last one is answered. */
+const QUICK_FIRE: ReadonlySet<string> = new Set(["flags", "flag-colors", "shapes", "codes", "capitals", "capital-recall", "click-country", "spot-country"]);
+
 interface Run {
   readonly id: string;
   readonly userId: string;
@@ -68,6 +71,8 @@ interface Run {
   startedAt: number | null;
   readonly queue: Challenge[];
   questionId: string;
+  /** The id the challenge after this one will have, so its clue can be fetched early. */
+  nextQuestionId: string;
   questionAt: number;
   index: number;
   score: number;
@@ -191,7 +196,7 @@ export class RankedGames {
       catch { return { error: "Street View is unavailable. Please try again later." }; }
     }
     const now = this.clock();
-    const run: Run = { id: id(), userId, mode: mode as Run["mode"], variant, createdAt: now, startedAt: config?.metric === "time" ? null : now, queue, questionId: id(), questionAt: now, index: 0, score: 0, wrong: 0, wrongTotal: 0, revision: 0, finishedAt: null, busy: false, found: new Set(), marks: [], rounds: [], hints: 0, penaltyMs: 0, placements: new Map() };
+    const run: Run = { id: id(), userId, mode: mode as Run["mode"], variant, createdAt: now, startedAt: config?.metric === "time" ? null : now, queue, questionId: id(), nextQuestionId: id(), questionAt: now, index: 0, score: 0, wrong: 0, wrongTotal: 0, revision: 0, finishedAt: null, busy: false, found: new Set(), marks: [], rounds: [], hints: 0, penaltyMs: 0, placements: new Map() };
     if (mode === "flyover") run.flight = new AuthoritativeFlight(this.map, rng, now, now + 90_000);
     this.runs.set(run.id, run);
     try { await this.prepare(run); } catch { this.runs.delete(run.id); return { error: "Street View is unavailable. Please try again later." }; }
@@ -248,7 +253,7 @@ export class RankedGames {
         run.hints = 0;
         delete run.privateFrames;
         delete run.reveal;
-        run.questionId = id();
+        this.moveOn(run);
         if (run.index >= run.queue.length) run.finishedAt = this.clock();
         else {
           try { await this.prepare(run); }
@@ -281,7 +286,7 @@ export class RankedGames {
         detail("skipped", { countryCode: current.country.code });
         run.feedback = `Skipped — that was ${current.mode === "capital-recall" ? current.country.capital : current.country.name}. It can return later.`;
         run.queue.splice(run.index, 1); run.queue.push(current);
-        run.hints = 0; run.wrong = 0; run.questionId = id();
+        run.hints = 0; run.wrong = 0; this.moveOn(run);
         delete run.reveal; await this.prepare(run);
         return { advance: false, points: 0 };
       }
@@ -442,34 +447,49 @@ export class RankedGames {
     run.questionAt = this.clock();
   }
 
+  private moveOn(run: Run): void {
+    run.questionId = run.nextQuestionId;
+    run.nextQuestionId = id();
+  }
+
+  /** The one challenge after the current one. Nothing further ahead ever leaves the server. */
+  private upNext(run: Run): Challenge | undefined {
+    return run.finishedAt === null && QUICK_FIRE.has(run.mode) ? run.queue[run.index + 1] : undefined;
+  }
+
+  private ask(run: Run, current: Challenge, questionId: string): RankedQuestion {
+    let question: RankedQuestion;
+    const asset = `/api/ranked/${run.id}/asset/${questionId}`;
+    const country = current.country;
+    const common = { id: questionId, text: "Name this country." };
+    if (current.location) question = { ...common, kind: "pin", text: `Pin ${current.location.name}.`, mapTap: { id: questionId, name: current.location.name, category: current.location.category, difficulty: current.location.difficulty } };
+    else if (current.geo || current.street) question = { ...common, kind: current.geo ? "pin" : "street", text: current.geo ? "Look around the street, then pin the starting location." : "Name this country.", frames: (run.privateFrames ?? []).map((_, index) => ({ asset: `${asset}?frame=${index}` })) };
+    else if (current.split) question = { ...common, kind: "split", text: current.split.prompt };
+    else if (current.mystery) question = { ...common, kind: "mystery", text: "Find the mystery country.", mystery: { guessesAllowed: MYSTERY_MAX_GUESSES } };
+    else if (current.route) {
+      const name = (code: string) => INDEX.byCode.get(code)?.name ?? code;
+      question = { ...common, kind: "route", text: `Link ${name(current.route.start)} and ${name(current.route.end)} by land.`, route: current.route };
+    }
+    else if (current.mode === "name-all") question = { ...common, kind: "name-all", text: "Name every country." };
+    else if (current.mode === "click-country") question = { ...common, kind: "click", text: `Click ${country!.name}.` };
+    else if (current.mode === "spot-country") question = { ...common, kind: "spot", paths: current.mapCountry!.polygons.flatMap((p) => p) };
+    else if (current.mode === "puzzle") {
+      const c = current.mapCountry!;
+      question = { ...common, kind: "puzzle", text: `Place ${country!.name}.`, paths: c.polygons.flatMap((p) => p.map((r) => r.map(([x, y]) => [x - c.centre[0], y - c.centre[1]] as const))) };
+    } else {
+      const prompt = getCategory(current.mode)!.prompt(country!);
+      question = prompt.kind === "text" ? { ...common, kind: "text", text: prompt.value } : { ...common, kind: current.mode === "flag-colors" ? "flag-colors" : "image", asset: `${asset}?v=${run.revision}`, ...(prompt.presentation === "shape" ? { presentation: "shape" as const } : {}) };
+    }
+    return question;
+  }
+
   private view(run: Run): RankedState {
     const current = run.queue[run.index];
+    const upNext = this.upNext(run);
     let question: RankedQuestion | null = null;
-    const asset = `/api/ranked/${run.id}/asset/${run.questionId}`;
     if (run.finishedAt === null) {
       if (run.flight) question = run.flight.target ? { id: run.questionId, kind: "flight", text: run.flight.target.name } : null;
-      else if (current) {
-        const country = current.country;
-        const common = { id: run.questionId, text: "Name this country." };
-        if (current.location) question = { ...common, kind: "pin", text: `Pin ${current.location.name}.`, mapTap: { id: run.questionId, name: current.location.name, category: current.location.category, difficulty: current.location.difficulty } };
-        else if (current.geo || current.street) question = { ...common, kind: current.geo ? "pin" : "street", text: current.geo ? "Look around the street, then pin the starting location." : "Name this country.", frames: (run.privateFrames ?? []).map((_, index) => ({ asset: `${asset}?frame=${index}` })) };
-        else if (current.split) question = { ...common, kind: "split", text: current.split.prompt };
-        else if (current.mystery) question = { ...common, kind: "mystery", text: "Find the mystery country.", mystery: { guessesAllowed: MYSTERY_MAX_GUESSES } };
-        else if (current.route) {
-          const name = (code: string) => INDEX.byCode.get(code)?.name ?? code;
-          question = { ...common, kind: "route", text: `Link ${name(current.route.start)} and ${name(current.route.end)} by land.`, route: current.route };
-        }
-        else if (current.mode === "name-all") question = { ...common, kind: "name-all", text: "Name every country." };
-        else if (current.mode === "click-country") question = { ...common, kind: "click", text: `Click ${country!.name}.` };
-        else if (current.mode === "spot-country") question = { ...common, kind: "spot", paths: current.mapCountry!.polygons.flatMap((p) => p) };
-        else if (current.mode === "puzzle") {
-          const c = current.mapCountry!;
-          question = { ...common, kind: "puzzle", text: `Place ${country!.name}.`, paths: c.polygons.flatMap((p) => p.map((r) => r.map(([x, y]) => [x - c.centre[0], y - c.centre[1]] as const))) };
-        } else {
-          const prompt = getCategory(current.mode)!.prompt(country!);
-          question = prompt.kind === "text" ? { ...common, kind: "text", text: prompt.value } : { ...common, kind: current.mode === "flag-colors" ? "flag-colors" : "image", asset: `${asset}?v=${run.revision}`, ...(prompt.presentation === "shape" ? { presentation: "shape" as const } : {}) };
-        }
-      }
+      else if (current) question = this.ask(run, current, run.questionId);
       if (run.mode !== "daily" && question) {
         if (current?.country && (getCategory(current.mode) || current.mode === "spot-country")) question = { ...question, answerToken: rankedAnswerToken(run.questionId, current.country.code) };
         else if (current?.street) question = { ...question, answerToken: rankedAnswerToken(run.questionId, current.street.countryCode) };
@@ -478,6 +498,7 @@ export class RankedGames {
     return { runId: run.id, mode: run.mode, variant: run.variant, status: run.finishedAt === null ? "playing" : "complete", startedAt: run.startedAt, serverNow: this.clock(), endsAt: run.flight?.endsAt ?? null,
       index: run.index, total: run.flight ? this.map.filter((c) => c.targetable).length : run.queue.length, score: run.score,
       timeMs: run.finishedAt === null ? null : this.elapsed(run), ...(run.penaltyMs ? { penaltyMs: run.penaltyMs } : {}), question,
+      ...(upNext ? { next: this.ask(run, upNext, run.nextQuestionId) } : {}),
       ...(run.flight ? { plane: run.flight.plane, reaches: run.flight.reaches } : {}), found: [...(run.flight?.visited ?? run.found)], hints: run.hints, wrongAnswers: run.wrongTotal, ...(run.result ? { result: run.result } : {}), ...(run.feedback ? { feedback: run.feedback } : {}) };
   }
 
@@ -508,16 +529,20 @@ export class RankedGames {
 
   async asset(userId: string, runId: string, questionId: string, url: URL): Promise<Response> {
     const run = this.find(userId, runId);
-    if (!run || run.finishedAt !== null || run.questionId !== questionId) return new Response("Not found", { status: 404 });
-    const current = run.queue[run.index];
+    if (!run || run.finishedAt !== null) return new Response("Not found", { status: 404 });
+    const isNext = questionId === run.nextQuestionId;
+    const current = isNext ? this.upNext(run) : questionId === run.questionId ? run.queue[run.index] : undefined;
+    if (!current) return new Response("Not found", { status: 404 });
     if (run.privateFrames) {
       const index = Number(url.searchParams.get("frame") ?? 0);
       if (!Number.isInteger(index) || !run.privateFrames[index]) return new Response("Not found", { status: 404 });
       return streetImage(run.privateFrames[index]!, url);
     }
-    if (!current?.country) return new Response("Not found", { status: 404 });
-    const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
-    if (run.reveal) return new Response(run.reveal.png(), { headers: { ...headers, "content-type": "image/png" } });
+    if (!current.country) return new Response("Not found", { status: 404 });
+    // One question's picture never changes under its address, so a clue fetched early is still there when it is asked.
+    const headers = { "cache-control": "private, max-age=600", "x-content-type-options": "nosniff" };
+    const reveal = isNext && current.mode === "flag-colors" ? new FlagReveal(current.country.flagSrc) : run.reveal;
+    if (reveal) return new Response(reveal.png(), { headers: { ...headers, "content-type": "image/png" } });
     const prompt = getCategory(current.mode)?.prompt(current.country);
     if (prompt?.kind !== "image") return new Response("Not found", { status: 404 });
     return new Response(gameArtwork(prompt.value), { headers: { ...headers, "content-type": "image/png" } });

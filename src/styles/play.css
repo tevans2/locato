@@ -2,16 +2,27 @@
    map, the map as the whole screen with the question on a card. */
 .game-screen { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); overflow: clip; background: var(--page); }
 .game-screen:is(.has-virtual-keyboard, .is-mobile-typing) { inset: var(--viewport-top, 0px) 0 auto; height: var(--viewport-height, 100dvh); }
+/* Shown while a game loads, or when it couldn't. A quick load never gets as far as showing it. */
+.loading-screen { grid-template: none; place-content: center; justify-items: center; gap: 4px; padding: 24px; text-align: center; animation: loading-in 0.2s 0.3s both; }
+.loading-screen.is-error { animation: none; }
+.loading-screen h1 { font-size: 22px; line-height: 1.25; }
+.loading-screen p { color: var(--soft); }
+.loading-screen .ghost-action { margin-top: 12px; }
+.loading-screen .primary-action { min-height: 44px; padding: 0 20px; order: -1; margin-top: 16px; }
+.loading-screen :is(h1, p) { order: -2; }
+@keyframes loading-in { from { opacity: 0; } }
 .play-layout { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--side-column); gap: clamp(32px, 5vw, 72px); padding: 0 var(--side) 72px; overflow: hidden auto; }
 
 /* ---- The clue ------------------------------------------------------------------------------ */
 .flag-card { display: grid; min-height: 0; }
 .flag-slot { display: grid; place-items: center; container-type: size; }
-.flag-image { width: min(100cqw, var(--ratio, 1.5) * 100cqh, var(--ratio, 1.5) * 66.7cqw); aspect-ratio: var(--ratio, 1.5); border-radius: 4px; animation: appear .3s var(--ease); }
+.flag-image { width: min(100cqw, var(--ratio, 1.5) * 100cqh, var(--ratio, 1.5) * 66.7cqw); aspect-ratio: var(--ratio, 1.5); border-radius: 4px; }
+/* The clues that come next, loaded and out of sight. */
+.flag-slot > .is-early { position: absolute; inset: 0 auto auto 0; visibility: hidden; }
 .clue-plate { display: grid; place-items: center; width: min(100cqw, 150cqh); aspect-ratio: 3 / 2; padding: 4%; border-radius: var(--r); background: var(--plate); overflow: hidden; }
-.prompt-text { max-width: 100%; font-size: clamp(28px, min(150cqw / var(--prompt-len), 38cqh), 176px); font-weight: 600; line-height: 1.05; letter-spacing: -.02em; text-align: center; animation: appear .3s var(--ease); }
+.prompt-text { max-width: 100%; font-size: clamp(28px, min(150cqw / var(--prompt-len), 38cqh), 176px); font-weight: 600; line-height: 1.05; letter-spacing: -.02em; text-align: center; }
 .clue-plate.is-outline { background: var(--sea); }
-.country-shape-prompt { width: 100%; height: 100%; background: var(--sun); mask: var(--shape) center / contain no-repeat; transition: background .3s; animation: appear .3s var(--ease); }
+.country-shape-prompt { width: 100%; height: 100%; background: var(--sun); mask: var(--shape) center / contain no-repeat; transition: background .3s; }
 .clue-plate.is-won .country-shape-prompt { background: var(--leaf); }
 .flag-color-reveal { position: relative; width: min(100cqw, var(--ratio, 1.5) * (100cqh - 48px), var(--ratio, 1.5) * 66.7cqw); --ratio: calc(var(--flag-natural-width, 3px) / var(--flag-natural-height, 2px)); }
 .flag-color-reveal-canvas { width: 100%; height: auto; border-radius: 4px; background: var(--sea); animation: none; }
@@ -26,8 +37,8 @@
 .panel-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .panel-title h1 { outline: none; }
 .map-round-target { white-space: normal; }
-.round-line { display: flex; align-items: center; gap: 5px; margin-bottom: 8px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.round-line .shell-icon { margin-right: 3px; color: var(--right); }
+.round-line { display: flex; align-items: center; margin-bottom: 8px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.round-line .shell-icon { margin-right: 6px; color: var(--right); }
 .round-line b { animation: tick .3s var(--ease); }
 .round-line { white-space: pre-wrap; }
 .guess-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -65,25 +76,59 @@
 .flag-pool-option { display: grid; place-items: center; min-width: 44px; height: 38px; padding: 0 12px; border-radius: var(--r-in); font-weight: 500; transition: background var(--fast), color var(--fast); }
 .flag-pool-option:hover { background: var(--tint); }
 .flag-pool-option.is-active { background: var(--btn); color: var(--on-btn); }
-.freeplay-toggle { min-height: 36px; padding: 0 12px; border-radius: var(--r-in); background: var(--tint); font-weight: 500; }
-.freeplay-toggle.is-active { background: var(--btn); color: var(--on-btn); }
+.freeplay-toggle { flex: none; min-height: 32px; margin: -3px -10px -2px 0; padding: 0 10px; border-radius: var(--r-in); font-weight: 500; white-space: nowrap; }
+.freeplay-toggle:hover { background: var(--tint); }
 
-/* ---- On a map ------------------------------------------------------------------------------ */
+/* ---- On a map ------------------------------------------------------------------------------
+   The map is the screen. The card holds the question, one line under it, and the answer row along
+   its bottom edge. The run's numbers are in the bar and everything else is in the bar's menu.
+   Rows: 1 what it's worth · 2 the question · 3 the line, with quiet actions on its right · then the
+   rest, and the answer row or button last. It grows upwards, so the answer row never moves. */
 .is-on-map .play-layout { display: block; padding: 0; overflow: hidden; border-top: 1px solid var(--hair); }
 .is-on-map .flag-card { position: absolute; inset: 0; }
 .is-on-map .flag-slot { container-type: normal; }
-.is-on-map .answer-panel, .map-card { position: absolute; z-index: 2; left: var(--edge); bottom: 24px; display: block; width: 380px; max-height: calc(100% - 48px); padding: 24px; overflow-y: auto; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
-.is-on-map .panel-top { align-self: stretch; padding: 0; }
-:is(.is-on-map .answer-panel, .map-card) h1 { font-size: 28px; }
-.is-on-map .answer-panel > :is(form, .next-action) { margin-top: 20px; }
-:is(.is-on-map .answer-panel, .map-card) .input-row { background: var(--tint); box-shadow: 0 0 0 1px var(--hair); }
-:is(.is-on-map .answer-panel, .map-card) .input-row:focus-within { box-shadow: var(--ring); }
-:is(.is-on-map .answer-panel, .map-card) .flag-pool-toggle { background: var(--tint); }
-.is-on-map .run-tools { margin-top: 0; }
-/* The button stays last on a card, under what it is about. */
-.is-on-map.is-round-over .answer-panel { display: flex; flex-direction: column; }
-.is-on-map.is-round-over .panel-rest { padding-top: 8px; }
-.is-on-map.is-round-over .next-action { order: 3; flex: none; }
+.is-on-map .answer-panel, .map-card { --pad: 20px; position: absolute; z-index: 2; left: var(--edge); bottom: 24px; display: grid; grid-template: none / minmax(0, 1fr) auto; align-content: start; width: 400px; max-height: calc(100% - 48px); padding: 18px var(--pad) var(--pad); overflow-y: auto; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
+.is-on-map .answer-panel::before, .map-card::before { content: ""; grid-area: 1 / 1 / 4 / -1; pointer-events: none; }
+.is-on-map :is(.panel-top, .panel-rest), .maptap-play-panel { display: contents; }
+.is-on-map :is(.panel-top, .panel-rest) > *, .is-on-map .answer-panel > *, .map-card > *, .maptap-play-panel > * { grid-column: 1 / -1; }
+.is-on-map .run-tools { display: none; }
+.is-on-map .answer-panel > :is(form, .next-action) { grid-row: auto; }
+
+:is(.is-on-map .answer-panel, .map-card) h1:not(.shell-results *) { font-size: 22px; line-height: 1.25; }
+:is(.is-on-map .answer-panel .panel-title, .map-card > h1, .maptap-play-panel > h1) { grid-row: 2; }
+.is-on-map .panel-title { flex-wrap: nowrap; }
+.map-card .round-line { grid-row: 1; margin: 0 0 2px; }
+.is-on-map :is(.answer-panel .round-line, .card-note, .feedback) { grid-area: 3 / 1; min-height: 24px; margin: 4px 0 0; }
+:is(.is-on-map .answer-panel .round-line, .map-card .round-line, .card-note) { font-weight: 400; color: var(--soft); }
+.is-on-map .feedback.neutral { font-weight: 400; color: var(--soft); }
+/* One line at a time: what to do, or how the last guess went. */
+.is-on-map:not(.is-round-over) :is(.answer-panel, .map-card):has(.feedback:not([hidden], :empty, .is-spoken-only)) :is(.card-note, .panel-top .round-line) { display: none; }
+.is-on-map .round-tools { grid-area: 3 / 2; align-self: start; flex-wrap: nowrap; gap: 0 14px; margin: 4px 0 0 16px; }
+.is-on-map .round-tools > button { min-height: 24px; padding: 0; background: none; box-shadow: none; color: var(--soft); font-weight: 500; text-underline-offset: 4px; }
+.is-on-map .round-tools > button:hover:not(:disabled) { background: none; color: var(--ink); text-decoration: underline; }
+/* A finger needs more room than the words take. */
+.is-on-map .round-tools > button { position: relative; }
+.is-on-map .round-tools > button::after { content: ""; position: absolute; inset: -10px -6px; }
+
+.is-on-map .guess-form { order: 9; position: sticky; bottom: calc(-1 * var(--pad)); display: flex; flex-direction: column-reverse; margin: 16px calc(-1 * var(--pad)) calc(-1 * var(--pad)); background: var(--plate); }
+.is-on-map .input-row { height: 60px; padding: 0 8px 0 var(--pad); border-top: 1.5px solid var(--hair); border-radius: 0; background: none; transition: border-color var(--fast); }
+.is-on-map .input-row:focus-within { box-shadow: none; border-color: var(--ink); }
+.is-on-map .input-row .primary-action { padding: 0 12px; transition: background .12s, color .12s; }
+/* Matching countries open above the row, so it stays where it is. */
+.is-on-map .country-suggestions { margin: 0; padding: 6px calc(var(--pad) - 10px); border-top: 1px solid var(--hair); }
+.is-on-map .input-row input:is([type="text"], :not([type])) { height: 100%; padding: 0; }
+/* The button lights up once there is something to send. */
+.is-on-map .input-row:has(input:placeholder-shown) .primary-action { background: none; color: var(--soft); }
+:is(.is-on-map .answer-panel, .map-card) .next-action { order: 9; min-height: 48px; margin-top: 18px; padding: 0 16px 0 18px; font-size: 16px; }
+.is-on-map .guess-outcome .next-action { margin-top: 8px; }
+
+.is-on-map .panel-rest > :is(.round-about-slot:not(:empty), .hint-popover, .result-list:not(:empty)) { margin-top: 10px; }
+.map-card h1:not([hidden]) ~ .guess-outcome { margin-top: 6px; }
+.map-card > h1 + .round-more { margin-top: 4px; }
+
+/* Which countries to play, or free play, on the question's own line. */
+.scope-select { flex: none; field-sizing: content; width: auto; max-width: 160px; height: 32px; margin: -2px -6px -3px 0; padding: 0 26px 0 8px; text-align-last: right; border-radius: var(--r-in); background-color: transparent; background-position: right 4px center; background-size: 16px; font-weight: 500; }
+.scope-select:hover { background-color: var(--tint); }
 
 /* ---- The bar's numbers --------------------------------------------------------------------- */
 .shell-gamebar .stats-panel { display: flex; align-items: baseline; gap: 20px; font-variant-numeric: tabular-nums; }
@@ -156,10 +201,11 @@
   /* On a map, the card is a tray along the bottom. */
   .is-on-map .play-layout { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0; padding: 0; }
   .is-on-map .flag-card { position: relative; inset: auto; }
-  .is-on-map .answer-panel, .map-card { position: relative; left: 0; bottom: 0; width: auto; max-height: 56dvh; padding: 16px var(--edge) max(16px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -1.5px 0 var(--ink); }
-  :is(.is-on-map .answer-panel, .map-card) h1 { font-size: 22px; }
-  .is-on-map .answer-panel > :is(form, .next-action) { margin-top: 12px; }
-  .is-on-map .panel-rest { min-height: 0; }
+  .is-on-map .answer-panel, .map-card { --pad: var(--edge); position: relative; left: 0; bottom: 0; width: auto; max-height: 56dvh; padding: 14px var(--pad) max(16px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -1.5px 0 var(--ink); }
+  .is-on-map .guess-form { bottom: calc(-1 * max(16px, env(safe-area-inset-bottom))); margin: 12px calc(-1 * var(--pad)) calc(-1 * max(16px, env(safe-area-inset-bottom))); padding-bottom: env(safe-area-inset-bottom); }
+  .is-on-map .input-row { height: 56px; }
+  .is-on-map .input-row .primary-action { padding: 0 8px; }
+  :is(.is-on-map .answer-panel, .map-card) .next-action { margin-top: 14px; }
   /* While typing, only the clue, the question and the answer row stay. */
   .is-mobile-typing .play-layout { padding-bottom: 8px; }
   .is-mobile-typing :is(.run-tools, .shell-gamebar-stats) { display: none; }
@@ -170,25 +216,21 @@
 @media (max-height: 520px) and (min-width: 600px) {
   .play-layout { padding-bottom: 16px; gap: 24px; }
   .panel-top { padding-bottom: 12px; }
-  .is-on-map .answer-panel, .map-card { bottom: 12px; width: 320px; max-height: calc(100% - 24px); padding: 16px; }
+  .is-on-map .answer-panel, .map-card { --pad: 16px; bottom: 12px; width: 320px; max-height: calc(100% - 24px); padding-top: 14px; }
 }
 
 /* ---- Naming, finding and spotting countries, and the puzzle -------------------------------- */
-.scope-prompt { display: grid; gap: 12px; margin-top: 16px; }
-.answer-panel :is(.scope-prompt select) { background-color: var(--tint); }
 .round-tools:not(:has(> :not([hidden]))) { display: none; }
 .world-globe-panel { position: absolute; inset: 0; background: var(--sea); }
-.world-globe-canvas { position: absolute; inset: 0; cursor: grab; }
+.world-globe-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
 .world-globe-canvas:active { cursor: grabbing; }
 .world-map-country-label { position: absolute; z-index: 1; padding: 6px 10px; border-radius: 6px; background: var(--plate); box-shadow: var(--edge-line); font-weight: 600; pointer-events: none; }
 
 .country-guess-screen[data-mode="puzzle"] .answer-panel { top: 24px; display: flex; flex-direction: column; overflow: hidden; }
-.country-guess-screen[data-mode="puzzle"] .panel-top { align-self: start; }
-.country-guess-screen[data-mode="puzzle"] .panel-rest { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.country-guess-screen[data-mode="puzzle"] .panel-rest > :is(button, .puzzle-piece-tray) { align-self: stretch; }
-.country-guess-screen[data-mode="puzzle"] .panel-rest > .puzzle-piece-tray { flex: 1; }
+.country-guess-screen[data-mode="puzzle"] .puzzle-piece-tray { flex: 1; margin-top: 16px; }
+.country-guess-screen[data-mode="puzzle"] .puzzle-check-button { flex: none; }
 .puzzle-map-panel, .puzzle-board-shell { position: absolute; inset: 0; background: var(--sea); }
-.puzzle-board-svg { position: absolute; left: calc(var(--edge) + 404px); top: 24px; width: calc(100% - var(--edge) - 428px); height: calc(100% - 48px); overflow: visible; touch-action: none; cursor: grab; }
+.puzzle-board-svg { position: absolute; left: calc(var(--edge) + 424px); top: 24px; width: calc(100% - var(--edge) - 448px); height: calc(100% - 48px); overflow: visible; touch-action: none; cursor: grab; }
 .puzzle-board-svg.is-panning { cursor: grabbing; }
 .puzzle-continent-silhouette-country { fill: var(--map-land-fill); stroke: var(--map-land-fill); stroke-width: 1; }
 .puzzle-target-country { fill: none; stroke: none; }
@@ -213,8 +255,6 @@
   .puzzle-border-toggle { right: 12px; top: 12px; min-height: 40px; font-size: 14px; }
   .puzzle-piece-tray { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 112px; overflow: auto hidden; }
   .puzzle-piece-card { touch-action: pan-x; }
-  .scope-prompt { margin-top: 10px; }
-  .scope-prompt .round-more { display: none; }
 }
 
 /* ---- Matching countries under an answer row ------------------------------------------------ */
@@ -247,29 +287,28 @@ button.gb-run-row[aria-pressed="true"] { background: var(--tint); box-shadow: -8
 .gb-run-value.is-miss { color: var(--lost); }
 
 /* ---- MapTap -------------------------------------------------------------------------------- */
-.maptap-run { justify-content: space-between; }
-.is-daily-stage .maptap-run { justify-content: flex-start; }
-.maptap-status { margin-top: 12px; }
+.maptap-status { margin-top: 2px; }
 .maptap-status:empty { display: none; }
-.maptap-setup { display: grid; gap: 16px; }
-.maptap-category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; }
-.maptap-category-option { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: var(--r-in); background: var(--tint); cursor: pointer; }
-.maptap-category-option strong { font-weight: 500; font-size: 15px; }
+.maptap-setup .maptap-toggle-all { flex: none; min-height: 32px; margin: -3px -10px -2px 0; padding: 0 10px; font-weight: 500; }
+.maptap-selection-summary { margin-top: 4px; color: var(--soft); }
+.maptap-category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin: 12px 0; padding: 0; border: 0; }
+.maptap-category-option { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.maptap-category-option strong { font-weight: 500; }
 .maptap-category-copy { flex: 1; min-width: 0; line-height: 1.2; }
 .maptap-category-count { display: none; }
-.maptap-setup-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--soft); }
-.maptap-setup-toolbar button { padding: 0; background: none; font-weight: 500; color: var(--ink); white-space: nowrap; }
-.maptap-setup-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.maptap-setup-options label { display: grid; gap: 4px; }
-.maptap-setup-options select { width: 100%; background-color: var(--tint); }
-.maptap-start-action { min-height: 56px; font-size: 18px; }
+.maptap-setup-options label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-top: 1px solid var(--hair); color: var(--soft); }
+.maptap-setup-options .scope-select { max-width: none; margin-block: 0; color: var(--ink); }
+.maptap-start-action { width: 100%; min-height: 48px; margin-top: 10px; }
+/* On a short screen the choices scroll and Start stays in reach. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .maptap-start-action { position: sticky; bottom: 0; }
+}
 .maptap-info { display: grid; grid-template-columns: 96px 1fr; gap: 14px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 15px; animation: appear .3s; }
 .maptap-info-photo { width: 96px; height: 96px; object-fit: cover; border-radius: 4px; }
 .maptap-info-photo[hidden] + .maptap-info-extract { grid-column: 1 / -1; }
 .maptap-info-extract { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 @media (max-width: 799px) {
-  .maptap-setup { gap: 12px; }
-  .maptap-category-grid { gap: 6px; }
+  .maptap-category-grid { margin: 8px 0; }
   .maptap-info { grid-template-columns: 64px 1fr; }
   .maptap-info-photo { width: 64px; height: 64px; }
   .maptap-info-extract { -webkit-line-clamp: 3; }

@@ -9,9 +9,6 @@ export interface CapitalRecallMapView {
   readonly destroy: () => void;
 }
 
-/** Capitals written on the map at once: the latest ones. */
-const NAMED_CAPITALS = 14;
-
 export function createCapitalRecallMapView(countryIndex: CountryIndex, options: { readonly signal?: AbortSignal } = {}): CapitalRecallMapView {
   const world = createWorldMap({
     label: "World map with the capitals you have named. Drag to move, scroll to zoom.",
@@ -33,26 +30,15 @@ export function createCapitalRecallMapView(countryIndex: CountryIndex, options: 
     // In free play the "current" country is the one just named, so it stays green.
     const asking = current && !guessedCountryIds.has(current.id) ? current : null;
     if (asking) fills[asking.code] = MAP_COLOURS.ask;
-    // One that was passed on: still yellow while its capital is shown.
+    // One that was passed on stays yellow while the card says its capital.
     const passed = asking ? undefined : countryOf(latestCountryId);
     if (passed) fills[passed.code] ??= MAP_COLOURS.ask;
     map.set({ fills });
-    map.whenReady(() => {
-      const latest = countryOf(latestCountryId);
-      const label = (country: Country, text: string): readonly { readonly text: string; readonly at: readonly [number, number] }[] => {
-        const at = map.labelPlace(country.code);
-        return at ? [{ text, at }] : [];
-      };
-      map.set({
-        names: solved.slice(-NAMED_CAPITALS).reverse().filter((country) => asking || country !== latest).flatMap((country) => label(country, country.capital)),
-        tags: asking ? label(asking, asking.name) : latest ? label(latest, latest.capital) : [],
-      });
-    });
     const target = asking?.id ?? latestCountryId;
     if (target === shown) return;
     shown = target;
     const focus = countryOf(target);
-    if (focus) map.fit([focus.code], { pad: 72, zoom: 0.5, min: 0.35 });
+    if (focus) map.fit([focus.code], { pad: 72, zoom: 0.5, min: 0.35, quick: true });
     else map.whole();
   }
 

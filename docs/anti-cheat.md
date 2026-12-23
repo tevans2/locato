@@ -51,18 +51,28 @@ matchers. No typing debounce, transport spacing or minimum guess delay is added;
 still have an abuse rate limit. Name All queues rapid answers without dropping them.
 The current clue includes an `answerToken` fingerprint for that immediate feedback.
 **This is dictionary-recoverable current-answer information, not a secret or an anti-bot
-boundary.** It exposes no future questions and never authorizes a move, timing or score.
+boundary.** It never authorizes a move, timing or score.
 The backend independently rechecks every action; rejected predictions roll back and cannot
-finish or post a run. The next private clue and completed result still require a server
-response. Keeping every current answer secret from JavaScript would require waiting for
-server validation before correct-answer feedback.
+finish or post a run. The completed result still requires a server response. Keeping every
+current answer secret from JavaScript would require waiting for server validation before
+correct-answer feedback.
+
+**One clue ahead.** Flags, Flag Colours, Shapes, Codes, Capitals, Capital Recall, Click Country and
+Spot Country also send the clue after the current one (`next`), so the browser can load it early
+and show it the moment an answer or a pass is given. Before this, every timed answer waited for a
+round trip, for the server to draw the flag, and for the download. `next` carries no
+`answerToken`, its hidden flag has nothing uncovered, and an answer to it is refused until the
+server has accepted the current one. The rest of the queue never leaves the server, and the
+other modes send no `next`. The cost: a script, or someone reading network traffic, can see
+one clue early. They could already read the current answer from its token, so this adds
+little, and the server's own clock and checks are unchanged.
 Guest/practice play continues locally. Outside Flyover and Daily it cannot upload final values to ranked boards. Educational country data, public practice assets, and
 map geography remain public: a browser needs visible geography to render a playable game.
 
 ## API boundaries
 
 - `POST /api/ranked/start` validates mode/variant and creates a cryptographically random,
-  account-bound game. Its queue and private random seed remain on the server.
+  account-bound game. Its private random seed and its queue, past the one clue sent ahead in quick-fire modes, remain on the server.
 - `POST /api/ranked/action` accepts the current question ID and a move. A server checks the
   answer, pin, placement, split line or flight controls. Hint, Pass and Reveal are also
   server actions; each Reveal adds 20 seconds to a timed run's verified time. Puzzle drops record each piece offset; Check accuracy only completes a
@@ -73,7 +83,7 @@ map geography remain public: a browser needs visible geography to render a playa
   does not work. Exact retries within five minutes keep the original best timestamp and do
   not record duplicate account games.
 - `POST /api/daily` without a run ID accepts the original local result: date/seed, bounded score/time, ten marks, and consistent review totals/penalties when included. Share text is regenerated. SQLite marks these results `verified = 0`; this validation cannot prove gameplay. Existing completed results stay immutable. A supplied legacy run ID still requires its completed server result, with no fallback to raw totals. The older ranked Daily API and its attempt reservations remain only for compatibility with older clients.
-- `/api/ranked/<run>/asset/<question>` requires its owner's session and current question.
+- `/api/ranked/<run>/asset/<question>` requires its owner's session and the current question, or the one sent ahead.
   Multiplayer artwork uses opaque, short-lived capability URLs, revoked after the round.
   Flag/shape clues are raster images with no SVG names/IDs. Flag Colours sends only revealed
   pixels. Highlight clues send anonymous visible geometry rather than answer codes.
@@ -142,7 +152,7 @@ server verification applies to new submissions outside Flyover and Daily, not re
 A script can recognize a visible flag/outline, match anonymous geometry to a public atlas,
 identify a street image, type valid answers, or steer a plane with permitted controls. Outside Flyover and Daily the
 server can enforce rules and physics but cannot reliably distinguish those inputs from a
-skilled person. Private future questions remove advance knowledge; visible clues cannot be
+skilled person. Keeping the queue private, past one clue, removes advance knowledge; visible clues cannot be
 made secret from the person or software displaying them. Bot detection needs additional
 behavioral signals, review and moderation, with false positives considered. Obfuscation or
 "private" JavaScript variables are not an anti-cheat boundary.
@@ -156,7 +166,7 @@ it does not prevent a bot from submitting valid answers quickly.
 submissions outside the intentional Flyover and Daily exceptions. It verifies ownership, expiry, variant
 and result matching, private clue payloads and daily reservation. `rankedUI.test.ts` plays the
 actual frontend and HTTP handler, including original controls, country shortcuts, idle timers,
-Hint/Pass and immediate feedback while responses are held back. `rankedMigration.test.ts`
+Hint/Pass, and immediate feedback and next clues while responses are held back. `rankedMigration.test.ts`
 checks historical restoration, timestamps, improvements, provenance and pagination in SQLite.
 
 Flyover tests compare signed-in and guest movement frame by frame while all HTTP responses

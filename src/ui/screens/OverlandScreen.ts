@@ -44,7 +44,7 @@ import { shouldAutoFocusTextInput } from "../dom/mobileKeyboard";
 import { shellIcon } from "../shell/icons";
 import { shellLayer, trapOverlay } from "../shell/layer";
 import type { ShellContext } from "../shell/types";
-import { createDailyStageBar, createResultsStage, createRunList, formatNumber, insertIntoResults, shellOrFallback, type DailyStageBar, type DailyStageProgress } from "./practiceRun";
+import { createBarStats, createDailyStageBar, createResultsStage, createRunList, formatNumber, insertIntoResults, shellOrFallback, type DailyStageBar, type DailyStageProgress } from "./practiceRun";
 import { createBestBar, createRankedResults, readSingleBest, submitRankedAttempt, type PostRankedAttempt } from "./rankedAttempt";
 import type { RankedSession } from "./RankedSession";
 import { trackGameComplete } from "../../app/analytics";
@@ -184,16 +184,8 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
   // ---- Panel -------------------------------------------------------------------------------
   const eyebrow = el("p", { className: "round-line overland-eyebrow" });
   const routeTitle = el("h1", { className: "overland-route" });
-  const routeDetail = el("p", { className: "round-more overland-route-detail" });
-  const howToButton = el("button", { className: "ghost-action", text: "How to play", attrs: { type: "button" } });
-  const switchLink = today && options.onPlayRun
-    ? el("button", { className: "ghost-action", text: "Play five routes", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })
-    : !daily && !today && options.onTodaysRoute
-      ? el("button", { className: "ghost-action overland-today-link", text: "Today's route", attrs: { type: "button" }, on: { click: () => options.onTodaysRoute?.() } })
-      : null;
-
-  const progressLabel = el("span", { className: "overland-progress-label" });
-  const scoreLabel = el("strong", { className: "overland-running-score", text: "0 pts" });
+  const routeDetail = el("p", { className: "round-more card-note overland-route-detail" });
+  const runStats = createBarStats("Route", "Points");
   const todayLabel = today ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${today.date}T12:00:00Z`)) : "";
 
   const guessInput = createCountryGuessInput({
@@ -221,26 +213,25 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
   const hintButton = el("button", { className: "secondary-action hint-row overland-hint", attrs: { type: "button" } });
   const hintNote = el("p", { className: "round-more overland-hint-note" });
   const giveUpButton = el("button", { className: "ghost-action overland-give-up", text: "Give up", attrs: { type: "button" } });
-  const playControls = el("div", { className: "guess-play overland-play-controls", children: [form, meter, guessList, hintButton, hintNote] });
+  const playControls = el("div", { className: "guess-play overland-play-controls", children: [guessList, meter, hintNote, hintButton] });
 
   const outcome = el("section", { className: "guess-outcome overland-outcome", attrs: { "aria-live": "polite" } });
   outcome.hidden = true;
   const nextButton = el("button", { className: "primary-action next-action overland-next", attrs: { type: "button" } });
 
-  const progressSection = el("p", { className: "round-line overland-progress", children: [progressLabel, scoreLabel] });
-  progressSection.hidden = totalRoutes === 1;
   eyebrow.hidden = totalRoutes > 1;
   const panel = el("aside", {
     className: "map-card overland-panel",
     attrs: { "data-map-card": "" },
     children: [
-      progressSection,
       eyebrow,
       routeTitle,
       routeDetail,
+      feedback,
+      el("div", { className: "round-tools", children: [giveUpButton] }),
       playControls,
       outcome,
-      el("div", { className: "run-tools", children: [giveUpButton, howToButton, ...(switchLink ? [switchLink] : [])] }),
+      form,
     ],
   });
 
@@ -250,9 +241,7 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
   }
 
   function updateProgress(): void {
-    const done = finished.length === OVERLAND_ATTEMPT_ROUTES;
-    progressLabel.textContent = done ? "Run complete" : `Route ${routeIndex + 1} of ${OVERLAND_ATTEMPT_ROUTES}`;
-    scoreLabel.textContent = `${formatNumber(totalScore())} pts`;
+    runStats.set(`${routeIndex + 1} of ${OVERLAND_ATTEMPT_ROUTES}`, formatNumber(totalScore()));
   }
 
   function setFeedback(text: string, tone: "neutral" | "warn" | OverlandVerdict = "neutral"): void {
@@ -361,10 +350,11 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     eyebrow.className = "round-line overland-eyebrow";
     routeTitle.textContent = [route.start, route.end].map((code) => { const place = country(code); return place ? nameInSentence(place) : code; }).join(" to ").replace(/^the /, "The ");
     routeDetail.hidden = false;
-    routeDetail.textContent = `Name the countries in between. The shortest route crosses ${route.minimum} ${route.minimum === 1 ? "country" : "countries"}.`;
+    routeDetail.textContent = `Name at least ${route.minimum} ${route.minimum === 1 ? "country" : "countries"} in between.`;
     outcome.hidden = true;
     outcome.replaceChildren();
     playControls.hidden = false;
+    form.hidden = false;
     guessInput.clear();
     setFeedback("");
     map.showRoute(route.start, route.end);
@@ -424,7 +414,7 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     const title = current.status === "solved" ? (perfect ? "Perfect route!" : "Route found") : current.status === "failed" ? "Out of guesses" : "Route revealed";
     const detail = current.status === "solved"
       ? perfect ? "Shortest possible, no hints." : `${current.guesses.length} guesses for a ${current.route.minimum}-country route${current.hintsUsed ? `, ${current.hintsUsed} hint${current.hintsUsed === 1 ? "" : "s"}` : ""}.`
-      : "Here's a shortest route.";
+      : "";
     const { start, end } = current.route;
     const shortestCount = graph.countShortestRoutes(start, end);
     const yoursIsShortest = yours !== null && yours.length === best.length;
@@ -449,12 +439,14 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
         className: "overland-outcome-head",
         children: [el("strong", { className: "overland-outcome-title", text: title }), el("span", { className: "overland-outcome-points", text: shownPoints > 0 ? `+${shownPoints} ${shownPoints === 1 ? "point" : "points"}` : "No points" })],
       }),
-      el("p", { className: "round-more overland-outcome-detail", text: detail }),
+      ...(detail ? [el("p", { className: "round-more overland-outcome-detail", text: detail })] : []),
       ...chains,
       ...notes.map((note) => el("p", { className: "round-more overland-note", text: note })),
       today ? todaySummary(current) : nextButton,
     );
     playControls.hidden = true;
+    form.hidden = true;
+    setFeedback("");
     outcome.hidden = false;
     setBusy(false);
     updateProgress();
@@ -703,7 +695,6 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
   hintButton.addEventListener("click", () => void useHint(), { signal });
   giveUpButton.addEventListener("click", () => void giveUp(), { signal });
   nextButton.addEventListener("click", nextRoute, { signal });
-  howToButton.addEventListener("click", openHowToPlay, { signal });
 
   // ---- Screen ------------------------------------------------------------------------------
   const layout = el("main", { className: "play-layout overland-layout", attrs: { "data-map-stage": "" }, children: [mapShell, panel] });
@@ -722,6 +713,7 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
   const bestBar = daily ? null : createBestBar(element, shell, {
     gameMode: "overland",
     storage: options.storage,
+    ...(today ? {} : { stats: runStats.element }),
     onHowToPlay: openHowToPlay,
     extraMenuItems: today
       ? options.onPlayRun ? [{ label: "Play a five-route run", icon: "route", onSelect: () => options.onPlayRun?.() }] : []

@@ -36,7 +36,7 @@ export async function createRankedGameScreen(options: Options): Promise<Screen> 
       const flagPool = (variant || "countries") as FlagPool;
       const adapter = createRankedSoloEngine(createPromptCountryIndex(countryIndex, [mode], flagPool), session);
       screen = createSoloGameScreen({ ...common, countryIndex: adapter.countryIndex, engine: adapter.engine, selectedGameMode: mode, run: "timed", flagPool,
-        ranked: { session, prompt: adapter.prompt, subscribe: adapter.subscribe }, worldCountryFeatures: world, getAuthUser: options.getAuthUser,
+        ranked: { session, prompt: adapter.prompt, upcoming: adapter.upcoming, subscribe: adapter.subscribe }, worldCountryFeatures: world, getAuthUser: options.getAuthUser,
         onStateChange() {}, onReset() {}, onOpenCountry: shell.openCountry, onLeaderboard: () => shell.openLeaderboards(mode, variant) });
     } else if (isWorldMapGameModeId(mode)) {
       const { createCountryGuessingScreen } = await import("./CountryGuessingScreen");

@@ -60,6 +60,12 @@ function setup(overrides: Partial<CountryGuessingScreenOptions> = {}) {
   return { root, shell, type, onRecordGame };
 }
 
+/** Picks a row of the ⋯ menu. */
+function chooseFromMenu(root: ParentNode, words: string): void {
+  root.querySelector<HTMLButtonElement>(".shell-gamebar-more")!.click();
+  [...root.querySelectorAll<HTMLButtonElement>(".shell-menu button")].find((row) => row.textContent === words)!.click();
+}
+
 describe("CountryGuessingScreen practice vs timed", () => {
   it("practice has no clock, no mode dropdown and no timer select", () => {
     const { root } = setup();
@@ -90,7 +96,6 @@ describe("CountryGuessingScreen practice vs timed", () => {
   it("a timed continent run is locked to its board", () => {
     const { root } = setup({ run: "timed", nameAllContinent: "Africa" });
     expect(root.querySelector("#name-all-continent")).toBeNull();
-    expect(root.querySelector(".name-all-prompt .puzzle-continent-locked")?.textContent).toBe("Africa");
     expect(root.querySelector(".panel-title h1")?.textContent).toBe("Name every country in Africa");
   });
 
@@ -154,7 +159,7 @@ describe("CountryGuessingScreen practice vs timed", () => {
   it("a timed puzzle is locked to its continent (no continent picker)", () => {
     const { root } = setup({ run: "timed", initialMode: "puzzle", puzzleContinent: "Asia" });
     expect(root.querySelector("#puzzle-continent")).toBeNull();
-    expect([...root.querySelectorAll(".puzzle-continent-locked")].map((label) => label.textContent)).toContain("Asia");
+    expect(root.querySelector(".panel-title h1")?.textContent).toBe("Put Asia back together");
   });
 
   it("the GameBar switcher replaces in-place mode switching", () => {
@@ -186,7 +191,7 @@ describe("CountryGuessingScreen run audit", () => {
     type("Japan");
     type("Brazil");
     expect(calls.filter((call) => call.path === "/api/runs/start")).toEqual([{ path: "/api/runs/start", body: { gameMode: "name-all", variant: "", timed: false } }]);
-    [...root.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Restart")!.click();
+    chooseFromMenu(root, "Start a fresh run");
     await vi.waitFor(() => expect(calls.some((call) => call.path === "/api/runs/finish")).toBe(true));
     const finish = calls.find((call) => call.path === "/api/runs/finish")!.body;
     expect(finish).toMatchObject({ runId: "run_test", outcome: "abandoned" });
@@ -225,4 +230,16 @@ describe("CountryGuessingScreen run audit", () => {
     type("Japan");
     expect(calls).toEqual([]);
   });
+});
+
+it("asks for the next country the moment one is named in Spot the country", () => {
+  const index = indexCountries(countries);
+  const random = vi.spyOn(Math, "random").mockReturnValue(0);
+  const { root, type } = setup({ initialMode: "spot-country" });
+  type(index.countries[0]!.name);
+  expect(root.querySelector(".feedback")!.textContent).toBe(`${index.countries[0]!.name} found.`);
+  // No pause: the one after it can be named straight away.
+  type(index.countries[1]!.name);
+  expect(root.querySelector(".feedback")!.textContent).toBe(`${index.countries[1]!.name} found.`);
+  random.mockRestore();
 });

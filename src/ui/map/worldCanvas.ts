@@ -65,6 +65,8 @@ export interface FitOptions {
   /** The least of the world to show, in radians. */
   readonly min?: number;
   readonly now?: boolean;
+  /** For the next question of a run: there in about a quarter of a second. */
+  readonly quick?: boolean;
 }
 
 export interface WorldCanvas {
@@ -153,6 +155,9 @@ const FONT = '"Familjen Grotesk", "Helvetica Neue", Arial, sans-serif';
 const INK = MAP_COLOURS.ink;
 const WHITE = "#ffffff";
 const CLOSEST_SCALE = 9000;
+/** How fast the view travels. Quick is for the next question, which has to be in sight in about a quarter of a second. */
+const CALM_PACE = 6;
+const QUICK_PACE = 12;
 const NORTH = projectY(84);
 const SOUTH = projectY(-56);
 const POLE = projectY(-90);
@@ -209,6 +214,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
 
   const view: View = { x: toRadians(CENTRE_LONGITUDE), y: 0, s: 0 };
   let goal: View | null = null;
+  let goalPace = CALM_PACE;
   let pull: Pull | null = null;
   /** How fast the scale is changing. Carried from one turn of the wheel to the next, so zooming never stutters. */
   let rush = 0;
@@ -253,7 +259,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     return next;
   }
 
-  function aim(next: View, now = false): void {
+  function aim(next: View, now = false, quick = false): void {
     glide = null;
     pull = null;
     next.x = nearView(next.x);
@@ -261,6 +267,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
       Object.assign(view, next);
       goal = null;
     } else goal = next;
+    goalPace = quick ? QUICK_PACE : CALM_PACE;
     loop.wake();
   }
 
@@ -273,7 +280,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
   }
   const middle = (): readonly [number, number] => [(width + covered()) / 2, free() / 2];
 
-  function fit(places: readonly (string | LngLat)[], { pad = 40, zoom = 1, min = 0, now = false }: FitOptions = {}): void {
+  function fit(places: readonly (string | LngLat)[], { pad = 40, zoom = 1, min = 0, now = false, quick = false }: FitOptions = {}): void {
     refit = () => fit(places, { pad, zoom, min, now: true });
     if (!width || !geometry) return;
     const box: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
@@ -305,7 +312,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
     }
     const scale = Math.max(least(), close);
     const next = { s: scale, x: (box[0] + box[2]) / 2 - left / 2 / scale, y: (box[1] + box[3]) / 2 + insetBottom / 2 / scale };
-    aim(close < scale ? keep(next, { ...next, y: MIDDLE }) : next, now);
+    aim(close < scale ? keep(next, { ...next, y: MIDDLE }) : next, now, quick);
   }
 
   /** The whole world. With a card beside it, the card gets the empty South Pacific and every country stays in sight. */
@@ -479,7 +486,7 @@ function createLiveCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
       else busy = true;
     } else rush = 0;
     if (goal) {
-      const k = 1 - Math.exp(-seconds * 6);
+      const k = 1 - Math.exp(-seconds * goalPace);
       view.x += (goal.x - view.x) * k;
       view.y += (goal.y - view.y) * k;
       view.s *= (goal.s / view.s) ** k;
