@@ -1,0 +1,74 @@
+/* Street View: guessing the country (picture left, answer right) and GeoGuessr (all picture). */
+.streetview-stage { position: relative; overflow: hidden; border-radius: var(--r); background: var(--sea); }
+.streetview-stage :is(.streetview-frame, .private-street-view) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.streetview-frame.is-buffer { visibility: hidden; }
+.streetview-loader { position: absolute; inset: 0; display: grid; place-items: center; background: var(--sea); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.streetview-loader.is-active { opacity: 1; }
+.streetview-missing-key { position: relative; place-self: center; display: grid; gap: 8px; max-width: 420px; padding: 32px; border-radius: var(--r); background: var(--plate); }
+.streetview-missing-key > strong { font-size: 22px; line-height: 1.2; }
+.streetview-missing-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.is-unconfigured .play-layout { grid-template-columns: 1fr; }
+.streetview-country-screen .play-layout { padding-bottom: 24px; }
+/* The picture over the whole screen. The card goes on the right: Google's name is bottom left. */
+.is-streetview-fullscreen .play-layout { display: block; padding: 0; overflow: hidden; }
+.is-streetview-fullscreen .streetview-stage { position: absolute; inset: 0; border-radius: 0; }
+.is-streetview-fullscreen .answer-panel { position: absolute; z-index: 2; top: 24px; right: 24px; display: block; width: 380px; padding: 24px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
+.is-streetview-fullscreen .panel-top { padding-bottom: 16px; }
+.is-streetview-fullscreen .streetview-rules { display: none; }
+.is-streetview-fullscreen .input-row { background: var(--tint); }
+
+.private-street-image { width: 100%; height: 100%; object-fit: cover; }
+.private-street-controls { position: absolute; left: 50%; bottom: 24px; display: flex; translate: -50% 0; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); overflow: hidden; }
+.private-street-controls .geo-button { font-size: 18px; }
+.private-street-controls .geo-button + .geo-button { border-left: 1px solid var(--hair); }
+
+/* ---- GeoGuessr ----------------------------------------------------------------------------- */
+.geo-stage { position: relative; overflow: hidden; background: var(--sea); }
+.geo-panorama { position: absolute; inset: 0; }
+.geo-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; height: 44px; font-weight: 500; transition: background var(--fast); }
+.geo-button:hover:not(:disabled) { background: var(--tint); }
+.geo-bottom-tools { position: absolute; z-index: 2; left: var(--edge); bottom: 40px; }
+:is(.geo-reset, .geo-open-map) { padding: 0 16px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
+.geo-open-map { position: absolute; z-index: 2; right: 72px; bottom: 40px; }
+.geo-map-panel { position: absolute; z-index: 3; right: 72px; bottom: 40px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 380px; height: 360px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); overflow: hidden; transition: width .32s var(--ease), height .32s var(--ease); }
+.geo-map-header { display: flex; align-items: center; padding: 4px 4px 4px 16px; }
+.geo-map-heading { flex: 1; min-width: 0; line-height: 1.3; }
+.geo-pin-status { display: block; color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+.geo-map-header .geo-button { border-radius: var(--r-in); }
+.geo-lock { margin: 10px; }
+.geoguessr-map { position: relative; min-height: 0; background: #bedbe9; }
+.geoguessr-google-map-canvas { position: absolute; inset: 0; }
+.geoguessr-google-map-status { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; text-align: center; background: var(--sea); }
+.geoguessr-google-map-status[hidden] { display: none; }
+.geoguessr-map-retry { padding: 0 16px; border-radius: var(--r); background: var(--plate); }
+.geoguessr-marker { width: 20px; height: 20px; border-radius: 50%; background: var(--geoguessr-marker-color, #f0604a); box-shadow: 0 0 0 3px #fff, 0 0 0 4.5px #0d2b33; translate: 0 50%; }
+.geoguessr-marker-target { width: 24px; height: 24px; background: #0f9568; }
+[data-map-size="collapsed"] .geo-map-panel, .geoguessr-screen:not([data-map-size="collapsed"]) .geo-open-map { visibility: hidden; }
+[data-map-size="expanded"] .geo-map-panel { width: min(760px, 100% - 144px); height: min(600px, 100% - 80px); }
+.geoguessr-screen:is([data-phase="loading"], [data-phase="error"], [data-phase="unconfigured"]) :is(.geo-bottom-tools, .geo-map-panel, .geo-open-map) { visibility: hidden; }
+.geo-loading-panel { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; justify-items: start; gap: 8px; padding: 24px; background: var(--page); }
+.geo-loading-panel > p { max-width: 440px; }
+.geo-loading-panel h1:focus { outline: none; }
+.geo-loading-actions, .geo-alt-games { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* After a pin, the map is the screen and the result sits on it. */
+.geoguessr-screen:is([data-phase="result"], [data-phase="complete"]) :is(.geo-open-map, .geo-bottom-tools, .geo-map-header, .geo-lock) { display: none; }
+.geoguessr-screen:is([data-phase="result"], [data-phase="complete"]) .geo-map-panel { inset: 0; width: auto; height: auto; border-radius: 0; box-shadow: none; grid-template-rows: 1fr; transition: none; }
+.geo-result-card { z-index: 5; bottom: 40px; max-height: calc(100% - 64px); }
+.geo-result-card h1 { display: flex; align-items: center; gap: 12px; }
+.geo-result-card h1:focus { outline: none; }
+.geo-result-card .next-action { margin-top: 20px; }
+.geo-result-card .shell-results { width: auto; padding: 0; border-radius: 0; box-shadow: none; }
+
+@media (max-width: 799px), (max-width: 999px) and (orientation: portrait) {
+  .streetview-stage { margin-inline: calc(-1 * var(--edge)); border-radius: 0; }
+  .is-streetview-fullscreen .answer-panel { top: 12px; right: 12px; left: 12px; width: auto; padding: 14px; }
+  .is-streetview-fullscreen .panel-title h1 { font-size: 18px; }
+  .geo-map-panel, [data-map-size="expanded"] .geo-map-panel { left: 12px; right: 12px; bottom: 32px; width: auto; height: min(62%, 480px); }
+  .geo-open-map { right: 60px; bottom: 32px; }
+  .geo-bottom-tools { left: 12px; bottom: 32px; }
+  .geo-reset span { display: none; }
+  .geoguessr-screen:is([data-phase="result"], [data-phase="complete"]) .geo-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  .geoguessr-screen:is([data-phase="result"], [data-phase="complete"]) .geo-map-panel { position: relative; grid-row: 1; }
+  .geoguessr-screen:is([data-phase="result"], [data-phase="complete"]) .geo-panorama { display: none; }
+  .geo-result-card { bottom: 0; grid-row: 2; }
+}

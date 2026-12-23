@@ -12,13 +12,16 @@ import type { Screen } from "../../app/router";
 import { el } from "../dom/createElement";
 import { createFeedbackView, showFeedback } from "../dom/renderFeedback";
 import { bindKeyboardAwareInput, shouldAutoFocusTextInput } from "../dom/mobileKeyboard";
-import { createDailyStageBar, createResultsStage, createRunList, insertIntoResults, shellOrFallback, type DailyStageProgress } from "./practiceRun";
+import { createDailyStageBar, createResultsStage, createRunList, insertIntoResults, shellOrFallback, type DailyStageBar, type DailyStageProgress } from "./practiceRun";
 import { scoreDailyRound } from "../../core/dailyChallenge";
 import { createBestBar, createRankedResults, readSingleBest, submitRankedAttempt, type PostRankedAttempt } from "./rankedAttempt";
 import type { RankedSession } from "./RankedSession";
+import { shellIcon } from "../shell/icons";
+import { createRoundAbout } from "../components/roundAbout";
 import { createPrivateStreetView } from "../components/PrivateStreetView";
 import { rankedGuessCountry } from "../../core/rankedPresentation";
 import { shareLink } from "../../core/shareLink";
+import "../../styles/street.css";
 
 /** A practice run is this many countries; then the results screen. */
 export const STREETVIEW_RUN_LENGTH = 5;
@@ -183,6 +186,7 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
   const apiKey = options.ranked ? "server-owned" : services.apiKey;
   const runRounds: RunRound[] = [];
   let runFinished = false;
+  let stageBar: DailyStageBar | null = null;
   const isDailyChallenge = options.dailyChallenge !== undefined;
   // Outside the daily every run is scored ${STREET_VIEW_ATTEMPT_COUNTRIES} countries at 3/2/1/0 points by guesses used
   // (streetViewCountryPoints) and posts: a single-run mode, the board keeps your best.
@@ -227,14 +231,14 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
     className: "streetview-missing-key",
     children: [
       el("strong", { text: "Street View isn’t set up here" }),
-      el("p", { text: "This mode needs Google Street View, which isn’t available on this copy of Locato. These play right away:" }),
+      el("p", { text: `This needs Google Street View, which isn’t available on this copy of Locato.${isDailyChallenge ? "" : " These play right away:"}` }),
       el("div", {
         className: "streetview-missing-actions",
         children: isDailyChallenge
           ? [el("button", { className: "primary-action", text: "Skip this round", attrs: { type: "button" }, on: { click: () => { queueDailyStreetViewResult({ missed: true, wrongGuesses: 0 }); completeDailyStreetView(); } } })]
           : [
               el("button", { className: "primary-action", text: "Play Flags", attrs: { type: "button" }, on: { click: () => shell.openGame("flags") } }),
-              el("button", { className: "ghost-action", text: "Play MapTap", attrs: { type: "button" }, on: { click: () => shell.openGame("map-tap") } }),
+              el("button", { className: "secondary-action", text: "Play MapTap", attrs: { type: "button" }, on: { click: () => shell.openGame("map-tap") } }),
               el("button", { className: "ghost-action", text: "Try another game", attrs: { type: "button" }, on: { click: () => shell.openGamePicker({ current: "streetview-country" }) } }),
             ],
       }),
@@ -242,10 +246,9 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
   });
   const runNumber = el("strong", { className: "stat-value", text: `1 / ${runLength}` });
   const pointsValue = el("strong", { className: "stat-value streetview-points", text: "0" });
-  const frameNumber = el("strong", { className: "stat-value", text: "1 / 3" });
-  const guessesLeft = el("strong", { className: "stat-value", text: "3" });
-  const previousGuesses = el("strong", { className: "stat-value", text: "None" });
-  const roundResult = el("strong", { className: "streetview-result", text: "" });
+  const roundLine = el("p", { className: "round-line" });
+  const heading = el("h1", { className: "streetview-result", text: "Which country is this?" });
+  const about = el("div", { className: "round-about-slot" });
   const input = el("input", {
     attrs: {
       id: "streetview-guess-input",
@@ -254,28 +257,19 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
       autocomplete: "off",
       autocapitalize: "words",
       spellcheck: "false",
-      placeholder: "Type a country...",
+      placeholder: "Type a country",
     },
   });
   const submitButton = el("button", { className: "primary-action", text: "Guess", attrs: { type: "submit" } });
-  const nextRoundButton = el("button", { className: "primary-action", text: "Next round", attrs: { type: "button" } });
+  const nextLabel = el("span", { text: "Next country" });
+  const nextRoundButton = el("button", { className: "primary-action next-action", attrs: { type: "button" }, children: [nextLabel, shellIcon("arrow-right", 20, 2)] });
   const fullscreenButton = el("button", { className: "ghost-action streetview-fullscreen-action", text: "Fullscreen", attrs: { type: "button", "aria-pressed": "false" } });
-  const revealButton = el("button", { className: "ghost-action", text: "Reveal answer", attrs: { type: "button" } });
+  const revealButton = el("button", { className: "ghost-action pass-action", text: "Reveal answer", attrs: { type: "button" } });
   const feedback = createFeedbackView();
   const loadingOverlay = el("div", {
     className: "streetview-loader",
     attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true", "aria-hidden": "true" },
     children: [
-      el("div", {
-        className: "streetview-loader-orbit",
-        attrs: { "aria-hidden": "true" },
-        children: [
-          el("span", { className: "streetview-loader-ring" }),
-          el("span", { className: "streetview-loader-ring is-delayed" }),
-          el("span", { className: "streetview-loader-sweep" }),
-          el("span", { className: "streetview-loader-pin" }),
-        ],
-      }),
       el("span", { className: "streetview-loader-status", text: "Loading Street View" }),
     ],
   });
@@ -288,49 +282,41 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
   const statsPanel = el("div", {
     className: "stats-panel streetview-stats",
     children: [
-      ...(isDailyChallenge ? [] : [el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Country" }), runNumber] })]),
-      ...(scored ? [el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Points" }), pointsValue] })] : []),
-      el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Frame" }), frameNumber] }),
-      el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Guesses left" }), guessesLeft] }),
-      el("div", { className: "stat-card previous-guesses-card", children: [el("span", { className: "stat-label", text: "Previous" }), previousGuesses] }),
+      el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Country" }), runNumber] }),
+      el("div", { className: "stat-card", children: [el("span", { className: "stat-label", text: "Points" }), pointsValue] }),
     ],
   });
 
   const streetViewPanel = el("div", {
-    className: "streetview-stage",
+    className: "flag-card streetview-stage",
     children: [...streetViewIframes, missingKeyPanel, loadingOverlay],
   });
 
   const answerPanel = el("aside", {
     className: "answer-panel streetview-panel",
     children: [
-      el("div", { className: "panel-title", children: [el("span", { className: "eyebrow", text: isDailyChallenge ? `${options.dailyChallenge?.practice ? "Daily practice" : "Daily challenge"} · Street View` : "Street View country" }), el("h1", { text: "Guess the country" })] }),
-      el("p", {
-        className: "streetview-rules",
-        text: isDailyChallenge
-          ? "You get 3 interactive Street View frames from the same hidden country. A wrong answer loads the next frame."
-          : scored
-            ? `${runLength} countries, 3 frames each. ${STREET_VIEW_POINTS_BY_GUESS.join(" / ")} points for a first / second / third-guess answer, 0 if missed.`
-            : `${runLength} countries, 3 Street View frames each. A wrong answer loads the next frame.`,
-      }),
+      el("div", { className: "panel-top", children: [roundLine, el("div", { className: "panel-title", children: [heading] })] }),
       form,
-      statsPanel,
-      feedback.element,
-      roundResult,
-      el("div", { className: "actions", children: [fullscreenButton, nextRoundButton] }),
-      // Revealing ends the round, so it's a quiet link rather than a peer of Fullscreen.
-      el("div", { className: "solo-quiet-actions", children: [revealButton] }),
+      nextRoundButton,
+      el("div", {
+        className: "panel-rest",
+        children: [
+          feedback.element,
+          about,
+          el("p", { className: "round-more streetview-rules", text: "Look around, then guess. A wrong guess takes you somewhere else in the same country, three times at most." }),
+          el("div", { className: "round-tools", children: [fullscreenButton, revealButton] }),
+        ],
+      }),
     ],
   });
   const layout = el("div", {
-    className: "streetview-layout",
+    className: "play-layout streetview-layout",
     children: [streetViewPanel, answerPanel],
   });
   const resultsStage = createResultsStage(layout);
-  const element = el("section", { className: `game-screen streetview-country-screen gb-screen${apiKey ? "" : " is-unconfigured"}` });
+  const element = el("section", { className: `game-screen streetview-country-screen${apiKey ? "" : " is-unconfigured"}` });
   const bar = isDailyChallenge
-    ? createDailyStageBar(element, {
-        stage: "Street View",
+    ? stageBar = createDailyStageBar(element, {
         ...(options.dailyChallenge?.title ? { title: options.dailyChallenge.title } : {}),
         practice: options.dailyChallenge?.practice ?? false,
         ...(options.dailyChallenge?.progress ? { progress: options.dailyChallenge.progress } : {}),
@@ -339,40 +325,53 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
     : createBestBar(element, shell, {
         gameMode: "streetview-country",
         storage: options.storage ?? shell.storage ?? null,
+        ...(apiKey ? { stats: statsPanel } : {}),
         extraMenuItems: apiKey ? [{ label: "Restart run", icon: "rotate-ccw", onSelect: () => restartRun() }] : [],
       });
   element.append(bar.element, layout, resultsStage.element);
   answerPanel.hidden = !apiKey;
 
-  function previousGuessText(): string {
-    const names = [...guessedCountryIds].map((countryId) => options.countryIndex.byId[countryId]?.name).filter((name): name is string => Boolean(name));
-    return names.length > 0 ? names.join(", ") : "None";
+  function renderRound(): void {
+    const over = status !== "playing";
+    const worth = isDailyChallenge ? scoreDailyRound(0, false, attemptIndex) : streetViewCountryPoints(guessedCountryIds.size + 1);
+    element.classList.toggle("is-round-over", over);
+    form.hidden = over;
+    feedback.element.classList.toggle("is-spoken-only", over);
+    heading.textContent = over ? targetCountry().name : "Which country is this?";
+    roundLine.className = `round-line${status === "won" ? " is-won" : over ? " is-missed" : ""}`;
+    if (status === "won") {
+      const won = isDailyChallenge ? worth : streetViewCountryPoints(guessedCountryIds.size);
+      roundLine.replaceChildren(shellIcon("check", 20, 2), document.createTextNode(`${guessedCountryIds.size <= 1 ? "Right first time" : "Right"}, ${won} ${won === 1 ? "point" : "points"}`));
+    } else if (over) roundLine.textContent = isDailyChallenge ? "No points this time" : "Missed this one";
+    else roundLine.textContent = `Place ${attemptIndex + 1} of ${maxAttempts}, worth ${worth} ${worth === 1 ? "point" : "points"}`;
+    about.replaceChildren(...(over ? [createRoundAbout(targetCountry(), options.countryIndex)] : []));
+    if (stageBar && !options.dailyChallenge?.practice) {
+      if (over) stageBar.finish(status === "won" ? worth : 0);
+      else stageBar.setWorth(worth);
+    }
   }
 
   function updateControls(): void {
-    const attemptsUsed = attemptIndex + 1;
     const dailyResultReady = pendingDailyResult !== null && !dailyCompleted;
     element.classList.toggle("is-streetview-fullscreen", streetViewFullscreen);
     fullscreenButton.textContent = streetViewFullscreen ? "Exit" : "Fullscreen";
     fullscreenButton.setAttribute("aria-pressed", String(streetViewFullscreen));
-    frameNumber.textContent = `${attemptsUsed} / ${maxAttempts}`;
-    guessesLeft.textContent = String(Math.max(0, maxAttempts - guessedCountryIds.size));
-    previousGuesses.textContent = previousGuessText();
     const showLoader = Boolean(apiKey && loadingRound);
     submitButton.disabled = status !== "playing" || !apiKey || loadingRound || dailyCompleted;
     input.disabled = status !== "playing" || !apiKey || loadingRound || dailyCompleted;
     runNumber.textContent = `${Math.min(runLength, runRounds.length + (status === "playing" ? 1 : 0))} / ${runLength}`;
     pointsValue.textContent = String(runPoints());
+    revealButton.hidden = status !== "playing";
     revealButton.disabled = status !== "playing" || loadingRound || dailyCompleted;
     // Daily: the final guess / reveal queues the result and shows the answer; the stage only
     // completes when the player presses this button (so the answer is never skipped past).
     nextRoundButton.hidden = status === "playing" || (isDailyChallenge && !dailyResultReady);
     nextRoundButton.disabled = loadingRound || (isDailyChallenge && !dailyResultReady);
     const runComplete = runRounds.length >= runLength;
-    nextRoundButton.textContent = isDailyChallenge
+    nextLabel.textContent = isDailyChallenge
       ? dailyContinueLabel()
-      : runComplete ? "See results" : loadingRound ? "Loading" : streetViewFullscreen ? "Next" : "Next country";
-    roundResult.textContent = status === "won" ? `Correct — ${targetCountry().name}.` : status === "lost" ? `Answer — ${targetCountry().name}.` : "";
+      : runComplete ? "See results" : "Next country";
+    renderRound();
     missingKeyPanel.hidden = Boolean(apiKey);
     loadingOverlay.classList.toggle("is-active", showLoader);
     loadingOverlay.setAttribute("aria-hidden", String(!showLoader));
@@ -651,12 +650,9 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
     resetCurrentCountry(message, tone);
   }
 
-  /** "Continue daily challenge" between stages; "See results" when this is the daily's last round. */
   function dailyContinueLabel(): string {
     const progress = options.dailyChallenge?.progress;
-    const isLastStage = !progress || progress.round >= progress.total;
-    if (isLastStage) return streetViewFullscreen ? "Results" : "See results";
-    return streetViewFullscreen ? "Continue" : options.dailyChallenge?.practice ? "Continue practice" : "Continue daily challenge";
+    return !options.dailyChallenge?.practice && (!progress || progress.round >= progress.total) ? "See how you did" : "Next";
   }
 
   function queueDailyStreetViewResult(result: DailyStreetViewResult): void {
@@ -783,7 +779,7 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
           if (!correct) { status = "lost"; render(); showFeedback(feedback, `Answer — ${targetCountry().name}.`, "bad"); }
           else if (runRounds.length >= runLength) { status = "won"; render(); showResults(); }
           else startNextRound(`Correct — ${targetCountry().name}. Next country loaded.`, "good");
-        } else { attemptIndex++; render(); showFeedback(feedback, `Not ${guess.name}. New frame loaded.`, "bad"); }
+        } else { attemptIndex++; render(); showFeedback(feedback, `Not ${guess.name}. Here is another place there.`, "bad"); }
       } catch (error) { if (prediction) runRounds.pop(); loadingRound = false; guessedCountryIds.delete(guess.id); render(); showFeedback(feedback, (error as Error).message, "bad"); }
       return;
     }
@@ -821,7 +817,7 @@ export function createStreetViewCountryScreen(options: StreetViewCountryScreenOp
 
     attemptIndex += 1;
     render();
-    showFeedback(feedback, `Not ${guess.name}. New frame loaded.`, "bad");
+    showFeedback(feedback, `Not ${guess.name}. Here is another place there.`, "bad");
     input.focus();
   }
 

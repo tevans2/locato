@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMapTapScreen, MAP_TAP_BEST_RUN_KEY, MAP_TAP_RUN_LENGTH } from "../src/ui/screens/MapTapScreen";
-import type { MapTapGlobeOptions } from "../src/ui/components/MapTapGlobe";
+import type { PinMapOptions } from "../src/ui/components/PinMap";
 import { MAP_TAP_CATEGORY_OPTIONS, type MapTapCategory, type MapTapGuessResult, type MapTapLocation } from "../src/core/maptap";
 import type { ShellContext } from "../src/ui/shell/types";
 import { MAP_TAP_ATTEMPT_TARGETS } from "../src/core/leaderboards";
@@ -37,7 +37,7 @@ function setup(options: { daily?: boolean; shell?: Partial<ShellContext>; start?
     ...(options.ranked ? { run: "timed" as const } : {}),
     ...(options.daily ? { dailyChallenge: { date: "2026-09-27", target: target(3), onComplete, progress: { round: 9, total: 10 } } } : {}),
   }, {
-    createGlobe: (o: MapTapGlobeOptions) => { guess = o.onGuess; return globe; },
+    createMap: (o: PinMapOptions) => { guess = o.onGuess; return globe; },
     createInfoOverlay: () => ({ element: document.createElement("div"), show: vi.fn(), hide: vi.fn() }),
     fetchRound,
     validateGuess,
@@ -48,7 +48,7 @@ function setup(options: { daily?: boolean; shell?: Partial<ShellContext>; start?
   document.body.append(screen.element);
   const $ = <T extends Element = HTMLElement>(selector: string) => screen.element.querySelector<T>(selector);
   const $$ = (selector: string) => screen.element.querySelectorAll(selector);
-  const ready = () => vi.waitFor(() => expect($(".maptap-status")?.textContent).not.toContain("Loading"));
+  const ready = () => vi.waitFor(() => expect($(".maptap-target")?.textContent).not.toContain("Loading"));
   const start = () => $<HTMLButtonElement>(".maptap-start-action")!.click();
   // Practice opens on the category setup; most tests just want a run going.
   if (!options.daily && !options.ranked && options.start !== false) start();
@@ -65,13 +65,13 @@ describe("MapTap practice run", () => {
     expect(ui.$(".maptap-run-label")?.textContent).toBe("Target 1 of 10");
   });
 
-  it("disables Reset once the answer is revealed, so a target can't be re-pinned", async () => {
+  it("offers no second try once the answer is revealed, so a target can't be re-pinned", async () => {
     const ui = setup();
     await ui.ready();
     expect(ui.$<HTMLButtonElement>(".maptap-reset")?.disabled).toBe(false);
     await ui.pin();
-    expect(ui.$<HTMLButtonElement>(".maptap-reset")?.disabled).toBe(true);
-    ui.$<HTMLButtonElement>(".maptap-reset")!.click();
+    // "Try again" only appears when a target fails to load, never beside an answer.
+    expect(ui.$<HTMLButtonElement>(".maptap-reset")?.hidden).toBe(true);
     expect(ui.$(".maptap-result-panel")?.hidden).toBe(false);
     expect(ui.globe.setAcceptingGuesses).toHaveBeenLastCalledWith(false);
   });
@@ -124,11 +124,10 @@ describe("MapTap practice run", () => {
     await ui.ready();
     expect(ui.screen.element.dataset.shell).toBe("focus");
     expect(ui.$(".shell-gamebar")).toBeNull();
-    expect(ui.$(".shell-focusbar .gb-daily-count")?.textContent).toBe("Round 9 of 10");
-    expect(ui.$(".shell-focusbar [role=progressbar]")?.getAttribute("aria-valuenow")).toBe("80");
+    expect(ui.$(".shell-focusbar .daily-round-label")?.textContent).toBe("Round 9 of 10");
     await ui.pin();
     const next = ui.$<HTMLButtonElement>(".maptap-result-panel .primary-action")!;
-    expect(next.textContent).toBe("Continue daily challenge");
+    expect(next.textContent).toBe("Next");
     next.click();
     expect(ui.onComplete).toHaveBeenCalledOnce();
   });
@@ -167,7 +166,7 @@ describe("MapTap category setup", () => {
 
     for (let i = 0; i < MAP_TAP_RUN_LENGTH; i++) {
       await ui.ready();
-      expect(ui.$(".maptap-prompt-meta")?.textContent).toMatch(/^(Ocean or sea|Mountain range) · /);
+      expect(ui.$(".maptap-prompt-meta")?.textContent).toMatch(/^(Ocean or sea|Mountain range), /);
       await ui.pin();
       ui.$<HTMLButtonElement>(".maptap-result-panel .primary-action")!.click();
     }
@@ -222,7 +221,7 @@ describe("MapTap category setup", () => {
     await ui.ready();
     expect(ui.$(".maptap-setup")?.hidden).toBe(true);
     expect(ui.$(".maptap-play-panel")?.hidden).toBe(false);
-    expect(ui.$(".maptap-current-selection")?.hidden).toBe(true);
+    expect(ui.$(".maptap-change-categories")).toBeNull();
     expect(ui.fetchRound).not.toHaveBeenCalled();
   });
 });

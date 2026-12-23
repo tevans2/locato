@@ -1,12 +1,12 @@
-import { gameModeCatalogueEntry, gameModeGroupOf, isLeaderboardMode, type GameModeId } from "../../core/gameModes";
+import { gameModeCatalogueEntry, isLeaderboardMode, type GameModeId } from "../../core/gameModes";
 import { isSingleRunMode, leaderboardConfig, runLabels } from "../../core/leaderboards";
 import { el } from "../dom/createElement";
 import { createPreferenceMenuItems } from "./controls";
 import { openGamePicker } from "./GamePicker";
 import { shellIcon, type ShellIconName } from "./icons";
-import { createSiteHeader, type SiteHeaderHandle } from "./SiteHeader";
+import { followSection } from "./SiteHeader";
 import { focusableIn, trapOverlay } from "./layer";
-import { SITE_SECTIONS, type RunType, type ShellContext, type SiteSection } from "./types";
+import { SITE_SECTIONS, type RunType, type ShellContext } from "./types";
 import "../../styles/shell.css";
 
 export interface GameBarMenuItem {
@@ -41,12 +41,7 @@ export interface GameBarOptions {
   readonly timedVariant?: () => string | undefined;
   /** Single-run modes: the "Best" badge's value (e.g. "1,240"). Update it with `setBest`. */
   readonly best?: string | null;
-  /**
-   * Put the site header (logo · sections · controls) above the bar, as on the Atlas play screens.
-   * `element` is then a wrapper holding both. Leave it off for full-bleed modes.
-   */
-  readonly withSiteHeader?: boolean;
-  /** Run stats shown at the bar's end (score, streak…); a `.progress-card` inside draws the progress line under the bar. */
+  /** Run stats shown in the middle of the bar (score, streak…). */
   readonly stats?: HTMLElement;
 }
 
@@ -67,18 +62,14 @@ async function guarded(ctx: ShellContext, guard: GameBarOptions["leaveGuard"], a
 }
 
 /**
- * Layout 2 ("Game screen") bar: ← back · the game's name as a switcher (opens the picker) ·
- * the run type (Practice / Timed + clock) · ⋯ menu with how to play, sound, theme, account
- * and the section links. The page-to-page links live in the menu, never across the bar.
+ * Layout 2 ("Game screen") bar: ✕ · the game's name as a switcher (opens the picker) · the run
+ * type (Practice / Timed + clock) · ⋯ menu with how to play, sound, theme, account and the
+ * section links. The page-to-page links live in the menu, never across the bar.
  */
-/** Modes drawn edge to edge (Street View, the flight), which keep just the bar. */
-const FULL_WINDOW_MODES: ReadonlySet<string> = new Set(["geoguessr", "flyover"]);
-
 export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameBarHandle {
   const controller = new AbortController();
   const { signal } = controller;
   const mode = gameModeCatalogueEntry(options.gameMode);
-  const group = gameModeGroupOf(options.gameMode);
   const timed = options.run === "timed";
   // Score boards (MapTap, Worldsplit, GeoGuessr, Street View country) have no clock: their
   // "timed" run is a fixed-length ranked attempt, shown to players as "Ranked".
@@ -88,21 +79,14 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
   const back = el("button", {
     className: "shell-icon-btn shell-gamebar-back",
     attrs: { type: "button", "aria-label": options.backLabel ?? "Back", title: options.backLabel ?? "Back" },
-    children: [shellIcon("arrow-left", 17, 1.8), el("span", { className: "shell-gamebar-back-label", attrs: { "aria-hidden": "true" }, text: timed ? "Boards" : "Games" })],
+    children: [shellIcon("x", 22, 2)],
   });
   back.addEventListener("click", () => void guarded(ctx, options.leaveGuard, options.onBack, leaveTitle), { signal });
 
   const switcher = el("button", {
     className: "shell-switcher",
-    attrs: { type: "button", "aria-haspopup": "dialog", "aria-label": `${mode.label}. Switch game`, "data-group": group.id },
-    children: [
-      el("span", { className: "shell-switcher-icon", children: [shellIcon(mode.icon, 18, 1.7)] }),
-      el("span", {
-        className: "shell-switcher-copy",
-        children: [el("span", { className: "shell-switcher-group", text: group.label }), el("span", { className: "shell-switcher-name", text: mode.label })],
-      }),
-      el("span", { className: "shell-switcher-caret", children: [shellIcon("chevron-down", 16, 2)] }),
-    ],
+    attrs: { type: "button", "aria-haspopup": "dialog", "aria-label": `${mode.label}. Switch game`, title: "Switch game" },
+    children: [el("span", { className: "shell-switcher-name", text: mode.label }), shellIcon("chevron-down", 18, 2)],
   });
   switcher.addEventListener("click", () => {
     switcher.setAttribute("aria-expanded", "true");
@@ -129,9 +113,9 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
   let pill: HTMLElement;
   if (single) {
     pill = el("span", {
-      className: "shell-run-pill shell-run-best is-single",
+      className: `shell-run-pill shell-run-best is-single${options.best ? "" : " is-empty"}`,
       attrs: { "data-run": "single", title: "Every finished run counts — your best score is on the leaderboard" },
-      children: [shellIcon("trophy", 15, 2.1), el("span", { className: "shell-run-label", text: "Best" }), bestValue, clockSlot],
+      children: [el("span", { className: "shell-run-label", text: "Best" }), bestValue, clockSlot],
     });
   } else if (isLeaderboardMode(options.gameMode)) {
     const labels = runLabels(options.gameMode);
@@ -150,7 +134,6 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
             : `${label} — ${scoreBoard ? "fixed settings, your total posts" : "against the clock, your time posts"} to the leaderboard`,
         },
         children: [
-          ...(run === "timed" ? [shellIcon(scoreBoard ? "trophy" : "timer", 14, 2.1)] : []),
           el("span", { className: `shell-run-option-label${active ? " shell-run-label" : ""}`, text: label }),
           ...(active ? [clockSlot] : []),
         ],
@@ -169,7 +152,7 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
     pill = el("span", {
       className: "shell-run-pill is-practice",
       attrs: { "data-run": "practice", title: "Practice — no clock, nothing is posted" },
-      children: [el("span", { className: "shell-run-dot", attrs: { "aria-hidden": "true" } }), el("span", { className: "shell-run-label", text: "Practice" }), clockSlot],
+      children: [el("span", { className: "shell-run-label", text: "Practice" }), clockSlot],
     });
   }
   const setClock = (clock: HTMLElement | null): void => {
@@ -179,6 +162,7 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
   setClock(options.clock ?? null);
   const setBest = (best: string | null): void => {
     bestValue.textContent = best ?? "—";
+    bestValue.parentElement?.classList.toggle("is-empty", bestValue.textContent === "—");
   };
 
   // ---- ⋯ menu -------------------------------------------------------------------------------
@@ -203,7 +187,7 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
   const preferenceRows = createPreferenceMenuItems(ctx.storage, signal);
   const accountRow = menuRow(ctx.signedIn() ? "Account" : "Sign in", "user-round", () => ctx.openAccount());
   const sectionRows = SITE_SECTIONS.map((section) =>
-    menuRow(section.label, section.icon, () => void guarded(ctx, options.leaveGuard, () => ctx.openSection(section.id as SiteSection), leaveTitle), { "data-section": section.id }),
+    menuRow(section.label, section.icon, () => void guarded(ctx, options.leaveGuard, () => followSection(ctx, section.id), leaveTitle), { "data-section": section.id }),
   );
 
   const sep = (): HTMLElement => el("div", { className: "shell-menu-sep", attrs: { role: "separator" } });
@@ -259,22 +243,13 @@ export function createGameBar(ctx: ShellContext, options: GameBarOptions): GameB
       el("div", { className: "shell-gamebar-end", children: [pill, el("div", { className: "shell-menu-anchor", children: [menuButton, menu] })] }),
     ],
   });
-  let siteHeader: SiteHeaderHandle | null = null;
-  let element: HTMLElement = bar;
-  // Every play screen sits under the site header (the Atlas play-top), except the two that fill the window.
-  if (options.withSiteHeader ?? !FULL_WINDOW_MODES.has(options.gameMode)) {
-    siteHeader = createSiteHeader(ctx, { section: "play", ...(options.leaveGuard ? { leaveGuard: options.leaveGuard } : {}) });
-    element = el("div", { className: "shell-game-top", children: [siteHeader.element, bar] });
-  }
-
   return {
-    element,
+    element: bar,
     setClock,
     setBest,
     openMenu,
     destroy: () => {
       closeMenu(false);
-      siteHeader?.destroy();
       controller.abort();
     },
   };

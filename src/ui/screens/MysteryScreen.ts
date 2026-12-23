@@ -29,6 +29,7 @@ import {
   type MysteryStatus,
 } from "../../core/mystery";
 import { readMysteryDailyStats, readMysteryDay, saveMysteryDay } from "../../storage/mysteryDaily";
+import { createRoundAbout } from "../components/roundAbout";
 import { createCountryGuessInput } from "../components/countryGuessInput";
 import { createWorldMapView } from "../dom/renderWorldMap";
 import { el } from "../dom/createElement";
@@ -41,7 +42,7 @@ import { createResultsStage, createRunList, formatNumber, insertIntoResults, she
 import { createBestBar, createRankedResults, readSingleBest, submitRankedAttempt, type PostRankedAttempt } from "./rankedAttempt";
 import type { RankedSession } from "./RankedSession";
 import { trackGameComplete } from "../../app/analytics";
-import "../../styles/mystery.css";
+import "../../styles/guess-card.css";
 import { bindKeyboardAwareInput } from "../dom/mobileKeyboard";
 import { shareLink } from "../../core/shareLink";
 
@@ -123,7 +124,7 @@ function openHowToPlay(): void {
       el("h2", { className: "shell-dialog-title", text: "How to play Mystery country", attrs: { id: titleId } }),
       el("p", { className: "shell-dialog-message", text: `Find the hidden country in ${MYSTERY_MAX_GUESSES} guesses. Type any country, or tap one on the map. Every guess tells you:` }),
       el("ul", {
-        className: "mystery-howto-list",
+        className: "rules-list mystery-howto-list",
         children: [
           item("Distance and direction", "How far the mystery country's centre is from your guess's, and which way to head. Directions follow the shortest path around the globe, so they can point over a pole."),
           item("Heat", "The closer you are, the warmer your guess glows on the map."),
@@ -174,57 +175,43 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
       if (!picked || state.status !== "playing" || busy) return;
       guessInput.input.value = picked.name;
       view.showCountryLabel(countryId);
-      setFeedback(`${picked.name}: press Enter or Add to guess it.`);
+      setFeedback(`${picked.name}: press Enter or Guess.`);
     },
   });
   view.element.classList.add("mystery-map");
   const pathByCode = new Map<string, SVGPathElement>();
-  const dotByCode = new Map<string, SVGCircleElement>();
   for (const [countryId, path] of view.pathByCountryId) {
     const code = countryIndex.byId[countryId]?.code;
-    if (!code) continue;
-    pathByCode.set(code, path);
-    const dot = view.missingDotByCountryId.get(countryId);
-    if (dot) dotByCode.set(code, dot);
+    if (code) pathByCode.set(code, path);
   }
-  const legend = el("ul", {
-    className: "mystery-legend",
-    attrs: { "aria-label": "Map colours" },
-    children: (["hot", "warm", "mild", "cold", "found"] as const).map((heat) => el("li", {
-      children: [el("span", { className: `mystery-swatch is-${heat}`, attrs: { "aria-hidden": "true" } }), el("span", { text: heat === "found" ? "Found" : heat[0]!.toUpperCase() + heat.slice(1) })],
-    })),
-  });
-  const mapShell = el("div", { className: "mystery-map-shell", children: [view.element, legend] });
+  const mapShell = el("div", { className: "flag-card", children: [view.element] });
 
   function paint(code: string, heat: Heat | "answer" | null): void {
     const path = pathByCode.get(code);
-    const dot = dotByCode.get(code);
-    for (const target of [path, dot]) target?.classList.remove(...HEAT.map((item) => `is-my-${item}`), "is-my-answer", "is-my-marked");
-    if (!heat) return;
-    path?.classList.add(`is-my-${heat}`);
-    dot?.classList.add(`is-my-${heat}`, "is-my-marked");
-    if (path) path.parentNode?.append(path);
+    path?.classList.remove(...HEAT.map((item) => `is-my-${item}`), "is-my-answer");
+    if (heat) path?.classList.add(`is-my-${heat}`);
   }
 
   // ---- Panel -------------------------------------------------------------------------------
   const todayLabel = today ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${today.date}T12:00:00Z`)) : "";
-  const eyebrow = el("span", { className: "eyebrow mystery-eyebrow" });
-  const howToButton = el("button", { className: "mystery-link", text: "How to play", attrs: { type: "button" }, on: { click: openHowToPlay } });
+  const eyebrow = el("p", { className: "round-line mystery-eyebrow" });
+  const howToButton = el("button", { className: "ghost-action", text: "How to play", attrs: { type: "button" }, on: { click: openHowToPlay } });
   const switchLink = today && options.onPlayRun
-    ? el("button", { className: "mystery-link", text: "5-country run", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })
+    ? el("button", { className: "ghost-action", text: "Play five countries", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })
     : !today && options.onToday
-      ? el("button", { className: "mystery-link mystery-today-link", text: "Today's mystery", attrs: { type: "button" }, on: { click: () => options.onToday?.() } })
+      ? el("button", { className: "ghost-action mystery-today-link", text: "Today's mystery", attrs: { type: "button" }, on: { click: () => options.onToday?.() } })
       : null;
   const progressLabel = el("span", { className: "mystery-progress-label" });
   const scoreLabel = el("strong", { className: "mystery-running-score", text: "0 pts" });
-  const progressDots = Array.from({ length: MYSTERY_ATTEMPT_COUNTRIES }, () => el("span", { className: "mystery-progress-dot" }));
-  const progress = el("div", { className: "mystery-progress", children: [el("div", { children: [progressLabel, scoreLabel] }), el("div", { className: "mystery-progress-dots", children: progressDots })] });
+  const progress = el("p", { className: "round-line mystery-progress", children: [progressLabel, scoreLabel] });
   progress.hidden = totalCountries === 1;
+  eyebrow.hidden = totalCountries > 1;
 
   const guessInput = createCountryGuessInput({
     prefix: "mystery",
     countryIndex,
     label: "Guess a country",
+    action: "Guess",
     signal,
     exclude: () => new Set(state.guesses.map((guess) => guess.code)),
     onPick: (picked) => void submitGuess(picked.code),
@@ -236,40 +223,39 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
 
   const meterLabel = el("span", { className: "mystery-meter-label" });
   const meterPips = el("div", { className: "mystery-meter-pips", attrs: { "aria-hidden": "true" } });
-  const known = el("p", { className: "mystery-known" });
-  const hintButton = el("button", { className: "mystery-hint", attrs: { type: "button" } });
+  const known = el("p", { className: "round-more mystery-known" });
+  const hintButton = el("button", { className: "secondary-action hint-row mystery-hint", attrs: { type: "button" } });
   const hintNotes = el("ul", { className: "mystery-hint-notes" });
-  const giveUpButton = el("button", { className: "mystery-link mystery-give-up", text: "Give up on this country", attrs: { type: "button" } });
-  const guessList = el("ol", { className: "mystery-guesses", attrs: { "aria-label": "Your guesses, newest first" } });
+  const giveUpButton = el("button", { className: "ghost-action mystery-give-up", text: "Give up", attrs: { type: "button" } });
+  const guessList = el("ol", { className: "guess-trail mystery-guesses", attrs: { "aria-label": "Your guesses, newest first" } });
   const playControls = el("div", {
-    className: "mystery-play-controls",
+    className: "guess-play mystery-play-controls",
     children: [
       guessInput.form,
-      el("div", { className: "mystery-meter", children: [el("div", { className: "mystery-meter-head", children: [el("span", { text: "Guesses" }), meterLabel] }), meterPips] }),
+      el("div", { className: "guess-meter", children: [meterPips, el("p", { children: [meterLabel, document.createTextNode(" guesses")] })] }),
+      hintButton,
+      hintNotes,
       known,
-      el("div", { className: "mystery-hints", children: [hintButton, hintNotes] }),
-      giveUpButton,
     ],
   });
-  const outcome = el("section", { className: "mystery-outcome", attrs: { "aria-live": "polite" } });
+  const outcome = el("section", { className: "guess-outcome mystery-outcome", attrs: { "aria-live": "polite" } });
   outcome.hidden = true;
-  const nextButton = el("button", { className: "primary-action mystery-next", attrs: { type: "button" } });
+  const nextButton = el("button", { className: "primary-action next-action mystery-next", attrs: { type: "button" } });
 
+  const title = el("h1", { className: "mystery-title", text: "Which country is it?" });
+  const detail = el("p", { className: "round-more mystery-detail", text: "Guess any country. You'll see how far off it is, and which way to go." });
   const panel = el("aside", {
-    className: "mystery-panel",
+    className: "map-card mystery-panel",
+    attrs: { "data-map-card": "" },
     children: [
-      el("div", {
-        className: "mystery-panel-title",
-        children: [
-          el("div", { className: "mystery-title-row", children: [eyebrow, el("div", { className: "mystery-title-links", children: [...(switchLink ? [switchLink] : []), howToButton] })] }),
-          el("h1", { className: "mystery-title", text: "Which country is it?" }),
-          el("p", { className: "mystery-detail", text: "Guess any country: each guess says how far away the mystery country is, which way, and how the two compare." }),
-        ],
-      }),
       progress,
+      eyebrow,
+      title,
+      detail,
       playControls,
       outcome,
       guessList,
+      el("div", { className: "run-tools", children: [giveUpButton, howToButton, ...(switchLink ? [switchLink] : [])] }),
     ],
   });
 
@@ -287,17 +273,13 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
     const done = finished.length >= totalCountries;
     progressLabel.textContent = done ? "Run complete" : `Country ${index + 1} of ${MYSTERY_ATTEMPT_COUNTRIES}`;
     scoreLabel.textContent = `${formatNumber(totalScore())} pts`;
-    progressDots.forEach((dot, position) => {
-      dot.classList.toggle("is-complete", position < finished.length);
-      dot.classList.toggle("is-active", !done && position === index);
-    });
   }
 
   function clueChip(text: string, tone: "yes" | "no" | "neutral", label: string): HTMLElement {
     return el("span", { className: `mystery-chip is-${tone}`, text, attrs: { title: label, "aria-label": label } });
   }
 
-  function guessRow(guess: MysteryGuess, position: number): HTMLElement {
+  function guessRow(guess: MysteryGuess): HTMLElement {
     const { clues } = guess;
     const heat = heatOf(clues);
     const flag = country(guess.code)?.flagSrc;
@@ -311,8 +293,7 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
         el("div", {
           className: "mystery-guess-main",
           children: [
-            el("span", { className: "mystery-guess-index", text: String(position + 1) }),
-            ...(flag ? [el("img", { className: "mystery-guess-flag", attrs: { src: flag, alt: "", width: "24", height: "16", loading: "lazy", decoding: "async" } })] : []),
+            ...(flag ? [el("img", { className: "small-flag", attrs: { src: flag, alt: "", width: "24", height: "16", loading: "lazy", decoding: "async" } })] : []),
             el("strong", { className: "mystery-guess-name", text: nameOf(guess.code) }),
             el("span", { className: "mystery-guess-distance", text: clues.correct ? "Found!" : `${formatNumber(clues.distanceKm)} km` }),
             el("span", {
@@ -320,7 +301,7 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
               attrs: { "aria-label": clues.direction ? `Head ${COMPASS_WORDS[clues.direction]}` : "This is it" },
               children: [arrow, el("span", { text: clues.direction ?? "" })],
             }),
-            el("span", { className: "mystery-guess-proximity", text: `${clues.proximity}%` }),
+            el("span", { className: `mystery-swatch is-${heat}`, attrs: { "aria-hidden": "true" } }),
           ],
         }),
         ...(clues.correct ? [] : [el("div", {
@@ -347,7 +328,7 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   }
 
   function render(): void {
-    guessList.replaceChildren(...state.guesses.map(guessRow).reverse());
+    guessList.replaceChildren(...state.guesses.map((guess) => guessRow(guess)).reverse());
     meterLabel.textContent = `${state.guesses.length} of ${MYSTERY_MAX_GUESSES}`;
     meterPips.replaceChildren(...Array.from({ length: MYSTERY_MAX_GUESSES }, (_, position) => {
       const guess = state.guesses[position];
@@ -356,14 +337,17 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
     known.textContent = knownFacts();
     const used = state.hints.length;
     hintButton.replaceChildren(
-      shellIcon("lightbulb", 17, 2),
       el("span", { className: "mystery-hint-copy", text: used >= MYSTERY_MAX_HINTS ? "No hints left" : `Hint ${used + 1} of ${MYSTERY_MAX_HINTS}: ${used === 0 ? "its region" : "its first letter"}` }),
       ...(used < MYSTERY_MAX_HINTS ? [el("span", { className: "mystery-hint-cost", text: `−${MYSTERY_HINT_PENALTY}` })] : []),
     );
     hintNotes.replaceChildren(...state.hints.map((text) => el("li", { text })));
     const playing = state.status === "playing";
     hintButton.disabled = busy || !playing || used >= MYSTERY_MAX_HINTS;
+    giveUpButton.hidden = !playing;
     giveUpButton.disabled = busy || !playing;
+    detail.hidden = state.guesses.length > 0 || !playing;
+    guessList.hidden = !playing;
+    title.hidden = !playing;
     guessInput.setState({ disabled: !playing, busy });
   }
 
@@ -532,30 +516,23 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
       const id = country(target)?.id;
       if (id !== undefined) view.focusCountry(id, { animate: !restored && !prefersReducedMotion() });
     }
-    const profile = target ? getCountryProfile(target) : null;
     const flag = target ? country(target)?.flagSrc : undefined;
-    const title = state.status === "solved" ? `Found it in ${state.guesses.length}!` : state.status === "failed" ? "Out of guesses" : "Given up";
+    const heading = state.status === "solved" ? `Found it in ${state.guesses.length}!` : state.status === "failed" ? "Out of guesses" : "Given up";
     const last = finished.length >= totalCountries;
-    nextButton.textContent = last ? "See final score" : "Next country";
+    nextButton.replaceChildren(el("span", { text: last ? "See final score" : "Next country" }), shellIcon("arrow-right", 20, 2));
     outcome.dataset.status = state.status;
     outcome.replaceChildren(
       el("div", {
         className: "mystery-outcome-head",
-        children: [el("strong", { className: "mystery-outcome-title", text: title }), el("span", { className: "mystery-outcome-points", text: state.points > 0 ? `+${state.points} points` : "No points" })],
+        children: [el("strong", { className: "mystery-outcome-title", text: heading }), el("span", { className: "mystery-outcome-points", text: state.points > 0 ? `+${state.points} points` : "No points" })],
       }),
-      ...(target ? [el("div", {
-        className: "mystery-answer",
-        children: [
-          ...(flag ? [el("img", { className: "mystery-answer-flag", attrs: { src: flag, alt: "", width: "54", height: "36", decoding: "async" } })] : []),
-          el("div", {
-            children: [
-              el("span", { className: "mystery-answer-kicker", text: state.status === "solved" ? "The mystery country" : "It was" }),
-              el("strong", { className: "mystery-answer-name", text: nameOf(target) }),
-              ...(profile ? [el("span", { className: "mystery-answer-facts", text: `Capital ${profile.capital} · ${formatPopulation(profile.populationMillions)} people · ${profile.subregion}` })] : []),
-            ],
-          }),
-        ],
-      })] : []),
+      ...(target ? [
+        el("h1", { className: "mystery-answer", children: [
+          ...(flag ? [el("img", { className: "small-flag", attrs: { src: flag, alt: "", width: "36", height: "24", decoding: "async" } })] : []),
+          el("span", { className: "mystery-answer-name", text: nameOf(target) }),
+        ] }),
+        createRoundAbout(country(target)!, countryIndex),
+      ] : []),
       today ? todaySummary() : nextButton,
     );
     playControls.hidden = true;
@@ -568,8 +545,8 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   function todaySummary(): HTMLElement {
     const stats = readMysteryDailyStats(options.storage, today!.date);
     const shareText = mysteryDailyShareText(localRound!, { number: mysteryDailyNumber(today!.date), url: shareLink({ game: "mystery", daily: "1" }) });
-    const status = el("p", { className: "mystery-share-status", attrs: { role: "status" } });
-    const shareButton = el("button", { className: "primary-action mystery-share", attrs: { type: "button" }, children: [shellIcon("copy", 17, 2), el("span", { text: "Share" })] });
+    const status = el("p", { className: "round-more mystery-share-status", attrs: { role: "status" } });
+    const shareButton = el("button", { className: "primary-action mystery-share", text: "Share", attrs: { type: "button" } });
     shareButton.addEventListener("click", () => {
       void copyShareText(shareText).then((result) => {
         status.textContent = result === "copied" ? "Copied — paste it anywhere." : result === "shared" ? "Thanks for sharing!" : "Couldn't copy. Select the text above instead.";
@@ -579,17 +556,17 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
     nextDay.setDate(nextDay.getDate() + 1);
     const minutes = Math.max(0, Math.round((nextDay.getTime() - Date.now()) / 60_000));
     return el("div", {
-      className: "mystery-today-summary",
+      className: "today-summary",
       children: [
         el("dl", {
-          className: "mystery-today-stats",
+          className: "today-stats",
           children: [["Streak", `${stats.streak} day${stats.streak === 1 ? "" : "s"}`], ["Best streak", String(stats.bestStreak)], ["Played", String(stats.played)]]
             .map(([label, value]) => el("div", { children: [el("dt", { text: label! }), el("dd", { text: value! })] })),
         }),
-        el("pre", { className: "mystery-share-preview", text: shareText, attrs: { "aria-label": "Your result to share" } }),
-        el("p", { className: "mystery-today-next", text: `A new mystery in ${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m.` }),
+        el("pre", { className: "share-preview mystery-share-preview", text: shareText, attrs: { "aria-label": "Your result to share" } }),
+        el("p", { className: "round-more", text: `A new mystery in ${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m.` }),
         shareButton,
-        ...(options.onPlayRun ? [el("button", { className: "mystery-link mystery-play-run", text: "Play a five-country run", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })] : []),
+        ...(options.onPlayRun ? [el("button", { className: "text-link mystery-play-run", text: "Play a five-country run", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })] : []),
         status,
       ],
     });
@@ -663,9 +640,9 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
   nextButton.addEventListener("click", nextCountry, { signal });
 
   // ---- Screen ------------------------------------------------------------------------------
-  const layout = el("main", { className: "mystery-layout", children: [mapShell, panel] });
+  const layout = el("main", { className: "play-layout mystery-layout", attrs: { "data-map-stage": "" }, children: [mapShell, panel] });
   const resultsStage = createResultsStage(layout);
-  const element = el("section", { className: "game-screen mystery-screen gb-screen" });
+  const element = el("section", { className: "game-screen is-on-map mystery-screen" });
   // Phones: keep the map and the field in view while the keyboard is up (mobileKeyboard.ts).
   bindKeyboardAwareInput(element, guessInput.input, signal);
   const bar = createBestBar(element, shell, {
@@ -688,6 +665,7 @@ export function createMysteryScreen(options: MysteryScreenOptions, services: Mys
     element,
     destroy: () => {
       controller.abort();
+      view.destroy();
       bar.destroy();
     },
   };

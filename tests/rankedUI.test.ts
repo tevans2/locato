@@ -12,7 +12,7 @@ import { answerFor, privateChallenge } from "./helpers/privateGame";
 import type { RankedState } from "../src/core/ranked";
 import type { GameModeId } from "../src/core/gameModes";
 import type { ShellContext } from "../src/ui/shell/types";
-import * as globe from "../src/ui/components/MapTapGlobe";
+import * as pinMap from "../src/ui/components/PinMap";
 import * as geoMap from "../src/ui/components/GeoGuessMap";
 import * as mapTap from "../src/core/maptap";
 
@@ -128,7 +128,7 @@ it("plays Overland through the server: typed guesses, server verdicts and a post
   const ui = await setup("overland", true);
   for (let position = 0; position < 5; position++) {
     const route = ui.state().question!.route!;
-    expect(ui.$(".overland-end-name").textContent).toBe(ui.countries.byCode.get(route.start)!.name);
+    expect(ui.$(".overland-route").textContent).toContain(ui.countries.byCode.get(route.start)!.name);
     let made = 0;
     while (ui.state().index === position) {
       ui.advance();
@@ -165,14 +165,14 @@ it("plays Mystery country through the server: clues from the server, the answer 
   expect(ui.service.getUserLeaderboardRank(ui.user.id, "mystery", "")).toMatchObject({ rank: 1, score: 440 });
 });
 
-it("uses MapTap's globe, per-pin review and ten-target results, including a fresh restart", async () => {
+it("uses MapTap's map, per-pin review and ten-target results, including a fresh restart", async () => {
   let choose: (p: { lat: number; lng: number }) => void = () => {};
-  vi.spyOn(globe, "createMapTapGlobe").mockImplementation((options) => { choose = options.onGuess; return { element: document.createElement("div"), reset() {}, reveal() {}, revealMultiplayer() {}, setAcceptingGuesses() {}, destroy() {} }; });
+  vi.spyOn(pinMap, "createPinMap").mockImplementation((options) => { choose = options.onGuess; return { element: document.createElement("div"), reset() {}, reveal() {}, revealMultiplayer() {}, setAcceptingGuesses() {}, destroy() {} }; });
   vi.spyOn(mapTap, "fetchWikipediaSummary").mockResolvedValue(null);
   const ui = await setup("map-tap");
   expect(ui.$(".maptap-play-panel")).not.toBeNull();
   for (let i = 0; i < 10; i++) {
-    await vi.waitFor(() => expect(ui.$(".maptap-status")?.textContent).not.toContain("Loading"));
+    await vi.waitFor(() => expect(ui.$(".maptap-target")?.textContent).not.toContain("Loading"));
     ui.advance(); const answer = ui.answer(); choose({ lat: answer.lat!, lng: answer.lng! });
     await vi.waitFor(() => expect(ui.$<HTMLElement>(".maptap-result-panel").hidden).toBe(false));
     ui.$<HTMLButtonElement>(".maptap-result-panel .primary-action").click();

@@ -3,6 +3,7 @@ import type { ShellContext } from "../shell/types";
 import { getCategory } from "../../core/categories";
 import type { Screen } from "../../app/router";
 import { el } from "../dom/createElement";
+import { shellIcon } from "../shell/icons";
 import { createSitePage } from "../shell/SiteHeader";
 import { ACHIEVEMENTS, getAchievementState, getUnlockedAchievements } from "../../storage/achievements";
 import { readAcademyProgress } from "../../storage/academySave";
@@ -66,21 +67,21 @@ function categoryBar(cat: CategoryStats): HTMLElement {
   const label = getCategory(cat.categoryId)?.label ?? cat.categoryId;
   const total = cat.correct + cat.wrong;
   const fraction = total === 0 ? 0 : cat.correct / total;
-  const fill = el("div", { className: "cat-bar-fill", attrs: { style: `transform: scaleX(${fraction.toFixed(3)})` } });
+  const fill = el("div", { className: "cat-bar-fill", attrs: { style: `--v:${fraction.toFixed(3)}` } });
   return el("div", {
     className: "cat-bar-row",
     children: [
       el("span", { className: "cat-bar-label", text: label }),
       el("div", { className: "cat-bar-track", children: [fill] }),
       el("span", { className: "cat-bar-pct", text: pct(cat.correct, cat.wrong) }),
-      el("span", { className: "cat-bar-count", text: `${total}` }),
+      el("span", { className: "cat-bar-count", text: `${total} asked` }),
     ],
   });
 }
 
 function gameRow(record: GameRecord): HTMLElement {
   const isWorld = record.mode === "world-map";
-  const modeText = isWorld ? worldModeLabel(record.playMode) : record.mode === "solo" ? "Solo" : "MP";
+  const modeText = isWorld ? worldModeLabel(record.playMode) : record.mode === "solo" ? "Solo" : "Multiplayer";
   const cats = isWorld ? "World map" : record.categoryIds.map((id) => getCategory(id)?.label ?? id).join(", ");
   let result: string;
   let acc: string;
@@ -88,11 +89,11 @@ function gameRow(record: GameRecord): HTMLElement {
     const found = record.countriesFound ?? 0;
     const total = record.countriesTotal ?? 0;
     result = record.completed && (record.durationMs ?? 0) > 0 ? fmtTime(record.durationMs ?? 0) : `${found}/${total}`;
-    acc = record.completed ? "✓" : "—";
+    acc = record.completed ? "Finished" : "—";
   } else {
     result = record.mode === "multiplayer"
-      ? record.rank === 1 ? "🥇 Win" : `#${record.rank ?? "?"}/${record.totalPlayers ?? "?"}`
-      : `${record.score} pts`;
+      ? record.rank === 1 ? "Won" : `${record.rank ?? "?"} of ${record.totalPlayers ?? "?"}`
+      : `${record.score} points`;
     acc = pct(record.correctAnswers, record.wrongAnswers);
   }
   return el("div", {
@@ -117,7 +118,7 @@ export function buildStats(stats: FullStats, container: HTMLElement): void {
         heroCard(String(stats.totalGames), "games played"),
         heroCard(pct(stats.totalCorrect, stats.totalWrong), "accuracy", true),
         heroCard(String(stats.bestStreak), "best streak"),
-        heroCard(String(stats.multiplayerWins), "🏆 MP wins"),
+        heroCard(String(stats.multiplayerWins), "multiplayer wins"),
       ],
     }),
     // Mode split: solo, world map, multiplayer
@@ -180,10 +181,10 @@ export function buildStats(stats: FullStats, container: HTMLElement): void {
             el("div", {
               className: "recent-games-header",
               children: [
-                el("span", { text: "Mode" }),
+                el("span", { text: "Game" }),
                 el("span", { text: "Categories" }),
                 el("span", { text: "Result" }),
-                el("span", { text: "Acc" }),
+                el("span", { text: "Accuracy" }),
                 el("span", { text: "Date" }),
               ],
             }),
@@ -256,7 +257,7 @@ export function buildAchievements(storage: Storage | undefined): HTMLElement {
             className: `you-achievement${isUnlocked ? " is-unlocked" : " is-locked"}`,
             attrs: { "data-achievement": achievement.id },
             children: [
-              el("span", { className: "you-achievement-seal", attrs: { "aria-hidden": "true" }, text: isUnlocked ? "✓" : "" }),
+              el("span", { className: "you-achievement-seal", attrs: { "aria-hidden": "true" }, children: isUnlocked ? [shellIcon("check", 18, 2.4)] : [] }),
               el("span", {
                 className: "you-achievement-copy",
                 children: [

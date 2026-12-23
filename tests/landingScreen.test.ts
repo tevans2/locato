@@ -53,13 +53,11 @@ afterEach(async () => {
 });
 
 describe("Landing game list", () => {
-  it("opens games straight from their rows and filters by group", async () => {
+  it("opens games straight from their flags", async () => {
     const { navigation } = await mount();
-    expect(document.querySelectorAll(".row")).toHaveLength(17);
+    expect(document.querySelectorAll(".pole")).toHaveLength(17);
     await click('[data-testid="picker-mode-capitals"]');
     expect(navigation.openGame).toHaveBeenCalledWith("capitals", "practice");
-    await click('.sec-h .tabs button[data-group="map"]');
-    expect(document.querySelector('[data-testid="picker-mode-flags"]')).toBeNull();
     await click('[data-testid="picker-mode-name-all"]');
     expect(navigation.openGame).toHaveBeenLastCalledWith("name-all", "practice");
   });

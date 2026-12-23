@@ -62,7 +62,6 @@ describe("Worldsplit (single-run: every run counts)", () => {
     expect(ui.$(".shell-run-option")).toBeNull();
     expect(ui.$(".shell-run-best-value")?.textContent).toBe("312");
     expect(ui.$(".worldsplit-progress-label")?.textContent).toBe(`Round 1 of ${WORLD_SPLIT_ATTEMPT_ROUNDS}`);
-    expect(ui.screen.element.querySelectorAll(".worldsplit-progress-dot")).toHaveLength(WORLD_SPLIT_ATTEMPT_ROUNDS);
     ui.$<HTMLButtonElement>(".shell-gamebar-more")!.click();
     expect(ui.$(".shell-menu")?.textContent).toContain("Restart run");
   });

@@ -293,7 +293,7 @@ describe("multiplayer screen", () => {
     server.emit({ type: "ROOM_SNAPSHOT", room: room({ status: "complete" }) });
     server.emit({ type: "GAME_COMPLETED", results: [{ playerId: "p1", name: "Ana", rank: 1, score: 900, correctAnswers: 6, wrongAnswers: 1 }, { playerId: "p2", name: "Ben", rank: 2, score: 400, correctAnswers: 3, wrongAnswers: 2 }] });
     expect(screen.element.dataset.view).toBe("results");
-    expect(screen.element.querySelector(".mp-results-title")?.textContent).toBe("You won!");
+    expect(screen.element.querySelector(".mp-results-title")?.textContent).toBe("You won");
     screen.element.querySelector<HTMLButtonElement>(".mp-results .mp-start-game")!.click();
     expect(server.sent.at(-1)).toEqual({ type: "PLAY_AGAIN" });
 

@@ -2,6 +2,8 @@ import { FLYOVER_SKIP_HOLD_SECONDS, buildFlyoverCountries, type FlyoverCountry, 
 import type { WorldCountryFeature } from "../../core/map";
 import type { FlyoverFlightPrompt, FlyoverPlanePosition, PlayerId, PublicRoomState, PublicRoundState, ServerMessage } from "../../core/multiplayer";
 import { el } from "../dom/createElement";
+import { playerColor } from "../dom/palette";
+import "../../styles/flyover.css";
 import { createFlyoverFlight, isTypingTarget, type FlyoverFlight } from "./FlyoverFlight";
 
 /**
@@ -10,7 +12,6 @@ import { createFlyoverFlight, isTypingTarget, type FlyoverFlight } from "./Flyov
  * Position reports draw rivals; server progress updates the standings without moving your plane.
  */
 
-const PLAYER_COLORS = ["#38bdf8", "#fb923c", "#a78bfa", "#34d399", "#f472b6", "#fbbf24", "#60a5fa", "#f87171"];
 /** Report the plane this often: the server relays positions on its 250ms tick. */
 const POSITION_INTERVAL_MS = 200;
 const STANDINGS_SHOWN = 4;
@@ -90,25 +91,23 @@ export function createMultiplayerFlyoverGameView(options: MultiplayerFlyoverGame
   // --- DOM ---------------------------------------------------------------------------------
   const standings = el("ol", { className: "flyover-standings", attrs: { "aria-label": "Standings" } });
   const countdownValue = el("strong", { className: "flyover-countdown", text: "3" });
-  const overlayTitle = el("h1", { text: "Same route, same clock." });
+  const overlayTitle = el("h1", { text: "Same route, same clock" });
   const overlayText = el("p", { text: "" });
   const overlay = el("div", {
     className: "flyover-ready flyover-race-ready",
     children: [
       el("div", {
-        className: "flyover-ready-card",
+        className: "map-card flyover-ready-card",
         children: [
-          el("span", { className: "eyebrow", text: "Flyover race" }),
           overlayTitle,
           overlayText,
           countdownValue,
           el("ul", {
             className: "flyover-howto",
             children: [
-              el("li", { children: [el("kbd", { text: "←" }), el("kbd", { text: "→" }), el("span", { text: "steer (or A / D)" })] }),
-              el("li", { children: [el("kbd", { text: "↑" }), el("span", { text: "hold to boost (or W / Shift)" })] }),
-              el("li", { children: [el("span", { className: "flyover-howto-touch", text: "Touch" }), el("span", { text: "hold the map where you want to fly" })] }),
-              el("li", { children: [el("kbd", { text: "S" }), el("span", { text: `skip a country (${FLYOVER_SKIP_HOLD_SECONDS}s holding pattern)` })] }),
+              el("li", { children: [el("span", { children: [el("kbd", { text: "←" }), el("kbd", { text: "→" })] }), el("span", { text: "Steer, or A and D" })] }),
+              el("li", { children: [el("span", { children: [el("kbd", { text: "↑" })] }), el("span", { text: "Hold to go faster" })] }),
+              el("li", { children: [el("span", { children: [el("kbd", { text: "S" })] }), el("span", { text: `Skip a country, ${FLYOVER_SKIP_HOLD_SECONDS} seconds of circling` })] }),
             ],
           }),
         ],
@@ -119,12 +118,11 @@ export function createMultiplayerFlyoverGameView(options: MultiplayerFlyoverGame
   // Someone who joined mid-race watches the standings; they fly in the next race.
   const watchStandings = el("ol", { className: "flyover-standings flyover-watch-standings", attrs: { "aria-label": "Standings" } });
   const watchCard = el("div", {
-    className: "flyover-watch",
+    className: "map-card flyover-watch",
     attrs: { hidden: "" },
     children: [
-      el("span", { className: "eyebrow", text: "Flyover race" }),
       el("h2", { text: "Race in progress" }),
-      el("p", { text: "You joined mid-flight, so you're watching this one. You'll fly in the next race." }),
+      el("p", { text: "You joined mid-flight, so you’re watching this one. You fly in the next." }),
       watchStandings,
     ],
   });
@@ -140,7 +138,7 @@ export function createMultiplayerFlyoverGameView(options: MultiplayerFlyoverGame
       countries,
       hudRight: standings,
       overlay,
-      skipLabel: `Skip · ${FLYOVER_SKIP_HOLD_SECONDS}s hold`,
+      skipLabel: `Skip, ${FLYOVER_SKIP_HOLD_SECONDS}s hold`,
       flightSeconds: (room?.settings.roundDurationMs ?? 90_000) / 1000,
       now,
       animationNow: options.now ?? (() => performance.now()),
@@ -170,7 +168,7 @@ export function createMultiplayerFlyoverGameView(options: MultiplayerFlyoverGame
   }
 
   function aimAtCurrent(): void {
-    engine?.setTarget(targetAt(routeIndex), "Route complete!");
+    engine?.setTarget(targetAt(routeIndex), "Route finished");
   }
 
   function reach(country: FlyoverCountry): void {
@@ -193,7 +191,7 @@ export function createMultiplayerFlyoverGameView(options: MultiplayerFlyoverGame
     options.onSkip(routeIndex);
     routeIndex += 1;
     engine.holdUntil(now() + FLYOVER_SKIP_HOLD_SECONDS * 1000);
-    engine.showToast(`Skipped ${target.name} · holding ${FLYOVER_SKIP_HOLD_SECONDS}s`);
+    engine.showToast(`Skipped ${target.name}, holding ${FLYOVER_SKIP_HOLD_SECONDS}s`);
     aimAtCurrent();
   }
 
@@ -229,7 +227,7 @@ export function createMultiplayerFlyoverGameView(options: MultiplayerFlyoverGame
         x: plane.x,
         y: plane.y,
         heading: plane.heading,
-        colour: PLAYER_COLORS[Math.max(0, order.indexOf(plane.playerId)) % PLAYER_COLORS.length]!,
+        colour: playerColor(Math.max(0, order.indexOf(plane.playerId))),
       })));
   }
 
@@ -245,7 +243,7 @@ export function createMultiplayerFlyoverGameView(options: MultiplayerFlyoverGame
     const target = watchCard.hidden ? standings : watchStandings;
     target.replaceChildren(...shown.map((row) => {
       const rank = rows.indexOf(row) + 1;
-      const colour = PLAYER_COLORS[Math.max(0, order.indexOf(row.player.id)) % PLAYER_COLORS.length]!;
+      const colour = playerColor(Math.max(0, order.indexOf(row.player.id)));
       return el("li", {
         className: row.player.id === localPlayerId ? "flyover-standing is-local" : "flyover-standing",
         children: [
@@ -303,7 +301,7 @@ export function createMultiplayerFlyoverGameView(options: MultiplayerFlyoverGame
     view.reset(resumeFrom ? { x: resumeFrom.centre[0], y: resumeFrom.centre[1], heading: prompt.start.heading } : prompt.start, seconds);
     // The view has just been shown: colours and size come from CSS once it lays out.
     requestFrame(() => engine?.mount());
-    overlayTitle.textContent = "Same route, same clock.";
+    overlayTitle.textContent = "Same route, same clock";
     overlayText.textContent = `Fly over each country as it's named. Most countries in ${seconds} seconds wins.`;
     overlay.hidden = false;
     countdown();

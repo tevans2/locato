@@ -1,0 +1,276 @@
+/* Playing: the screen under the bar. A clue on the left with the answer row on the right, or, on a
+   map, the map as the whole screen with the question on a card. */
+.game-screen { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); overflow: clip; background: var(--page); }
+.game-screen:is(.has-virtual-keyboard, .is-mobile-typing) { inset: var(--viewport-top, 0px) 0 auto; height: var(--viewport-height, 100dvh); }
+.play-layout { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--side-column); gap: clamp(32px, 5vw, 72px); padding: 0 var(--side) 72px; overflow: hidden auto; }
+
+/* ---- The clue ------------------------------------------------------------------------------ */
+.flag-card { display: grid; min-height: 0; }
+.flag-slot { display: grid; place-items: center; container-type: size; }
+.flag-image { width: min(100cqw, var(--ratio, 1.5) * 100cqh, var(--ratio, 1.5) * 66.7cqw); aspect-ratio: var(--ratio, 1.5); border-radius: 4px; animation: appear .3s var(--ease); }
+.clue-plate { display: grid; place-items: center; width: min(100cqw, 150cqh); aspect-ratio: 3 / 2; padding: 4%; border-radius: var(--r); background: var(--plate); overflow: hidden; }
+.prompt-text { max-width: 100%; font-size: clamp(28px, min(150cqw / var(--prompt-len), 38cqh), 176px); font-weight: 600; line-height: 1.05; letter-spacing: -.02em; text-align: center; animation: appear .3s var(--ease); }
+.clue-plate.is-outline { background: var(--sea); }
+.country-shape-prompt { width: 100%; height: 100%; background: var(--sun); mask: var(--shape) center / contain no-repeat; transition: background .3s; animation: appear .3s var(--ease); }
+.clue-plate.is-won .country-shape-prompt { background: var(--leaf); }
+.flag-color-reveal { position: relative; width: min(100cqw, var(--ratio, 1.5) * (100cqh - 48px), var(--ratio, 1.5) * 66.7cqw); --ratio: calc(var(--flag-natural-width, 3px) / var(--flag-natural-height, 2px)); }
+.flag-color-reveal-canvas { width: 100%; height: auto; border-radius: 4px; background: var(--sea); animation: none; }
+.flag-color-reveal-transition { position: absolute; inset: 0 0 auto; opacity: 0; background: none; }
+.flag-color-reveal-meta { padding-top: 16px; color: var(--soft); text-align: center; }
+
+/* ---- The answer. The row is the fixed point: words grow up from it and down from it -------- */
+.answer-panel { display: grid; grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr); }
+.answer-panel > :is(form, .next-action) { grid-row: 2; }
+.panel-top { grid-row: 1; align-self: end; padding-bottom: 24px; }
+.panel-rest { grid-row: 3; display: grid; gap: 12px; align-content: start; justify-items: start; padding-top: 16px; }
+.panel-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.panel-title h1 { outline: none; }
+.map-round-target { white-space: normal; }
+.round-line { display: flex; align-items: center; gap: 5px; margin-bottom: 8px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.round-line .shell-icon { margin-right: 3px; color: var(--right); }
+.round-line b { animation: tick .3s var(--ease); }
+.round-line { white-space: pre-wrap; }
+.guess-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.input-row { position: relative; display: flex; align-items: center; gap: 6px; height: 56px; padding: 6px; border-radius: var(--r); background: var(--plate); transition: box-shadow var(--fast); }
+.input-row:focus-within { box-shadow: var(--ring); }
+.input-row input:is([type="text"], [type="search"], :not([type])) { flex: 1; height: 44px; padding: 0 12px; background: none; box-shadow: none; font-size: 18px; text-overflow: ellipsis; }
+.input-row button:not(.country-suggestion) { border-radius: var(--r-in); }
+.input-row input:disabled { opacity: .6; }
+.next-action { width: 100%; min-height: 56px; justify-content: space-between; padding: 0 18px 0 20px; font-size: 18px; }
+.feedback { min-height: 24px; font-weight: 500; animation: rise .28s var(--ease); }
+.feedback:is([hidden], :empty) { display: none; }
+.feedback.good { color: var(--right); }
+.feedback.bad { color: var(--lost); }
+.feedback-action { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; color: var(--ink); }
+.feedback.is-spoken-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.hint-popover { animation: rise .28s var(--ease); }
+.hint-popover-title { display: block; }
+.hint-popover-earlier { margin-top: 8px; color: var(--soft); }
+.round-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; }
+.round-about { display: grid; gap: 12px; }
+.round-about-slot:empty, .round-fact:empty { display: none; }
+.round-more { color: var(--soft); }
+.is-round-over :is(.panel-top, .panel-rest) > * { animation: rise .42s var(--ease) backwards; }
+.is-round-over .panel-rest > * { animation-delay: .1s; }
+/* What belongs to the run, not the round. */
+.run-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 12px; }
+.run-tools:empty { display: none; }
+.run-tools :is(.ghost-action, .atlas-open) { min-height: 44px; padding: 0; background: none; font-weight: 500; color: var(--soft); }
+.run-tools :is(.ghost-action, .atlas-open):hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---- Switches: flag set, free play, sides -------------------------------------------------- */
+:is(.flag-pool-control, .segmented) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.flag-pool-label { color: var(--soft); }
+:is(.flag-pool-toggle, .segmented-options) { display: flex; padding: 3px; border-radius: var(--r); background: var(--plate); }
+.flag-pool-option { display: grid; place-items: center; min-width: 44px; height: 38px; padding: 0 12px; border-radius: var(--r-in); font-weight: 500; transition: background var(--fast), color var(--fast); }
+.flag-pool-option:hover { background: var(--tint); }
+.flag-pool-option.is-active { background: var(--btn); color: var(--on-btn); }
+.freeplay-toggle { min-height: 36px; padding: 0 12px; border-radius: var(--r-in); background: var(--tint); font-weight: 500; }
+.freeplay-toggle.is-active { background: var(--btn); color: var(--on-btn); }
+
+/* ---- On a map ------------------------------------------------------------------------------ */
+.is-on-map .play-layout { display: block; padding: 0; overflow: hidden; border-top: 1px solid var(--hair); }
+.is-on-map .flag-card { position: absolute; inset: 0; }
+.is-on-map .flag-slot { container-type: normal; }
+.is-on-map .answer-panel, .map-card { position: absolute; z-index: 2; left: var(--edge); bottom: 24px; display: block; width: 380px; max-height: calc(100% - 48px); padding: 24px; overflow-y: auto; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); }
+.is-on-map .panel-top { align-self: stretch; padding: 0; }
+:is(.is-on-map .answer-panel, .map-card) h1 { font-size: 28px; }
+.is-on-map .answer-panel > :is(form, .next-action) { margin-top: 20px; }
+:is(.is-on-map .answer-panel, .map-card) .input-row { background: var(--tint); box-shadow: 0 0 0 1px var(--hair); }
+:is(.is-on-map .answer-panel, .map-card) .input-row:focus-within { box-shadow: var(--ring); }
+:is(.is-on-map .answer-panel, .map-card) .flag-pool-toggle { background: var(--tint); }
+.is-on-map .run-tools { margin-top: 0; }
+/* The button stays last on a card, under what it is about. */
+.is-on-map.is-round-over .answer-panel { display: flex; flex-direction: column; }
+.is-on-map.is-round-over .panel-rest { padding-top: 8px; }
+.is-on-map.is-round-over .next-action { order: 3; flex: none; }
+
+/* ---- The bar's numbers --------------------------------------------------------------------- */
+.shell-gamebar .stats-panel { display: flex; align-items: baseline; gap: 20px; font-variant-numeric: tabular-nums; }
+.shell-gamebar .stat-card { display: flex; align-items: baseline; gap: 6px; }
+.stat-label { color: var(--soft); }
+.stat-value { font-weight: 600; font-size: 18px; }
+.shell-gamebar .progress-card { display: none; }
+.solo-timer-stats { display: flex; gap: 20px; font-variant-numeric: tabular-nums; }
+.solo-timer-stats .stat-card { display: flex; align-items: baseline; gap: 6px; }
+.solo-timer-stats .stat-value { font-size: 16px; }
+
+.daily-bar { grid-template-columns: 1fr minmax(0, 320px) 1fr; gap: 24px; }
+.daily-bar .shell-focusbar-progress { display: contents; }
+.shell-focusbar-start { display: flex; align-items: center; gap: 8px; line-height: 1.25; }
+.daily-round-label { display: block; color: var(--soft); font-variant-numeric: tabular-nums; }
+.daily-ticks { display: flex; gap: 4px; }
+.daily-ticks li { flex: 1; height: 8px; border-radius: 2px; background: var(--track); }
+.daily-ticks .is-done { background: linear-gradient(90deg, var(--leaf) calc(var(--v) * 100%), var(--coral) 0); }
+.daily-ticks .is-current { background: linear-gradient(90deg, var(--sun) calc(var(--v) * 100%), var(--coral) 0); }
+.daily-score { justify-self: end; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.daily-score span { display: inline-block; animation: tick .3s var(--ease); }
+
+/* ---- The answered list --------------------------------------------------------------------- */
+.atlas-overlay { position: fixed; inset: 0; z-index: 60; background: #0d2b3399; animation: appear .18s; }
+.atlas-drawer { position: fixed; z-index: 61; inset: 0 0 0 auto; width: min(440px, 100%); padding: 24px 32px 48px; overflow-y: auto; background: var(--plate); animation: slide-in .32s var(--ease); }
+@keyframes slide-in { from { translate: 40px 0; opacity: 0; } }
+.atlas-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.atlas-close { min-height: 44px; padding: 0 12px; margin-right: -12px; border-radius: var(--r); font-weight: 600; }
+.atlas-close:hover { background: var(--tint); }
+.atlas-section + .atlas-section { margin-top: 32px; }
+.atlas-section h3 { font-size: 18px; margin-bottom: 8px; }
+.atlas-progress-row { padding: 10px 0; border-top: 1px solid var(--hair); }
+.atlas-progress-copy { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.atlas-progress-count { color: var(--soft); }
+.atlas-progress-track { height: 6px; margin-top: 6px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.atlas-progress-fill { display: block; height: 100%; background: var(--leaf); transform: scaleX(0); transform-origin: left; transition: transform .4s var(--ease); }
+.atlas-revealed-group { margin-top: 12px; }
+.atlas-chip-list { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; }
+.atlas-empty { color: var(--soft); }
+
+/* ---- The end ------------------------------------------------------------------------------- */
+.game-results-host { display: grid; grid-template-columns: minmax(0, 480px); justify-content: center; align-content: safe center; gap: 24px; padding: 24px var(--edge) 72px; overflow-y: auto; }
+[data-phase="results"] > .play-layout { display: none; }
+.achievement-panel { padding: 20px 32px; border-radius: var(--r); background: var(--plate); }
+.achievement-list { display: grid; gap: 8px; margin-top: 8px; }
+.achievement-chip { display: grid; }
+.achievement-chip strong { font-weight: 500; }
+.achievement-chip span { color: var(--soft); }
+
+@media (max-width: 1100px) {
+  .shell-gamebar .stats-panel { gap: 14px; }
+  .shell-gamebar .stat-card:nth-child(3) { display: none; }
+}
+@media (max-width: 799px), (max-width: 999px) and (orientation: portrait) {
+  .play-layout { grid-template: minmax(120px, 1fr) auto / minmax(0, 1fr); gap: 20px; padding: 0 var(--edge) max(16px, env(safe-area-inset-bottom)); }
+  .answer-panel { grid-template-rows: auto auto auto; }
+  .panel-top { padding-bottom: 14px; }
+  .panel-title h1 { font-size: 22px; }
+  .panel-rest { min-height: 116px; padding-top: 12px; gap: 8px; }
+  .run-tools { margin-top: 0; }
+  .shell-gamebar.has-stats { grid-template-rows: 60px auto; height: auto; }
+  .shell-gamebar.has-stats .shell-gamebar-stats { grid-area: 2 / 1 / auto / -1; padding-bottom: 8px; }
+  .shell-gamebar .stats-panel { justify-content: space-between; }
+  .shell-gamebar .stat-card:nth-child(3) { display: flex; }
+  .shell-gamebar .stat-label { font-size: 14px; }
+  .shell-gamebar .stat-value { font-size: 16px; }
+  .daily-bar { grid-template: 60px 8px / minmax(0, 1fr) auto; height: auto; gap: 0 12px; padding-bottom: 12px; }
+  .daily-bar .daily-ticks { grid-area: 2 / 1 / auto / -1; }
+  .daily-bar .daily-score { grid-area: 1 / 2; }
+  /* On a map, the card is a tray along the bottom. */
+  .is-on-map .play-layout { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0; padding: 0; }
+  .is-on-map .flag-card { position: relative; inset: auto; }
+  .is-on-map .answer-panel, .map-card { position: relative; left: 0; bottom: 0; width: auto; max-height: 56dvh; padding: 16px var(--edge) max(16px, env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -1.5px 0 var(--ink); }
+  :is(.is-on-map .answer-panel, .map-card) h1 { font-size: 22px; }
+  .is-on-map .answer-panel > :is(form, .next-action) { margin-top: 12px; }
+  .is-on-map .panel-rest { min-height: 0; }
+  /* While typing, only the clue, the question and the answer row stay. */
+  .is-mobile-typing .play-layout { padding-bottom: 8px; }
+  .is-mobile-typing :is(.run-tools, .shell-gamebar-stats) { display: none; }
+  .is-mobile-typing .panel-rest { min-height: 0; }
+  .atlas-drawer { padding-inline: 20px; }
+}
+/* A phone on its side. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .play-layout { padding-bottom: 16px; gap: 24px; }
+  .panel-top { padding-bottom: 12px; }
+  .is-on-map .answer-panel, .map-card { bottom: 12px; width: 320px; max-height: calc(100% - 24px); padding: 16px; }
+}
+
+/* ---- Naming, finding and spotting countries, and the puzzle -------------------------------- */
+.scope-prompt { display: grid; gap: 12px; margin-top: 16px; }
+.answer-panel :is(.scope-prompt select) { background-color: var(--tint); }
+.round-tools:not(:has(> :not([hidden]))) { display: none; }
+.world-globe-panel { position: absolute; inset: 0; background: var(--sea); }
+.world-globe-canvas { position: absolute; inset: 0; cursor: grab; }
+.world-globe-canvas:active { cursor: grabbing; }
+.world-map-country-label { position: absolute; z-index: 1; padding: 6px 10px; border-radius: 6px; background: var(--plate); box-shadow: var(--edge-line); font-weight: 600; pointer-events: none; }
+
+.country-guess-screen[data-mode="puzzle"] .answer-panel { top: 24px; display: flex; flex-direction: column; overflow: hidden; }
+.country-guess-screen[data-mode="puzzle"] .panel-top { align-self: start; }
+.country-guess-screen[data-mode="puzzle"] .panel-rest { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.country-guess-screen[data-mode="puzzle"] .panel-rest > :is(button, .puzzle-piece-tray) { align-self: stretch; }
+.country-guess-screen[data-mode="puzzle"] .panel-rest > .puzzle-piece-tray { flex: 1; }
+.puzzle-map-panel, .puzzle-board-shell { position: absolute; inset: 0; background: var(--sea); }
+.puzzle-board-svg { position: absolute; left: calc(var(--edge) + 404px); top: 24px; width: calc(100% - var(--edge) - 428px); height: calc(100% - 48px); overflow: visible; touch-action: none; cursor: grab; }
+.puzzle-board-svg.is-panning { cursor: grabbing; }
+.puzzle-continent-silhouette-country { fill: var(--map-land-fill); stroke: var(--map-land-fill); stroke-width: 1; }
+.puzzle-target-country { fill: none; stroke: none; }
+.show-country-borders .puzzle-target-country { stroke: var(--map-line-country); }
+.puzzle-country-piece { fill: var(--sun); stroke: #0d2b33; stroke-width: 1.5; fill-rule: evenodd; cursor: grab; touch-action: none; }
+.puzzle-country-piece.is-dragging { cursor: grabbing; }
+.puzzle-country-piece:is(.is-placed, .is-accuracy-close) { fill: var(--leaf-2); }
+.puzzle-country-piece.is-accuracy-close { fill: var(--leaf); }
+.puzzle-country-piece.is-accuracy-far { fill: var(--coral); }
+.puzzle-country-piece.is-dragging { fill: var(--sun); }
+.puzzle-border-toggle { position: absolute; right: 24px; top: 24px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge-line); cursor: pointer; }
+.puzzle-piece-tray { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 8px; min-height: 0; overflow-y: auto; }
+.puzzle-piece-card { display: grid; justify-items: center; gap: 6px; padding: 12px 8px; border-radius: var(--r-in); background: var(--tint); text-align: center; cursor: grab; touch-action: pan-y; transition: background var(--fast); }
+.puzzle-piece-card:hover { background: var(--page); }
+.puzzle-piece-card.is-in-play { opacity: .4; }
+.puzzle-piece-card-svg { width: 72px; height: 52px; }
+.puzzle-piece-card-path { fill: var(--sun); stroke: #0d2b33; stroke-width: 1.2; fill-rule: evenodd; }
+.puzzle-piece-card-name { max-width: 100%; font-size: 14px; line-height: 1.25; }
+@media (max-width: 799px), (max-width: 999px) and (orientation: portrait) {
+  .country-guess-screen[data-mode="puzzle"] .answer-panel { top: 0; }
+  .puzzle-board-svg { left: 12px; top: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
+  .puzzle-border-toggle { right: 12px; top: 12px; min-height: 40px; font-size: 14px; }
+  .puzzle-piece-tray { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 112px; overflow: auto hidden; }
+  .puzzle-piece-card { touch-action: pan-x; }
+  .scope-prompt { margin-top: 10px; }
+  .scope-prompt .round-more { display: none; }
+}
+
+/* ---- Matching countries under an answer row ------------------------------------------------ */
+.country-suggestions { display: grid; margin-top: 6px; }
+.country-suggestion { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 10px; border-radius: var(--r-in); cursor: pointer; }
+.country-suggestion:hover, .country-suggestion.is-active { background: var(--tint); }
+.country-suggestion img { flex: none; border-radius: 2px; box-shadow: 0 0 0 1px var(--hair); object-fit: cover; }
+.guess-form .feedback { margin-top: 10px; }
+.feedback[data-tone="neutral"] { font-weight: 400; color: var(--soft); }
+@media (max-width: 799px), (max-width: 999px) and (orientation: portrait) {
+  .country-suggestions { display: flex; gap: 8px; overflow-x: auto; }
+  .country-suggestion { flex: none; min-height: 44px; background: var(--tint); }
+}
+
+/* ---- The end of a run of five or ten -------------------------------------------------------- */
+.gb-results-stage { display: grid; grid-template-columns: minmax(0, 480px); justify-content: center; align-content: safe center; padding: 24px var(--edge) 72px; overflow-y: auto; }
+.gb-run-list { margin-top: 20px; }
+.gb-run-list-title { font-size: 16px; line-height: 1.5; letter-spacing: 0; }
+.gb-run-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--hair); text-align: left; }
+.gb-run-list li:first-child .gb-run-row { border-top: 0; }
+button.gb-run-row:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+button.gb-run-row[aria-pressed="true"] { background: var(--tint); box-shadow: -8px 0 var(--tint), 8px 0 var(--tint); }
+.gb-run-index { display: none; }
+.gb-run-flag { flex: none; border-radius: 2px; box-shadow: 0 0 0 1px var(--hair); object-fit: cover; }
+.gb-run-copy { flex: 1; min-width: 0; display: grid; line-height: 1.35; }
+.gb-run-copy strong { font-weight: 500; }
+.gb-run-copy small { color: var(--soft); }
+.gb-run-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gb-run-value.is-good { color: var(--right); }
+.gb-run-value.is-miss { color: var(--lost); }
+
+/* ---- MapTap -------------------------------------------------------------------------------- */
+.maptap-run { justify-content: space-between; }
+.is-daily-stage .maptap-run { justify-content: flex-start; }
+.maptap-status { margin-top: 12px; }
+.maptap-status:empty { display: none; }
+.maptap-setup { display: grid; gap: 16px; }
+.maptap-category-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; }
+.maptap-category-option { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: var(--r-in); background: var(--tint); cursor: pointer; }
+.maptap-category-option strong { font-weight: 500; font-size: 15px; }
+.maptap-category-copy { flex: 1; min-width: 0; line-height: 1.2; }
+.maptap-category-count { display: none; }
+.maptap-setup-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--soft); }
+.maptap-setup-toolbar button { padding: 0; background: none; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.maptap-setup-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.maptap-setup-options label { display: grid; gap: 4px; }
+.maptap-setup-options select { width: 100%; background-color: var(--tint); }
+.maptap-start-action { min-height: 56px; font-size: 18px; }
+.maptap-info { display: grid; grid-template-columns: 96px 1fr; gap: 14px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 15px; animation: appear .3s; }
+.maptap-info-photo { width: 96px; height: 96px; object-fit: cover; border-radius: 4px; }
+.maptap-info-photo[hidden] + .maptap-info-extract { grid-column: 1 / -1; }
+.maptap-info-extract { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+@media (max-width: 799px) {
+  .maptap-setup { gap: 12px; }
+  .maptap-category-grid { gap: 6px; }
+  .maptap-info { grid-template-columns: 64px 1fr; }
+  .maptap-info-photo { width: 64px; height: 64px; }
+  .maptap-info-extract { -webkit-line-clamp: 3; }
+}

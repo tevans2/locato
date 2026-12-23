@@ -237,7 +237,7 @@ export function createRoomSession(options: RoomSessionOptions): RoomSession {
           geoGuessrReveal: null,
           finalResults: null,
           ratingUpdate: null,
-          feedback: message.round.prompt.kind === "flyover-flight" ? "The race is on." : `Round ${message.round.roundNumber} is live.`,
+          feedback: "",
         });
         return;
       case "ANSWER_ACCEPTED":

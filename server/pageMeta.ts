@@ -1,5 +1,5 @@
 import { GAME_MODE_GROUPS } from "../src/core/gameModes";
-import { ACADEMY_TITLE, ATLAS_TITLE, DAILY_TITLE, MYSTERY_DAILY_TITLE, OVERLAND_DAILY_TITLE, gamePageTitle, LEADERBOARDS_TITLE, MULTIPLAYER_TITLE } from "../src/core/pageTitles";
+import { ACADEMY_TITLE, ATLAS_TITLE, DAILY_TITLE, GAMES_TITLE, MYSTERY_DAILY_TITLE, OVERLAND_DAILY_TITLE, gamePageTitle, LEADERBOARDS_TITLE, MULTIPLAYER_TITLE } from "../src/core/pageTitles";
 import { PROFILE_COUNTRY_COUNT } from "../src/core/countries/profiles";
 import { canonicalPath, countryFor, countryMeta, isIndexable, renderFallbackBody, structuredData } from "./seo";
 
@@ -29,6 +29,10 @@ const DAILY_GAMES: Readonly<Record<string, PageMeta>> = {
 };
 
 const VIEW_META: Record<string, PageMeta> = {
+  games: {
+    title: GAMES_TITLE,
+    description: "Every Locato game on one page: flags, capitals, outlines, map games, routes, puzzles and Street View. Play any of them for as long as you like.",
+  },
   atlas: {
     title: ATLAS_TITLE,
     description: `Browse all ${PROFILE_COUNTRY_COUNT} countries with their flags, capitals, outlines, populations and neighbours, then quiz yourself on them.`,

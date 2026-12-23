@@ -8,12 +8,10 @@ import {
   type AcademyProgress,
   type AcademySkill,
   type LearningGroup,
-  type MasteryLevel,
 } from "../../../core/academy";
 import type { CountryCode, CountryIndex } from "../../../core/countries";
 import { el } from "../../dom/createElement";
-import { completionRing, DIFFICULTY_LABELS, passportStamp } from "./hubCards";
-import { hubIcon } from "./hubIcons";
+import { shellIcon } from "../../shell/icons";
 import { MASTERY_LABELS } from "./MasteryMap";
 
 export const SKILL_LABELS: Readonly<Record<AcademySkill, string>> = {
@@ -42,16 +40,13 @@ export function lookalikeTarget(group: LearningGroup, progress: AcademyProgress)
   return [...candidates].sort((a, b) => strength(a) - strength(b))[0] ?? null;
 }
 
-function skillPips(progress: AcademyProgress, code: CountryCode): HTMLElement {
+/** Four short bars, one for each thing to know about a country. */
+function skillBars(progress: AcademyProgress, code: CountryCode): HTMLElement {
   return el("span", {
-    className: "academy-skill-pips",
+    className: "academy-skill-bars",
     children: ACADEMY_SKILLS.map((skill) => {
       const box = boxOf(progress, code, skill);
-      return el("span", {
-        className: "academy-skill",
-        attrs: { "data-skill": skill, title: `${SKILL_LABELS[skill]}: box ${box} of ${MAX_BOX}` },
-        children: Array.from({ length: MAX_BOX }, (_, index) => el("i", { className: index < box ? "is-on" : "" })),
-      });
+      return el("i", { attrs: { "data-skill": skill, title: `${SKILL_LABELS[skill]}, ${box} of ${MAX_BOX}`, style: `--v:${box / MAX_BOX}` } });
     }),
   });
 }
@@ -70,13 +65,8 @@ function countryRow(options: GroupPanelOptions, code: CountryCode): HTMLElement 
     },
     children: [
       el("img", { className: "academy-country-flag", attrs: { src: country.flagSrc, alt: "", width: "36", height: "24", loading: "lazy", decoding: "async" } }),
-      el("span", {
-        className: "academy-country-text",
-        children: [el("strong", { text: country.name }), el("span", { text: country.capital })],
-      }),
-      el("span", { className: "academy-mastery-chip", attrs: { "data-mastery": level }, text: MASTERY_LABELS[level] }),
-      skillPips(options.progress, code),
-      hubIcon("arrow", "academy-icon academy-row-arrow"),
+      el("span", { className: "academy-country-text", children: [el("strong", { text: country.name }), el("span", { text: country.capital })] }),
+      skillBars(options.progress, code),
     ],
     on: {
       click: () => options.onOpenCountry(code),
@@ -87,13 +77,6 @@ function countryRow(options: GroupPanelOptions, code: CountryCode): HTMLElement 
     },
   });
   return el("li", { className: code === options.pickedCode ? "is-picked" : "", children: [button] });
-}
-
-function countChip(level: MasteryLevel, count: number): HTMLElement {
-  return el("li", {
-    attrs: { "data-mastery": level },
-    children: [el("span", { className: "academy-map-swatch", attrs: { "aria-hidden": "true" } }), el("strong", { text: String(count) }), document.createTextNode(` ${MASTERY_LABELS[level].toLowerCase()}`)],
-  });
 }
 
 export function groupPanel(options: GroupPanelOptions): HTMLElement {
@@ -110,66 +93,24 @@ export function groupPanel(options: GroupPanelOptions): HTMLElement {
     className: `academy-panel${summary.completed ? " is-complete" : ""}`,
     attrs: { "aria-labelledby": titleId, "data-group-id": group.id },
     children: [
-      el("span", { className: "academy-panel-grabber", attrs: { "aria-hidden": "true" } }),
-      el("header", {
-        className: "academy-panel-head",
-        children: [
-          el("div", {
-            className: "academy-panel-heading",
-            children: [
-              el("p", { className: "academy-kicker", text: `${group.continent} · ${DIFFICULTY_LABELS[group.difficulty]}` }),
-              title,
-              el("p", { className: "academy-panel-blurb", text: group.blurb }),
-            ],
-          }),
-          el("button", {
-            className: "academy-icon-button academy-panel-close",
-            attrs: { type: "button", "aria-label": "Close group" },
-            children: [hubIcon("close")],
-            on: { click: () => options.onClose() },
-          }),
-        ],
-      }),
-      el("div", {
-        className: "academy-panel-summary",
-        children: [
-          completionRing(summary.percent, "lg", `${summary.percent}% of the way to mastering ${group.title}`),
-          el("ul", {
-            className: "academy-panel-counts",
-            children: [countChip("mastered", summary.mastered), countChip("familiar", summary.familiar), countChip("learning", summary.learning), countChip("new", summary.new)],
-          }),
-          ...(summary.completed ? [passportStamp(group, true)] : []),
-        ],
-      }),
+      el("button", { className: "shell-back academy-panel-close", attrs: { type: "button" }, children: [shellIcon("arrow-left", 20, 2), el("span", { text: "All regions" })], on: { click: () => options.onClose() } }),
+      title,
+      el("p", { className: "academy-panel-blurb", text: `${group.blurb}.`.replace(/([.!?])\.$/, "$1") }),
       el("div", {
         className: "academy-panel-actions",
         children: [
-          el("button", {
-            className: "academy-button academy-button-primary academy-panel-start",
-            attrs: { type: "button" },
-            children: [el("span", { text: startLabel }), hubIcon("arrow")],
-            on: { click: () => options.onStartLesson(group.id) },
-          }),
+          el("button", { className: "primary-action academy-panel-start", attrs: { type: "button" }, text: startLabel, on: { click: () => options.onStartLesson(group.id) } }),
           ...(lookalikeCode
-            ? [
-                el("button", {
-                  className: "academy-button academy-button-quiet academy-panel-lookalikes",
-                  attrs: { type: "button", title: "Drill the countries people mix up with each other" },
-                  children: [hubIcon("twins"), el("span", { text: "Lookalike drill" })],
-                  on: { click: () => options.onStartLesson(`lookalikes:${lookalikeCode}`) },
-                }),
-              ]
+            ? [el("button", {
+                className: "secondary-action academy-panel-lookalikes",
+                attrs: { type: "button", title: "Practise the countries people mix up with each other" },
+                text: "Lookalikes",
+                on: { click: () => options.onStartLesson(`lookalikes:${lookalikeCode}`) },
+              })]
             : []),
         ],
       }),
-      el("div", {
-        className: "academy-panel-list-head",
-        attrs: { "aria-hidden": "true" },
-        children: [
-          el("span", { text: `${group.countryCodes.length} countries` }),
-          el("span", { className: "academy-skill-legend", children: ACADEMY_SKILLS.map((skill) => el("span", { text: SKILL_LABELS[skill] })) }),
-        ],
-      }),
+      el("p", { className: "academy-panel-list-head", text: `${summary.mastered} of ${summary.total} mastered. The bars are flag, shape, capital and map.` }),
       el("ul", { className: "academy-country-list", attrs: { "aria-label": `Countries in ${group.title}` }, children: rows }),
     ],
   });

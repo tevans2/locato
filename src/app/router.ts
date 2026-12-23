@@ -1,9 +1,11 @@
 import { isFlagPool, type FlagPool } from "../core/flagPools";
-import { ACADEMY_TITLE, ATLAS_TITLE, DAILY_TITLE, MYSTERY_DAILY_TITLE, OVERLAND_DAILY_TITLE, gamePageTitle, LEADERBOARDS_TITLE, MULTIPLAYER_TITLE } from "../core/pageTitles";
+import { ACADEMY_TITLE, ATLAS_TITLE, DAILY_TITLE, GAMES_TITLE, MYSTERY_DAILY_TITLE, OVERLAND_DAILY_TITLE, gamePageTitle, LEADERBOARDS_TITLE, MULTIPLAYER_TITLE } from "../core/pageTitles";
 import { gameModeCatalogueEntry, isPromptGameModeId, isWorldMapGameModeId, type GameModeId, type WorldMapGameModeId } from "../core/gameModes";
 
 export type AppRoute =
   | { readonly type: "landing" }
+  /** Every game on one page (`?view=games`). */
+  | { readonly type: "games" }
   | { readonly type: "solo-game"; readonly categoryIds?: readonly string[]; readonly continueSaved?: boolean; readonly flagPool?: FlagPool; readonly run?: "timed" }
   | { readonly type: "daily-challenge" }
   | { readonly type: "daily-practice"; readonly date: string }
@@ -94,7 +96,7 @@ export function routeFromLocation(location: Pick<Location, "search">): AppRoute 
     const invite = params.get("invite")?.trim();
     return { type: "multiplayer", create: true, ...(invite && /^[A-Za-z0-9_-]{1,64}$/.test(invite) ? { invite } : {}) };
   }
-  if (view === "daily-challenge" || view === "stats" || view === "friends") return { type: view };
+  if (view === "daily-challenge" || view === "stats" || view === "friends" || view === "games") return { type: view };
   if (view === "leaderboards" || view === "leaderboard" || view === "compete") {
     const mode = params.get("mode");
     const validMode = mode && (isPromptGameModeId(mode) || isWorldMapGameModeId(mode) || ["worldsplit", "flyover", "overland", "mystery", "map-tap", "geoguessr", "streetview-country"].includes(mode));
@@ -167,6 +169,7 @@ export function routeTitle(route: AppRoute): string {
   const game = (id: GameModeId) => "run" in route && route.run === "timed" ? `${gameModeCatalogueEntry(id).label} · Timed · Locato` : gamePageTitle(gameModeCatalogueEntry(id).label);
   switch (route.type) {
     case "landing": return HOME_TITLE;
+    case "games": return GAMES_TITLE;
     case "solo-game": return game(route.categoryIds?.find(isPromptGameModeId) ?? "flags");
     case "country-guessing": return game(route.mode ?? "name-all");
     case "map-tap": case "streetview-country": case "geoguessr": case "worldsplit": case "flyover": return game(route.type);

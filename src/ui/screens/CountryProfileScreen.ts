@@ -26,15 +26,12 @@ import {
 } from "../../core/countries/profiles";
 import { appLink, el } from "../dom/createElement";
 import { createSiteHeader, markShellScreen, type SiteHeaderHandle } from "../shell";
-import { profileIcon, type ProfileIconName } from "../components/academy/profileIcons";
+import { shellIcon } from "../shell/icons";
 import { createProfileSearch, type ProfileSearch } from "../components/academy/profileSearch";
 import { createFeatureSilhouette, createProfileLocator, type ProfileLocator } from "../components/academy/profileLocator";
 import {
-  FAME_LABELS,
   areaComparison,
   distinctNativeNames,
-  formatLatLng,
-  hemispheres,
   otherCapitals,
   populationDensity,
   standfirst,
@@ -122,24 +119,7 @@ function flagImage(profile: CountryProfile, className: string, alt = `Flag of ${
   return el("img", { className, attrs: { src: profile.flagSrc, alt, decoding: "async" } });
 }
 
-function sectionHeading(index: string, title: string, id: string, kicker?: string): HTMLElement {
-  return el("header", {
-    className: "cp-section-head",
-    children: [
-      el("span", { className: "cp-section-index", text: index, attrs: { "aria-hidden": "true" } }),
-      el("div", {
-        className: "cp-section-titles",
-        children: [
-          ...(kicker ? [el("p", { className: "cp-section-kicker", text: kicker })] : []),
-          el("h2", { className: "cp-section-title", text: title, attrs: { id } }),
-        ],
-      }),
-    ],
-  });
-}
-
 interface FactSpec {
-  readonly icon: ProfileIconName;
   readonly label: string;
   readonly value: string | Node;
   readonly detail?: readonly (string | null | undefined)[];
@@ -153,7 +133,7 @@ function factCell(spec: FactSpec): HTMLElement {
     className: `cp-fact${spec.wide ? " is-wide" : ""}`,
     attrs: { "data-fact": spec.key },
     children: [
-      el("dt", { className: "cp-fact-label", children: [profileIcon(spec.icon, "cp-icon cp-fact-icon"), text(spec.label)] }),
+      el("dt", { className: "cp-fact-label", text: spec.label }),
       el("dd", {
         className: "cp-fact-body",
         children: [
@@ -209,15 +189,12 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
 
   // Site header (Learn) + breadcrumb "Learn › Atlas › <Country>".
   const siteHeader: SiteHeaderHandle | null = options.shell ? createSiteHeader(options.shell, { section: "learn" }) : null;
-  const crumbSep = (): HTMLElement => el("span", { className: "cp-crumb-sep", text: "›", attrs: { "aria-hidden": "true" } });
   const crumbs = el("nav", {
     className: "cp-crumbs",
     attrs: { "aria-label": "Breadcrumb" },
     children: [
       button("cp-crumb", [text("Learn")], () => (options.shell ? options.shell.openSection("learn") : options.onOpenAcademy())),
-      crumbSep(),
-      button("cp-crumb", [text("Atlas")], () => (options.onOpenAtlas ?? options.onBack)()),
-      crumbSep(),
+      button("cp-crumb", [text("All countries")], () => (options.onOpenAtlas ?? options.onBack)()),
       el("span", { className: "cp-crumb is-current", text: profile?.name ?? "Not found", attrs: { "aria-current": "page" } }),
     ],
   });
@@ -233,9 +210,9 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
               className: "cp-stepper",
               attrs: { role: "group", "aria-label": "Browse alphabetically" },
               children: [
-                button("cp-step cp-step-prev", [profileIcon("arrowLeft")], () => flip(prev.code), { "aria-label": `Previous country: ${prev.name}`, title: `${prev.name} (←)` }),
-                el("span", { className: "cp-step-count", text: `${index + 1} / ${ordered.length}`, attrs: { "aria-hidden": "true" } }),
-                button("cp-step cp-step-next", [profileIcon("arrowRight")], () => flip(next.code), { "aria-label": `Next country: ${next.name}`, title: `${next.name} (→)` }),
+                button("cp-step cp-step-prev", [shellIcon("arrow-left", 20, 2)], () => flip(prev.code), { "aria-label": `Previous country: ${prev.name}`, title: `${prev.name} (←)` }),
+                el("span", { className: "cp-step-count", text: `${index + 1} of ${ordered.length}`, attrs: { "aria-hidden": "true" } }),
+                button("cp-step cp-step-next", [shellIcon("arrow-right", 20, 2)], () => flip(next.code), { "aria-label": `Next country: ${next.name}`, title: `${next.name} (→)` }),
               ],
             }),
           ]
@@ -279,9 +256,8 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
       el("div", {
         className: "cp-notfound",
         children: [
-          el("p", { className: "cp-kicker", text: code ? `No entry for “${code.slice(0, 12)}”` : "No country chosen" }),
           el("h1", { className: "cp-notfound-title", text: "That page isn’t in our atlas." }),
-          el("p", { className: "cp-notfound-copy", text: `Search any of the ${PROFILE_COUNTRY_COUNT} countries by name, nickname or capital — or open one of these to start exploring.` }),
+          el("p", { className: "cp-notfound-copy", text: `Search any of the ${PROFILE_COUNTRY_COUNT} countries by name, nickname or capital, or start with one of these.` }),
           searchPicker("Try “Japan”, “Holland” or “Nairobi”…"),
           el("ul", {
             className: "cp-suggestions",
@@ -291,11 +267,11 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
           el("div", {
             className: "cp-notfound-actions",
             children: [
-              button("cp-btn cp-btn-primary", [profileIcon("shuffle"), text("Surprise me")], () => {
+              button("primary-action", [text("Any country")], () => {
                 const pick = ordered[Math.floor(Math.random() * ordered.length)];
                 if (pick) options.onOpenCountry(pick.code);
               }),
-              button("cp-btn cp-btn-quiet", [profileIcon("cap"), text("Go to the Academy")], () => options.onOpenAcademy()),
+              button("secondary-action", [text("Go to Learn")], () => options.onOpenAcademy()),
             ],
           }),
         ],
@@ -318,66 +294,24 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
 
     // ---- Hero -----------------------------------------------------------------------------
     const natives = distinctNativeNames(p);
-    const fame = FAME_LABELS[p.fameTier];
     const masteryPanel = el("div", { className: "cp-mastery", attrs: { "aria-live": "polite" } });
     const renderMastery = (progress: AcademyProgress) => masteryPanel.replaceChildren(...masteryContent(p, progress, group?.id));
     renderMastery(options.progressStore.get());
     cleanups.push(options.progressStore.subscribe(renderMastery));
 
+    const names = [...(p.officialName && p.officialName !== p.name ? [p.officialName] : []), ...natives.map((n) => n.name)];
     const hero = el("header", {
-      className: "cp-hero cp-reveal",
+      className: "cp-hero",
       children: [
+        el("div", { className: "cp-flag-stage", children: [flagImage(p, "cp-flag")] }),
         el("div", {
           className: "cp-hero-copy",
           children: [
-            el("p", {
-              className: "cp-kicker",
-              children: [
-                el("span", { className: "cp-emoji", text: p.flagEmoji, attrs: { "aria-hidden": "true" } }),
-                el("span", { text: p.continent }),
-                ...(p.subregion && p.subregion !== p.continent ? [el("span", { className: "cp-kicker-sep", text: "·", attrs: { "aria-hidden": "true" } }), el("span", { text: p.subregion })] : []),
-              ],
-            }),
+            el("p", { className: "cp-kicker", text: p.subregion && p.subregion !== p.continent ? p.subregion : p.continent }),
             el("h1", { className: "cp-name", text: p.name }),
-            ...(p.officialName && p.officialName !== p.name ? [el("p", { className: "cp-official", text: p.officialName })] : []),
-            ...(natives.length
-              ? [
-                  el("p", {
-                    className: "cp-native",
-                    children: natives.flatMap((n, i) => [
-                      ...(i > 0 ? [el("span", { className: "cp-native-sep", text: "·", attrs: { "aria-hidden": "true" } })] : []),
-                      el("span", { className: "cp-native-name", text: n.name }),
-                      el("span", { className: "cp-native-lang", text: n.language }),
-                    ]),
-                  }),
-                ]
-              : []),
+            ...(names.length ? [el("p", { className: "cp-official", text: names.join(", ") })] : []),
             el("p", { className: "cp-standfirst", text: standfirst(p, population) }),
-            el("div", {
-              className: "cp-badges",
-              children: [
-                el("span", {
-                  className: `cp-badge cp-difficulty tier-${p.fameTier}`,
-                  attrs: { title: fame.detail },
-                  children: [
-                    el("span", { className: "cp-difficulty-dots", attrs: { "aria-hidden": "true" }, children: [1, 2, 3].map((n) => el("i", { className: n <= p.fameTier ? "is-on" : "" })) }),
-                    text(`${fame.title} · ${fame.detail}`),
-                  ],
-                }),
-                ...(group ? [button("cp-badge cp-badge-link", [profileIcon("cap"), text(group.title)], () => options.onOpenAcademy(group.id), { "aria-label": `Open the ${group.title} group in the Academy` })] : []),
-              ],
-            }),
             masteryPanel,
-          ],
-        }),
-        el("figure", {
-          className: "cp-flag-plate",
-          children: [
-            el("div", { className: "cp-flag-stage", children: [flagImage(p, "cp-flag")] }),
-            el("figcaption", {
-              className: "cp-plate-caption",
-              children: [el("span", { text: "National flag" }), el("span", { className: "cp-plate-code", text: `${p.code} · ${p.cca3}` })],
-            }),
           ],
         }),
       ],
@@ -392,178 +326,79 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
       onOpenCountry: options.onOpenCountry,
     });
 
-    const legend = el("ul", {
-      className: "cp-legend",
-      attrs: { "aria-label": "Map key" },
-      children: [
-        el("li", { children: [el("i", { className: "cp-key is-self" }), text(p.name)] }),
-        ...(neighbours.length ? [el("li", { children: [el("i", { className: "cp-key is-neighbour" }), text("Neighbours (click to visit)")] })] : []),
-        ...(p.capitalLatLng ? [el("li", { children: [el("i", { className: "cp-key is-capital" }), text(`Capital: ${p.capital}`)] })] : []),
-      ],
-    });
-
-    const neighbourBlock = el("div", {
+    const neighbourBlock = el("section", {
       className: "cp-neighbours",
       children: [
-        el("h3", { className: "cp-subhead", text: neighbours.length ? `${neighbours.length} land ${neighbours.length === 1 ? "neighbour" : "neighbours"}` : "Neighbours" }),
+        el("h2", { text: neighbours.length ? "Next door" : "No land borders" }),
         neighbours.length
           ? el("ul", { className: "cp-chip-row", children: neighbours.map((n) => el("li", { children: [countryChip(n, " cp-neighbour-chip")] })) })
-          : el("p", {
-              className: "cp-empty-note",
-              text: p.landlocked ? "No land borders." : `No land borders — ${p.name} is surrounded by sea.`,
-            }),
+          : el("p", { text: `${p.name} is surrounded by water.` }),
       ],
     });
-
-    const where = el("section", {
-      className: "cp-section cp-where cp-reveal",
-      attrs: { "aria-labelledby": "cp-where-title" },
-      children: [
-        sectionHeading("01", "Where in the world", "cp-where-title", "Location"),
-        el("div", {
-          className: "cp-where-grid",
-          children: [
-            el("div", { className: "cp-map-card", children: [locator.element, legend] }),
-            el("aside", {
-              className: "cp-where-aside",
-              attrs: { "aria-label": "Shape and position" },
-              children: [
-                el("figure", {
-                  className: "cp-shape-plate",
-                  children: [el("div", { className: "cp-shape-frame", children: [silhouette(p)] }), el("figcaption", { className: "cp-plate-caption", children: [el("span", { text: "Outline" }), el("span", { className: "cp-plate-code", text: "Not to scale" })] })],
-                }),
-                el("dl", {
-                  className: "cp-coords",
-                  children: [
-                    el("div", { children: [el("dt", { text: "Centre" }), el("dd", { text: formatLatLng(p.latlng) })] }),
-                    ...(p.capitalLatLng ? [el("div", { children: [el("dt", { text: p.capital }), el("dd", { text: formatLatLng(p.capitalLatLng) })] })] : []),
-                    el("div", { children: [el("dt", { text: "Hemispheres" }), el("dd", { text: hemispheres(p.latlng) })] }),
-                  ],
-                }),
-              ],
-            }),
-          ],
-        }),
-        neighbourBlock,
-      ],
-    });
+    const where = el("section", { className: "cp-where", attrs: { "aria-label": `${p.name} on the map` }, children: [locator.element] });
 
     // ---- At a glance ----------------------------------------------------------------------
     const extraCapitals = otherCapitals(p);
     const currencyLines = p.currencies.map((c) => `${c.code}${c.symbol ? ` (${c.symbol})` : ""}`);
-    const languagesValue = el("span", {
-      className: "cp-lang-list",
-      children: p.languages.map((lang) => el("span", { className: "cp-lang", text: lang })),
-    });
     const un = unStatus(p);
     const facts: FactSpec[] = [
       {
         key: "capital",
-        icon: "capital",
         label: extraCapitals.length ? "Capitals" : "Capital",
         value: p.capital,
         detail: extraCapitals.length ? [`Also ${extraCapitals.join(" and ")}`] : [],
       },
       {
         key: "population",
-        icon: "people",
         label: "Population",
         value: population,
         detail: [p.populationRank ? formatRank(p.populationRank, "most populous") : null, populationDensity(p)],
       },
       {
         key: "area",
-        icon: "area",
         label: "Area",
         value: formatArea(p.areaKm2),
         detail: [formatRank(p.areaRank, "largest"), areaComparison(p.areaKm2, p.code)],
       },
       {
         key: "languages",
-        icon: "language",
-        label: p.languages.length === 1 ? "Language" : `Languages · ${p.languages.length}`,
-        value: languagesValue,
+        label: p.languages.length === 1 ? "Language" : "Languages",
+        value: p.languages.join(", "),
         wide: p.languages.length > 4,
       },
       {
         key: "currency",
-        icon: "currency",
         label: p.currencies.length > 1 ? "Currencies" : "Currency",
-        value: p.currencies.map((c) => c.name).join(" & ") || "—",
+        value: p.currencies.map((c) => c.name).join(" and ") || "—",
         detail: [currencyLines.join(", ")],
       },
-      { key: "demonym", icon: "demonym", label: "People are called", value: p.demonym || "—" },
-      { key: "calling", icon: "phone", label: "Calling code", value: p.callingCode ?? "—" },
-      { key: "tld", icon: "web", label: "Web domain", value: p.tld[0] ?? "—", detail: p.tld.length > 1 ? [`Also ${p.tld.slice(1).join(", ")}`] : [] },
-      { key: "driving", icon: "road", label: "Drives on the", value: p.drivingSide === "left" ? "Left" : "Right" },
+      { key: "demonym", label: "People are called", value: p.demonym || "—" },
+      { key: "calling", label: "Calling code", value: p.callingCode ?? "—" },
+      { key: "tld", label: "Web domain", value: p.tld[0] ?? "—", detail: p.tld.length > 1 ? [`Also ${p.tld.slice(1).join(", ")}`] : [] },
+      { key: "driving", label: "Drives on the", value: p.drivingSide === "left" ? "Left" : "Right" },
       {
         key: "coast",
-        icon: p.landlocked ? "lock" : "coast",
         label: "Coastline",
         value: p.landlocked ? "Landlocked" : "Coastal",
         detail: [p.landlocked ? "No access to the open sea" : p.borders.length === 0 ? "Surrounded by water" : "Has a sea coast"],
       },
       ...(p.highestPoint
-        ? [{ key: "highest", icon: "mountain" as const, label: "Highest point", value: p.highestPoint.name, detail: [`${p.highestPoint.metres.toLocaleString("en-US")} m above sea level`] }]
+        ? [{ key: "highest", label: "Highest point", value: p.highestPoint.name, detail: [`${p.highestPoint.metres.toLocaleString("en-US")} m above sea level`] }]
         : []),
-      { key: "un", icon: "un", label: "United Nations", value: un.value, detail: [un.detail] },
+      { key: "un", label: "United Nations", value: un.value, detail: [un.detail] },
     ];
 
-    const glance = el("section", {
-      className: "cp-section cp-glance cp-reveal",
-      attrs: { "aria-labelledby": "cp-glance-title" },
-      children: [sectionHeading("02", "At a glance", "cp-glance-title", "Quick facts"), el("dl", { className: "cp-facts", children: facts.map(factCell) })],
-    });
+    const glance = el("section", { className: "cp-glance", attrs: { "aria-label": "Facts" }, children: [el("dl", { className: "cp-facts", children: facts.map(factCell) })] });
 
     // ---- How to remember it ---------------------------------------------------------------
-    const remember = el("section", {
-      className: "cp-section cp-remember cp-reveal",
-      attrs: { "aria-labelledby": "cp-remember-title" },
+    const remember = el("div", {
+      className: "cp-more",
       children: [
-        sectionHeading("03", "How to remember it", "cp-remember-title", "Memory hooks"),
-        el("div", {
-          className: "cp-memory-grid",
-          children: [
-            el("article", {
-              className: "cp-memory-card is-shape",
-              children: [
-                el("div", { className: "cp-memory-tab", children: [profileIcon("pin"), text("Shape & place")] }),
-                el("p", { className: "cp-memory-text", text: p.hook }),
-                silhouette(p, "cp-memory-shape"),
-              ],
-            }),
-            el("article", {
-              className: "cp-memory-card is-flag",
-              children: [
-                el("div", { className: "cp-memory-tab", children: [profileIcon("flag"), text("The flag")] }),
-                el("p", { className: "cp-memory-text", text: p.flagNote }),
-                flagImage(p, "cp-memory-flag", ""),
-              ],
-            }),
-          ],
-        }),
-        el("div", {
-          className: "cp-notes-grid",
-          children: [
-            el("div", {
-              className: "cp-funfacts",
-              children: [
-                el("h3", { className: "cp-subhead", children: [profileIcon("spark"), text("Did you know?")] }),
-                el("ol", {
-                  className: "cp-funfact-list",
-                  children: p.funFacts.map((fact, i) => el("li", { children: [el("span", { className: "cp-funfact-num", text: String(i + 1).padStart(2, "0"), attrs: { "aria-hidden": "true" } }), el("p", { text: fact })] })),
-                }),
-              ],
-            }),
-            el("div", {
-              className: "cp-landmarks",
-              children: [
-                el("h3", { className: "cp-subhead", children: [profileIcon("pin"), text("Famous places")] }),
-                el("ul", { className: "cp-landmark-list", children: p.landmarks.map((landmark) => el("li", { text: landmark })) }),
-              ],
-            }),
-          ],
-        }),
+        el("section", { className: "cp-memory-card is-shape", children: [el("h2", { text: "Its shape" }), silhouette(p, "cp-memory-shape"), el("p", { className: "cp-memory-text", text: p.hook })] }),
+        el("section", { className: "cp-memory-card is-flag", children: [el("h2", { text: "The flag" }), el("p", { className: "cp-memory-text", text: p.flagNote })] }),
+        neighbourBlock,
+        el("section", { className: "cp-funfacts", children: [el("h2", { text: "Worth knowing" }), el("ul", { className: "cp-funfact-list", children: p.funFacts.map((fact) => el("li", { text: fact })) })] }),
+        el("section", { className: "cp-landmarks", children: [el("h2", { text: "Famous places" }), el("ul", { className: "cp-landmark-list", children: p.landmarks.map((landmark) => el("li", { text: landmark })) })] }),
       ],
     });
 
@@ -571,20 +406,12 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
     const sets = lookalikesFor(p.code);
     const lookalikes = sets.length
       ? el("section", {
-          className: "cp-section cp-lookalikes cp-reveal",
+          className: "cp-lookalikes",
           attrs: { "aria-labelledby": "cp-lookalikes-title" },
           children: [
-            sectionHeading("04", "Don’t mix it up with", "cp-lookalikes-title", "Common confusions"),
+            el("h2", { text: "Easy to mix up with", attrs: { id: "cp-lookalikes-title" } }),
             el("div", { className: "cp-lookalike-list", children: sets.map((set) => lookalikeCard(p, set)) }),
-            el("div", {
-              className: "cp-drill-row",
-              children: [
-                el("p", { className: "cp-drill-copy", text: "Mixed these up before? A short drill puts them side by side until the difference sticks." }),
-                button("cp-btn cp-btn-primary cp-drill", [profileIcon("shuffle"), text("Drill these")], () => options.onStartLesson(`lookalikes:${p.code}`), {
-                  "aria-label": `Drill ${p.name} against its lookalikes`,
-                }),
-              ],
-            }),
+            button("secondary-action cp-drill", [text("Practise telling them apart")], () => options.onStartLesson(`lookalikes:${p.code}`), { "aria-label": `Practise telling ${p.name} from its lookalikes` }),
           ],
         })
       : null;
@@ -592,16 +419,14 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
     // ---- Learn it -------------------------------------------------------------------------
     const learn = group
       ? el("section", {
-          className: "cp-learn cp-reveal",
+          className: "cp-learn",
           attrs: { "aria-labelledby": "cp-learn-title" },
           children: [
-            el("div", { className: "cp-learn-mark", children: [profileIcon("cap")] }),
             el("div", {
               className: "cp-learn-copy",
               children: [
-                el("p", { className: "cp-learn-kicker", text: `Part of an Academy group · ${group.countryCodes.length} countries` }),
                 el("h2", { className: "cp-learn-title", text: group.title, attrs: { id: "cp-learn-title" } }),
-                el("p", { className: "cp-learn-blurb", text: group.blurb }),
+                el("p", { className: "cp-learn-blurb", text: `${p.name} is learned with ${group.countryCodes.length - 1} others.` }),
                 el("ul", {
                   className: "cp-learn-flags",
                   attrs: { "aria-label": `Countries in ${group.title}` },
@@ -623,8 +448,8 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
             el("div", {
               className: "cp-learn-actions",
               children: [
-                button("cp-btn cp-btn-primary", [text("Practise this group"), profileIcon("arrowRight")], () => options.onStartLesson(group.id), { "data-action": "practise" }),
-                button("cp-btn cp-btn-quiet", [text("Open in the Academy")], () => options.onOpenAcademy(group.id), { "data-action": "open-group" }),
+                button("primary-action", [text("Start this lesson")], () => options.onStartLesson(group.id), { "data-action": "practise" }),
+                button("secondary-action", [text("See the region")], () => options.onOpenAcademy(group.id), { "data-action": "open-group" }),
               ],
             }),
           ],
@@ -634,25 +459,16 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
     // ---- Browse ---------------------------------------------------------------------------
     const browse = prev && next
       ? el("nav", {
-          className: "cp-browse cp-reveal",
+          className: "cp-browse",
           attrs: { "aria-label": "Previous and next country" },
           children: [
-            button("cp-browse-link is-prev", [
-              profileIcon("arrowLeft"),
-              el("span", { className: "cp-browse-text", children: [el("span", { className: "cp-browse-dir", text: "Previous" }), el("span", { className: "cp-browse-name", text: prev.name })] }),
-              flagImage(prev, "cp-browse-flag", ""),
-            ], () => flip(prev.code), { "data-code": prev.code }),
-            el("p", { className: "cp-browse-hint", children: [text("Use "), el("kbd", { text: "←" }), text(" "), el("kbd", { text: "→" }), text(" to flip pages")] }),
-            button("cp-browse-link is-next", [
-              flagImage(next, "cp-browse-flag", ""),
-              el("span", { className: "cp-browse-text", children: [el("span", { className: "cp-browse-dir", text: "Next" }), el("span", { className: "cp-browse-name", text: next.name })] }),
-              profileIcon("arrowRight"),
-            ], () => flip(next.code), { "data-code": next.code }),
+            button("cp-browse-link is-prev", [shellIcon("arrow-left", 20, 2), text(prev.name)], () => flip(prev.code), { "data-code": prev.code, "aria-label": `Previous: ${prev.name}` }),
+            button("cp-browse-link is-next", [text(next.name), shellIcon("arrow-right", 20, 2)], () => flip(next.code), { "data-code": next.code, "aria-label": `Next: ${next.name}` }),
           ],
         })
       : null;
 
-    page.append(...[hero, where, glance, remember, lookalikes, learn, browse].filter((node): node is HTMLElement => node !== null));
+    page.append(...[hero, glance, where, remember, lookalikes, learn, browse].filter((node): node is HTMLElement => node !== null));
   }
 
   function masteryContent(p: CountryProfile, progress: AcademyProgress, groupId: string | undefined): Node[] {
@@ -661,14 +477,14 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
     masteryPanelLevel(level);
     if (level === "new") {
       return [
-        el("p", { className: "cp-mastery-empty", children: [el("span", { className: "cp-mastery-dot", attrs: { "aria-hidden": "true" } }), text(`You haven’t studied ${p.name} yet.`)] }),
-        ...(groupId ? [button("cp-link-btn", [text("Learn it now"), profileIcon("arrowRight")], () => options.onStartLesson(groupId), { "data-action": "learn-now" })] : []),
+        ...(groupId ? [button("primary-action", [text("Learn it now")], () => options.onStartLesson(groupId), { "data-action": "learn-now" })] : []),
+        el("p", { className: "cp-mastery-empty", text: `You haven’t studied ${p.name} yet.` }),
       ];
     }
     return [
       el("div", {
         className: "cp-mastery-head",
-        children: [el("span", { className: "cp-mastery-label", text: "Your progress" }), el("span", { className: `cp-level is-${level}`, text: MASTERY_LABELS[level] })],
+        children: [el("span", { className: "cp-mastery-label", text: "You know this country: " }), el("span", { className: `cp-level is-${level}`, text: MASTERY_LABELS[level] })],
       }),
       el("ul", {
         className: "cp-skill-list",
@@ -678,11 +494,7 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
             attrs: { "aria-label": `${SKILL_LABELS[skill]}: ${box} of ${MAX_BOX}` },
             children: [
               el("span", { className: "cp-skill-name", text: SKILL_LABELS[skill], attrs: { "aria-hidden": "true" } }),
-              el("span", {
-                className: "cp-pips",
-                attrs: { "aria-hidden": "true" },
-                children: Array.from({ length: MAX_BOX }, (_, i) => el("i", { className: i < box ? "is-on" : "" })),
-              }),
+              el("i", { attrs: { "aria-hidden": "true", style: `--v:${box / MAX_BOX}` } }),
             ],
           }),
         ),
@@ -716,7 +528,7 @@ export function createCountryProfileScreen(options: CountryProfileScreenOptions)
                 m.code === p.code
                   ? el("div", {
                       className: "cp-look-item is-self",
-                      children: [visual(m), el("span", { className: "cp-look-name", children: [text(m.name), el("span", { className: "cp-look-this", text: "this one" })] })],
+                      children: [visual(m), el("span", { className: "cp-look-name", children: [text(m.name), el("span", { className: "cp-look-this", text: "This one" })] })],
                     })
                   : button("cp-look-item", [visual(m), el("span", { className: "cp-look-name", text: m.name })], () => options.onOpenCountry(m.code), {
                       "aria-label": `Open ${m.name}`,

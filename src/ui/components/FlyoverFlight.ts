@@ -409,7 +409,7 @@ export function createFlyoverFlight(options: FlyoverFlightOptions): FlyoverFligh
       ctx.globalAlpha = 0.78;
       drawPlaneShape(track.shown.heading, GHOST_SIZE, track.ghost.colour, false);
       ctx.globalAlpha = 1;
-      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.font = "600 14px \"Familjen Grotesk\", system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.lineWidth = 3;

@@ -1,12 +1,13 @@
 import { buildRouteUrl, type AppRoute } from "../../app/router";
 import { el } from "../dom/createElement";
+import { BRAND_PIN } from "../map/brandPin";
 import { shellIcon } from "./icons";
 import { markShellScreen, NAV_SECTIONS, SITE_SECTIONS, type ShellContext, type SiteSection } from "./types";
 import "../../styles/shell.css";
 
 /** Where each section link points, so links are real URLs (middle-click, copy link). */
 export const SECTION_ROUTES: Readonly<Record<SiteSection, AppRoute>> = {
-  play: { type: "landing" },
+  play: { type: "games" },
   daily: { type: "daily-challenge" },
   learn: { type: "academy" },
   multiplayer: { type: "multiplayer" },
@@ -16,7 +17,14 @@ export const SECTION_ROUTES: Readonly<Record<SiteSection, AppRoute>> = {
 
 export function sectionHref(section: SiteSection): string {
   const pathname = typeof window === "undefined" ? "/" : window.location.pathname;
-  return buildRouteUrl(SECTION_ROUTES[section], { pathname });
+  // "Today" is the start page: the day's ten questions are what it opens with.
+  return buildRouteUrl(section === "daily" ? { type: "landing" } : SECTION_ROUTES[section], { pathname });
+}
+
+/** Follow a section link. "Today" opens the start page; everything else its own page. */
+export function followSection(ctx: ShellContext, section: SiteSection): void {
+  if (section === "daily") ctx.goHome();
+  else ctx.openSection(section);
 }
 
 export interface ShellBackLink {
@@ -77,19 +85,12 @@ function isPlainClick(event: Event): boolean {
   return !(mouse.metaKey || mouse.ctrlKey || mouse.shiftKey || mouse.altKey || (typeof mouse.button === "number" && mouse.button > 0));
 }
 
-function sectionLink(ctx: ShellContext, section: (typeof SITE_SECTIONS)[number], className: string, withIcon: boolean, check: LeaveCheck): HTMLAnchorElement {
-  const link = el("a", {
-    className,
-    attrs: { href: sectionHref(section.id), "data-section": section.id, ...(withIcon && section.tabLabel ? { "aria-label": section.label } : {}) },
-    children: [
-      el("span", { className: withIcon ? "shell-tab-icon" : "shell-nav-icon", attrs: { "aria-hidden": "true" }, children: [shellIcon(section.icon, withIcon ? 22 : 19, 1.7)] }),
-      el("span", { className: withIcon ? "shell-tab-label" : "shell-nav-label", text: withIcon ? section.tabLabel ?? section.label : section.label }),
-    ],
-  });
+function sectionLink(ctx: ShellContext, section: (typeof SITE_SECTIONS)[number], className: string, check: LeaveCheck): HTMLAnchorElement {
+  const link = el("a", { className, text: section.label, attrs: { href: sectionHref(section.id), "data-section": section.id } });
   link.addEventListener("click", (event) => {
     if (!isPlainClick(event)) return;
     event.preventDefault();
-    check(link, () => ctx.openSection(section.id));
+    check(link, () => followSection(ctx, section.id));
   });
   return link;
 }
@@ -106,15 +107,24 @@ export interface TabBarHandle {
   readonly setSection: (section: SiteSection) => void;
 }
 
-/**
- * Phones show the five section links in a second row of the sticky site header.
- */
+/** Phones show the five section links in a second row of the site header. */
 export function createTabBar(ctx: ShellContext, section: SiteSection, guard: Pick<SiteHeaderOptions, "leaveGuard" | "onLeave"> = {}): TabBarHandle {
   const check = createLeaveCheck(ctx, guard);
-  const links = NAV_SECTIONS.map((item) => sectionLink(ctx, item, "shell-tab", true, check));
+  const links = NAV_SECTIONS.map((item) => sectionLink(ctx, item, "shell-tab", check));
   const element = el("nav", { className: "shell-tabbar", attrs: { "aria-label": "Sections" }, children: links });
   markCurrent(links, section);
   return { element, setSection: (next) => markCurrent(links, next) };
+}
+
+/** Locato's mark: the pin from public/logo.svg and the name. */
+export function createBrandMark(): HTMLElement {
+  const pin = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  pin.setAttribute("viewBox", "0 0 24 24");
+  pin.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", BRAND_PIN);
+  pin.append(path);
+  return el("span", { className: "shell-logo", children: [pin, el("span", { children: [document.createTextNode("LOCATO"), el("span", { className: "shell-logo-dot", text: "." })] })] });
 }
 
 export function createBrandButton(ctx: ShellContext, guard: Pick<SiteHeaderOptions, "leaveGuard" | "onLeave"> = {}): HTMLButtonElement {
@@ -122,13 +132,24 @@ export function createBrandButton(ctx: ShellContext, guard: Pick<SiteHeaderOptio
   const button: HTMLButtonElement = el("button", {
     className: "shell-brand",
     attrs: { type: "button", "aria-label": "Locato home" },
-    children: [
-      el("img", { className: "shell-brand-logo", attrs: { src: "/logo.svg", alt: "", width: "28", height: "28" } }),
-      el("span", { className: "shell-brand-name", children: [document.createTextNode("locato"), el("span", { className: "shell-brand-dot", text: "." })] }),
-    ],
+    children: [createBrandMark()],
     on: { click: () => check(button, () => ctx.goHome()) },
   });
   return button;
+}
+
+/** The foot of every page: what Locato is, the sections again, and where the map comes from. */
+export function createSiteFooter(ctx: ShellContext, guard: Pick<SiteHeaderOptions, "leaveGuard" | "onLeave"> = {}): HTMLElement {
+  const check = createLeaveCheck(ctx, guard);
+  return el("footer", {
+    className: "shell-footer",
+    children: [
+      createBrandMark(),
+      el("p", { text: "Flags, capitals, outlines and maps for all 196 countries. Free to play, no account needed." }),
+      el("nav", { attrs: { "aria-label": "Footer" }, children: NAV_SECTIONS.map((item) => sectionLink(ctx, item, "shell-footer-link", check)) }),
+      el("small", { children: [document.createTextNode("Map outlines from "), el("a", { text: "World countries", attrs: { href: "https://github.com/mledoze/countries", rel: "noopener", target: "_blank" } }), document.createTextNode(", under the Open Database License.")] }),
+    ],
+  });
 }
 
 export function createBackLink(back: ShellBackLink, className = "shell-back"): HTMLButtonElement {
@@ -147,7 +168,7 @@ export function createBackLink(back: ShellBackLink, className = "shell-back"): H
 export function createSiteHeader(ctx: ShellContext, options: SiteHeaderOptions): SiteHeaderHandle {
   const guard = { ...(options.leaveGuard ? { leaveGuard: options.leaveGuard } : {}), ...(options.onLeave ? { onLeave: options.onLeave } : {}) };
   const check = createLeaveCheck(ctx, guard);
-  const navLinks = NAV_SECTIONS.map((item) => sectionLink(ctx, item, "shell-nav-link", false, check));
+  const navLinks = NAV_SECTIONS.map((item) => sectionLink(ctx, item, "shell-nav-link", check));
   const tabBar = createTabBar(ctx, options.section, guard);
   const element = el("header", {
     className: "shell-site-header",
@@ -209,6 +230,8 @@ export interface SitePageOptions extends SiteHeaderOptions {
   readonly id?: string;
   /** Page content, appended after the heading band. More can be appended to `main` later. */
   readonly content?: readonly Node[];
+  /** Leave the footer off, for a page that fills the window (the learning map, a room). */
+  readonly footer?: boolean;
 }
 
 export interface SitePage {
@@ -232,7 +255,7 @@ export function createSitePage(ctx: ShellContext, options: SitePageOptions): Sit
     el("section", {
       className: `shell-page${options.className ? ` ${options.className}` : ""}`,
       attrs: { ...(options.id ? { id: options.id } : {}), "data-section": options.section },
-      children: [header.element, main],
+      children: [header.element, main, ...(options.footer === false ? [] : [createSiteFooter(ctx, options)])],
     }),
     "site",
   );

@@ -140,7 +140,7 @@ it("preserves pixel-sized details in a full-resolution Retina mask instead of en
 it("uses the same full-detail reveal in multiplayer, retaining it through room updates and resetting each round", async () => {
   const { load, masks } = await setup(false, 2);
   vi.doMock("../src/ui/dom/renderWorldMap", () => ({
-    createWorldMapView: () => ({ element: document.createElement("div") }),
+    createWorldMapView: () => ({ element: document.createElement("div"), showAnonymousTarget() {}, destroy() {} }),
     setWorldMapTargetCountry: vi.fn(),
   }));
   const { createMultiplayerGameView } = await import("../src/ui/screens/MultiplayerGameScreen");

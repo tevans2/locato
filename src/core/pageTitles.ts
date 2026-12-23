@@ -5,6 +5,7 @@
 export const DAILY_TITLE = "Locato Daily — today's geography challenge";
 export const OVERLAND_DAILY_TITLE = "Locato Overland — today's route";
 export const MYSTERY_DAILY_TITLE = "Locato Mystery country — today's mystery";
+export const GAMES_TITLE = "17 free geography games: flags, capitals, outlines and maps · Locato";
 export const ATLAS_TITLE = "Atlas of every country: flags, capitals and maps · Locato";
 export const ACADEMY_TITLE = "Learn every flag and country · Locato Academy";
 export const MULTIPLAYER_TITLE = "Multiplayer geography games · Locato";

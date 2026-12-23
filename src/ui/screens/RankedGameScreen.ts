@@ -6,7 +6,6 @@ import { isPromptGameModeId, isWorldMapGameModeId, type GameModeId } from "../..
 import type { WorldCountryFeature } from "../../core/map";
 import type { ShellContext } from "../shell/types";
 import { RankedSession } from "./RankedSession";
-import "../../styles/ranked-surfaces.css";
 
 interface Options {
   readonly mode: GameModeId;

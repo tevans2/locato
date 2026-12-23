@@ -1,175 +1,104 @@
-/* You → Stats · Friends · Achievements. Scoped under .you-page (#stats / #friends). */
+/* Your stats, friends and achievements. */
+.you-heading { margin-bottom: 12px; }
+.you-account-btn { background: var(--plate); color: var(--ink); padding-inline: 16px; }
+.you-tabs { display: flex; gap: 24px; margin-bottom: 32px; }
+.you-tab { position: relative; height: 44px; font-weight: 500; color: var(--soft); }
+.you-tab::after { content: ""; position: absolute; inset: auto 0 6px; height: 2px; background: currentColor; scale: 0 1; transform-origin: left; transition: scale var(--mid) var(--ease); }
+.you-tab:is(:hover, [aria-current]) { color: var(--ink); }
+.you-tab[aria-current]::after { scale: 1 1; }
+.stats-loading { color: var(--soft); }
 
-#app .you-page .you-heading { padding-bottom: 18px; }
+.you-guest { max-width: 560px; padding: 32px; border-radius: var(--r); background: var(--plate); }
+.you-guest-title { font-size: 22px; font-weight: 600; line-height: 1.25; }
+.you-guest-copy { margin: 8px 0 20px; }
+.you-device-stats { margin-bottom: 32px; }
+.you-device-stats h2 { margin-bottom: 16px; }
 
-/* ---------- Sub-navigation ---------- */
+:is(.stats-hero, .you-device-stats dl) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 24px 0; border-radius: var(--r); background: var(--plate); }
+:is(.stats-hero-card, .you-device-stats dl > div) { display: grid; padding: 0 24px; border-left: 1px solid var(--hair); }
+:is(.stats-hero-card, .you-device-stats dl > div):first-child { border: 0; }
+:is(.stats-hero-value, .you-device-stats dd) { font-size: 44px; font-weight: 600; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+:is(.stats-hero-label, .you-device-stats dt) { color: var(--soft); }
+.you-device-stats dd { grid-row: 1; }
 
-#app .you-tabs {
-  display: flex;
-  gap: 26px;
-  margin-bottom: 28px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--border);
+.stats-content { display: grid; gap: 56px; }
+.stats-content[hidden] { display: none; }
+.stats-content > div:empty { display: none; }
+.stats-content h2 { margin-bottom: 12px; font-size: 22px; }
+.stats-mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px clamp(24px, 4vw, 56px); }
+.stats-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+.stats-row-label { color: var(--soft); }
+.stats-row-value { font-weight: 600; }
+.cat-bar-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 56px 96px; align-items: center; gap: 16px; min-height: 44px; border-top: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+.cat-bar-label { font-weight: 500; }
+.cat-bar-fill { height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--leaf) calc(var(--v) * 100%), var(--track) 0); }
+.cat-bar-pct { font-weight: 600; text-align: right; }
+.cat-bar-count { color: var(--soft); text-align: right; }
+.stats-recent { padding: 24px; border-radius: var(--r); background: var(--plate); }
+.recent-games-header, .recent-game-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 120px 88px 128px; align-items: center; gap: 16px; min-height: 44px; font-variant-numeric: tabular-nums; }
+.recent-games-header { color: var(--soft); }
+.recent-game-row { border-top: 1px solid var(--hair); }
+.game-row-mode { font-weight: 500; }
+.game-row-cats { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-row-result { font-weight: 600; }
+.is-win .game-row-result { color: var(--right); }
+.game-row-date { color: var(--soft); }
+
+.you-achievements-summary { max-width: 560px; margin-bottom: 32px; }
+.you-achievements-count { font-size: 22px; }
+.you-achievements-bar { height: 8px; margin: 12px 0; border-radius: 2px; background: var(--track); overflow: hidden; }
+.you-achievements-bar span { display: block; height: 100%; background: var(--leaf); }
+.you-achievements-note { color: var(--soft); }
+.you-achievement-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(24px, 4vw, 56px); }
+.you-achievement { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 16px; min-height: 76px; padding: 12px 0; border-top: 1px solid var(--hair); }
+.you-achievement-seal { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--hair); }
+.is-unlocked .you-achievement-seal { background: var(--leaf); box-shadow: none; color: #fff; }
+.you-achievement-copy > * { display: block; line-height: 1.4; }
+.you-achievement-copy > span { color: var(--soft); }
+.you-achievement-copy .you-achievement-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.is-locked strong { font-weight: 500; }
+
+.friends-body { display: grid; gap: 40px; max-width: 800px; }
+.friend-section h2 { margin-bottom: 12px; font-size: 22px; }
+.friend-add-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.friend-add-input { flex: 1 1 220px; }
+.friend-feedback { margin-top: 8px; font-weight: 500; }
+.friend-feedback:empty { display: none; }
+.friend-feedback.is-good { color: var(--right); }
+.friend-feedback.is-bad { color: var(--lost); }
+.friend-empty { color: var(--soft); }
+.friend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 64px; border-top: 1px solid var(--hair); }
+.friend-list .friend-row:last-child { border-bottom: 1px solid var(--hair); }
+.friend-avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--leaf); color: #fff; font-weight: 600; line-height: 1; }
+.friend-avatar.is-emoji { background: var(--plate); font-size: 20px; }
+.friend-name { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
+.friend-profile-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.friend-status-wrap { display: flex; align-items: center; gap: 6px; color: var(--soft); }
+.friend-status { width: 8px; height: 8px; border-radius: 50%; background: var(--track); }
+.friend-status.is-online { background: var(--leaf); }
+.friend-actions { display: flex; gap: 4px; margin-left: auto; }
+.friend-action-btn { min-height: 44px; }
+.friend-profile-panel { padding: 24px; border-radius: var(--r); background: var(--plate); }
+.friend-profile-panel :is(.stats-hero, .stats-recent) { padding-inline: 0; }
+.friend-profile-panel .stats-hero-card:first-child { padding-left: 0; }
+.friend-profile-header { display: flex; align-items: center; justify-content: space-between; }
+
+@media (max-width: 799px) {
+  :is(.stats-hero, .you-device-stats dl) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 0; padding: 20px 0; }
+  :is(.stats-hero-card, .you-device-stats dl > div) { padding-inline: 16px; }
+  :is(.stats-hero-card, .you-device-stats dl > div):nth-child(odd) { border: 0; }
+  :is(.stats-hero-value, .you-device-stats dd) { font-size: 34px; }
+  .stats-content { gap: 40px; }
+  .stats-mode-grid, .you-achievement-grid { grid-template-columns: minmax(0, 1fr); }
+  .cat-bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; }
+  .cat-bar-track { grid-area: 2 / 1 / auto / -1; }
+  .cat-bar-count { display: none; }
+  .stats-recent { padding: 16px; }
+  .recent-games-header { display: none; }
+  .recent-game-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 10px 0; }
+  .game-row-result { grid-area: 1 / 2; text-align: right; }
+  .game-row-acc { display: none; }
+  .game-row-date { text-align: right; }
+  .you-guest { padding: 24px; }
+  .friend-actions { width: 100%; margin: 0 0 8px 48px; }
 }
-
-#app .you-tabs::-webkit-scrollbar { display: none; }
-
-#app .you-tab {
-  position: relative;
-  flex: none;
-  width: auto;
-  min-width: 0;
-  min-height: 44px;
-  margin: 0;
-  padding: 0 0 2px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  transform: none;
-  cursor: pointer;
-  transition: color 140ms ease;
-}
-
-#app .you-tab::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: transparent;
-}
-
-#app .you-tab:hover { color: var(--text); background: none; border: 0; box-shadow: none; }
-#app .you-tab[aria-current="page"] { color: var(--text); font-weight: 800; }
-#app .you-tab[aria-current="page"]::after { background: var(--brand); }
-#app .you-tab:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
-
-#app .you-panel[hidden] { display: none; }
-
-/* The stats blocks were laid out for a standalone page; here the shell column sets the width. */
-#app .you-page .stats-content { width: 100%; max-width: none; margin: 0; padding: 0; }
-
-#app .you-page .friends-body {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
-  gap: 18px;
-}
-
-#app .you-page .friends-body > :is(.friend-link-hint, .friend-profile-panel, .you-guest) { grid-column: 1 / -1; }
-#app .you-page .friends-body > .friend-section:first-of-type { grid-column: 1 / -1; }
-
-@media (max-width: 760px) {
-  #app .you-page .friends-body { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* ---------- Guest state ---------- */
-
-#app .you-guest {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-top: 3px solid var(--brand);
-  border-radius: 0 0 8px 8px;
-  background: var(--surface);
-}
-
-#app .you-guest-title { margin: 0; font-family: var(--font-editorial); font-size: 1.5rem; font-weight: 500; letter-spacing: -0.02em; }
-#app .you-guest .shell-btn { width: auto; }
-#app .you-guest-copy { margin: 0 0 6px; max-width: 56ch; color: var(--muted); line-height: 1.55; }
-
-/* ---------- Achievements ---------- */
-
-#app .you-achievements { display: grid; gap: 22px; }
-
-#app .you-achievements-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 20px; }
-#app .you-achievements-count { margin: 0; color: var(--muted); font-size: 0.95rem; font-weight: 650; }
-#app .you-achievements-count strong { color: var(--text); font-family: var(--font-editorial); font-size: 2rem; font-weight: 500; }
-#app .you-achievements-bar { height: 8px; overflow: hidden; border-radius: 999px; background: var(--surface-soft); }
-#app .you-achievements-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
-#app .you-achievements-note { grid-column: 1 / -1; margin: 0; color: var(--subtle); font-size: 0.78rem; }
-
-#app .you-achievement-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-#app .you-achievement {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-#app .you-achievement-seal {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1.5px dashed var(--border-strong);
-  color: var(--on-brand);
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-#app .you-achievement.is-unlocked { border-color: color-mix(in srgb, var(--brand) 45%, var(--border)); }
-#app .you-achievement.is-unlocked .you-achievement-seal { border: 0; background: var(--brand); }
-#app .you-achievement-copy { min-width: 0; display: grid; gap: 4px; }
-#app .you-achievement-copy strong { font-size: 0.95rem; font-weight: 780; }
-#app .you-achievement-copy > span { color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
-#app .you-achievement-copy > .you-achievement-state { margin-top: 2px; color: var(--brand); font-size: .75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-#app .you-achievement.is-locked .you-achievement-copy strong { color: var(--muted); }
-#app .you-achievement.is-locked .you-achievement-state { color: var(--subtle); }
-
-@media (max-width: 700px) {
-  #app .you-tabs { gap: 22px; margin-bottom: 20px; }
-  #app .you-guest { padding: 20px; }
-  #app .you-achievements-summary { grid-template-columns: minmax(0, 1fr); }
-  #app .you-achievement-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-}
-
-#app .you-device-stats { display: grid; gap: 12px; margin-bottom: 16px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
-#app .you-device-stats h2 { margin: 0; font-family: var(--font-editorial); font-size: 1.3rem; font-weight: 500; }
-#app .you-device-stats dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0; }
-#app .you-device-stats dl > div { padding: 12px 14px; border-radius: 10px; background: var(--surface-soft); }
-#app .you-device-stats dt { color: var(--muted); font-size: .75rem; font-weight: 700; }
-#app .you-device-stats dd { margin: 4px 0 0; font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-
-/* Account (avatar, sign out) sits beside the title: the header avatar opens these pages now. */
-#app .you-page .you-heading { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
-#app .you-page .you-heading > .shell-heading-sub { grid-column: 1 / -1; }
-#app .you-page .you-account-btn { min-height: 40px; padding: 0 16px; border: 1px solid var(--border-strong); background: var(--surface); }
-#app .you-page .you-account-btn[hidden] { display: none; }
-#app .you-page .you-account-btn[hidden] ~ .shell-heading-sub, #app .you-page .you-heading:has(.you-account-btn[hidden]) > .shell-heading-title { grid-column: 1 / -1; }
-/* The header avatar marks the You section the way the nav marks the others. */
-#app .shell-site-header[data-section="you"] .auth-trigger.is-authenticated { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand); }
-
-#app .you-page .you-device-stats { background: var(--surface-soft); border: 0; border-radius: 5px; }
-#app .you-page .you-device-stats dl > div { background: transparent; border-left: 1px solid var(--border-strong); border-radius: 0; padding: 4px 14px; }
-#app .you-page .you-device-stats dd { font: 700 2rem/1.1 var(--font-display); }
-#app .you-page .you-guest { border-radius: 5px; }

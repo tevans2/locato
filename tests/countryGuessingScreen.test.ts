@@ -154,7 +154,7 @@ describe("CountryGuessingScreen practice vs timed", () => {
   it("a timed puzzle is locked to its continent (no continent picker)", () => {
     const { root } = setup({ run: "timed", initialMode: "puzzle", puzzleContinent: "Asia" });
     expect(root.querySelector("#puzzle-continent")).toBeNull();
-    expect(root.querySelector(".puzzle-continent-locked")?.textContent).toBe("Asia");
+    expect([...root.querySelectorAll(".puzzle-continent-locked")].map((label) => label.textContent)).toContain("Asia");
   });
 
   it("the GameBar switcher replaces in-place mode switching", () => {

@@ -67,13 +67,13 @@ describe("SiteHeader and TabBar", () => {
     const nav = header.element.querySelector(".shell-site-nav")!;
     const current = [...nav.querySelectorAll("a[aria-current]")];
     expect(current.map((link) => link.textContent)).toEqual(["Learn"]);
-    expect([...nav.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["Play", "Daily", "Learn", "Multiplayer", "Leaderboards"]);
+    expect([...nav.querySelectorAll("a")].map((link) => link.textContent)).toEqual(["Today", "Games", "Learn", "Together", "Rankings"]);
     expect(nav.querySelector<HTMLAnchorElement>('a[data-section="multiplayer"]')!.getAttribute("href")).toBe("/?view=multiplayer");
     expect(nav.querySelector<HTMLAnchorElement>('a[data-section="leaderboards"]')!.getAttribute("href")).toBe("/?view=leaderboards");
 
     nav.querySelector<HTMLAnchorElement>('a[data-section="daily"]')!.click();
     header.element.querySelector<HTMLButtonElement>(".shell-brand")!.click();
-    expect(ctx.calls).toEqual(["section:daily", "home"]);
+    expect(ctx.calls).toEqual(["home", "home"]);
 
     header.setSection("leaderboards");
     expect(nav.querySelector('a[aria-current="page"]')!.getAttribute("data-section")).toBe("leaderboards");
@@ -106,10 +106,8 @@ describe("SiteHeader and TabBar", () => {
     const ctx = makeContext();
     const tabs = createTabBar(ctx, "leaderboards");
     expect(tabs.element.getAttribute("aria-label")).toBe("Sections");
-    // "Leaderboards" is too wide for a fifth of a phone; its tab says "Boards" and keeps the full name for screen readers.
-    expect([...tabs.element.querySelectorAll(".shell-tab-label")].map((label) => label.textContent)).toEqual(["Play", "Daily", "Learn", "Multiplayer", "Boards"]);
+    expect([...tabs.element.querySelectorAll("[data-section]")].map((tab) => tab.textContent)).toEqual(["Today", "Games", "Learn", "Together", "Rankings"]);
     expect(tabs.element.querySelector('[aria-current="page"]')!.getAttribute("data-section")).toBe("leaderboards");
-    expect(tabs.element.querySelector('[data-section="leaderboards"]')!.getAttribute("aria-label")).toBe("Leaderboards");
     tabs.element.querySelector<HTMLAnchorElement>('[data-section="play"]')!.click();
     expect(ctx.calls).toEqual(["section:play"]);
   });
@@ -190,7 +188,7 @@ describe("GameBar and game picker", () => {
     more.click();
     expect(menu.hidden).toBe(false);
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    expect([...menu.querySelectorAll("[data-section]")].map((item) => item.textContent)).toEqual(["Play", "Daily", "Learn", "Multiplayer", "Leaderboards", "You"]);
+    expect([...menu.querySelectorAll("[data-section]")].map((item) => item.textContent)).toEqual(["Today", "Games", "Learn", "Together", "Rankings", "You"]);
     expect(menu.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(2);
 
     menu.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click(); // How to play is first

@@ -1,6 +1,5 @@
 import { MAP_TAP_CATEGORIES, MAP_TAP_CATEGORY_OPTIONS, MAP_TAP_LOCATIONS, type MapTapCategory } from "../../../core/maptap";
 import { el } from "../../dom/createElement";
-import { shellIcon } from "../../shell";
 import { QUIZ_MODE_OPTIONS, type QuizMode } from "./roomModes";
 
 export interface ChipPicker<T> {
@@ -32,7 +31,7 @@ function createChipPicker<T extends string>(options: {
     const chip = el("button", {
       className: "mp-chip",
       attrs: { type: "button", "aria-pressed": "false", title: choice.description },
-      children: [el("span", { className: "mp-chip-check", attrs: { "aria-hidden": "true" }, children: [shellIcon("check", 13, 3)] }), el("span", { text: choice.label })],
+      children: [el("span", { text: choice.label })],
     });
     chip.addEventListener("click", () => {
       const on = selected.includes(choice.value);
@@ -95,7 +94,7 @@ export function createMapTapCategorySelector(options: { readonly signal: AbortSi
     choices: MAP_TAP_CATEGORY_OPTIONS.map((option) => ({
       value: option.value,
       label: option.label,
-      description: `${option.description} · ${MAP_TAP_LOCATIONS.filter((location) => location.category === option.value).length} places`,
+      description: `${option.description}, ${MAP_TAP_LOCATIONS.filter((location) => location.category === option.value).length} places`,
     })),
     initial: MAP_TAP_CATEGORIES,
     signal: options.signal,

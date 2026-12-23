@@ -148,8 +148,8 @@ describe("Lesson player", () => {
     expect(sawRetry).toBe(true);
     expect(promoted).toBeGreaterThan(0);
     expect(ui.info().phase).toBe("complete");
-    const accuracy = ui.root.querySelector(".lx-stat-note")?.textContent ?? "";
-    expect(accuracy).toMatch(/^(\d+) of (\d+) first tries$/);
+    const accuracy = ui.root.querySelector(".lx-stat strong")?.textContent ?? "";
+    expect(accuracy).toMatch(/^(\d+) of (\d+)$/);
     const [, correct, total] = accuracy.match(/^(\d+) of (\d+)/)!.map(Number);
     expect(total! - correct!).toBe(1);
 
@@ -159,7 +159,7 @@ describe("Lesson player", () => {
     expect(getCard(ui.store.get(), missed.code, missed.skill as never).wrong).toBe(1);
 
     // Group completion moved, and the next-lesson button re-runs the unfinished group.
-    expect(ui.root.querySelector(".lx-done-delta")?.textContent).toMatch(/0% → \d+%/);
+    expect(ui.root.querySelector(".lx-done-delta")?.textContent).toMatch(/0% to \d+%/);
     ui.root.querySelector<HTMLButtonElement>(".lx-done-next")!.click();
     expect(ui.onStartLesson).toHaveBeenCalledWith("europe-big-names");
 
@@ -216,7 +216,7 @@ describe("Lesson player", () => {
     ui.answerTyped(typo.toLowerCase());
     const tray = ui.root.querySelector<HTMLElement>(".lx-tray")!;
     expect(tray.dataset.tone).toBe("good");
-    expect(tray.querySelector(".lx-tray-headline")?.textContent).toBe("Correct!");
+    expect(tray.querySelector(".lx-tray-headline")?.textContent).toBe("Correct");
     expect(tray.querySelector(".lx-tray-detail")?.textContent).toContain(`spelled “${name}”`);
     expect(getCard(ui.store.get(), step.code, "flag").box).toBe(4);
   });
@@ -266,7 +266,6 @@ describe("Lesson player", () => {
     const click = (c: string) => ui.root.querySelector(`.lx-map-svg path[data-code="${c}"]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     click(other);
     expect(ui.info().phase).toBe("step");
-    expect(ui.root.querySelector(".lx-map-hint")).not.toBeNull();
     expect(ui.root.querySelector(".lx-map-label")?.textContent).toContain("That's");
     click(code);
     expect(ui.info().phase).toBe("feedback");

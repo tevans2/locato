@@ -7,47 +7,28 @@ export interface MapTapInfoOverlay {
   readonly hide: () => void;
 }
 
+/** What the place is: its photo and a few sentences, on the card once it's been pinned. */
 export function createMapTapInfoOverlay(): MapTapInfoOverlay {
-  const photo = el("img", { className: "maptap-info-photo", attrs: { alt: "", loading: "lazy" } }) as HTMLImageElement;
-  const photoWrap = el("div", { className: "maptap-info-photo-wrap", children: [photo] });
-  const nameEl = el("h2", { className: "maptap-info-name" });
-  const extractEl = el("p", { className: "maptap-info-extract" });
-  const closeBtn = el("button", { className: "maptap-info-close", attrs: { type: "button", "aria-label": "Close" }, text: "×" });
-  const card = el("div", {
-    className: "maptap-info-card",
-    children: [photoWrap, el("div", { className: "maptap-info-body", children: [nameEl, extractEl] }), closeBtn],
-  });
-  const overlay = el("div", { className: "maptap-info-overlay", attrs: { hidden: "true" }, children: [card] });
-
-  closeBtn.addEventListener("click", () => {
-    overlay.hidden = true;
-  });
+  const photo = el("img", { className: "maptap-info-photo", attrs: { alt: "" } });
+  const extract = el("p", { className: "maptap-info-extract" });
+  const about = el("div", { className: "maptap-info", attrs: { hidden: "" }, children: [photo, extract] });
 
   return {
-    element: overlay,
+    element: about,
     show(name, summary) {
-      nameEl.textContent = name;
-
+      const text = summary?.extract ?? "";
+      if (!text && !summary?.thumbnail) return;
+      photo.hidden = !summary?.thumbnail?.source;
       if (summary?.thumbnail?.source) {
         photo.src = summary.thumbnail.source;
-        photoWrap.hidden = false;
-      } else {
-        photo.src = "";
-        photoWrap.hidden = true;
+        photo.alt = name;
       }
-
-      if (summary?.extract) {
-        // Trim to roughly 3 sentences for readability
-        const sentences = summary.extract.match(/[^.!?]+[.!?]+/g) ?? [];
-        extractEl.textContent = sentences.slice(0, 3).join(" ").trim() || summary.extract;
-      } else {
-        extractEl.textContent = "No description available.";
-      }
-
-      overlay.hidden = false;
+      // Two sentences are enough between rounds.
+      extract.textContent = (text.match(/[^.!?]+[.!?]+/g) ?? []).slice(0, 2).join("").trim() || text;
+      about.hidden = false;
     },
     hide() {
-      overlay.hidden = true;
+      about.hidden = true;
     },
   };
 }

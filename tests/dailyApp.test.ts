@@ -112,7 +112,7 @@ describe("daily app orchestration", () => {
     expect(readDailyProgress(window.localStorage, challenge.date, challenge.seed, userId)).toMatchObject({ stage: "overland", roundIndex: 7, score: 67, overlandRound: true });
     const overland = captured.overland[0]!.dailyChallenge!;
     expect(overland.route).toEqual(challenge.overlandRoute);
-    expect(overland.progress).toEqual({ round: 8, total: 10 });
+    expect(overland.progress).toEqual({ round: 8, total: 10, points: rounds.map((round) => round.points) });
     overland.onResult!(solve(overland.route));
     expect(readDailyProgress(window.localStorage, challenge.date, challenge.seed, userId)).toMatchObject({ stage: "map-tap", roundIndex: 8, score: 77 });
     overland.onComplete(solve(overland.route));

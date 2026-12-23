@@ -1,13 +1,14 @@
 import type { RunType, ShellContext } from "../shell/types";
-import { scoreDailyMapTapRound } from "../../core/dailyChallenge";
+import { DAILY_POINTS_PER_ROUND, scoreDailyMapTapRound } from "../../core/dailyChallenge";
 import type { Screen } from "../../app/router";
 import { fetchMapTapRound, fetchWikipediaSummary, isValidLatLng, MAP_TAP_CATEGORY_OPTIONS, MAP_TAP_DEFAULT_DECAY_KM, MAP_TAP_LOCATIONS, MAP_TAP_MAX_SCORE, normalizeLongitude, scoreMapTapGuess, validateMapTapGuess, type MapTapCategory, type MapTapDifficulty, type MapTapGuessResult, type MapTapLocation, type MapTapRoundTarget } from "../../core/maptap";
 import { describeMapTapSkill, difficultyForSkill, defaultMapTapSkill, readMapTapSkill, recordMapTapResult, saveMapTapSkill } from "../../core/maptap/skill";
 import type { GameModeId } from "../../core/gameModes";
 import { MAP_TAP_ATTEMPT_TARGETS } from "../../core/leaderboards";
 import { el } from "../dom/createElement";
-import { createMapTapGlobe, type MapTapGlobe, type MapTapGlobeOptions, type MapTapClick } from "../components/MapTapGlobe";
+import { createPinMap, type PinMap, type PinMapOptions, type PinMapClick } from "../components/PinMap";
 import { createMapTapInfoOverlay, type MapTapInfoOverlay } from "../components/MapTapInfoOverlay";
+import { shellIcon } from "../shell/icons";
 import { createResultsCard } from "../shell/ResultsCard";
 import {
   createDailyStageBar,
@@ -21,10 +22,12 @@ import {
   runLeaveMessage,
   shareSquare,
   shellOrFallback,
+  type DailyStageBar,
   type DailyStageProgress,
 } from "./practiceRun";
 import { createRankedBar, createRankedResults, rankedCrossLink, submitRankedAttempt, type PostRankedAttempt } from "./rankedAttempt";
 import { shareLink } from "../../core/shareLink";
+import "../../styles/guess-card.css";
 
 /** A practice run is this many targets; then the results screen. */
 export const MAP_TAP_RUN_LENGTH = 10;
@@ -60,7 +63,7 @@ export interface MapTapScreenOptions {
 
 /** Injectable surfaces so the run flow is testable without WebGL or the API. */
 export interface MapTapScreenServices {
-  readonly createGlobe: (options: MapTapGlobeOptions) => Pick<MapTapGlobe, "element" | "reset" | "reveal" | "setAcceptingGuesses">;
+  readonly createMap: (options: PinMapOptions) => Pick<PinMap, "element" | "reset" | "reveal" | "setAcceptingGuesses">;
   readonly createInfoOverlay: () => MapTapInfoOverlay;
   readonly fetchRound: typeof fetchMapTapRound;
   readonly validateGuess: typeof validateMapTapGuess;
@@ -109,7 +112,7 @@ function optionNodes<T extends string>(items: readonly { readonly value: T; read
 
 export function createMapTapScreen(options: MapTapScreenOptions, overrides: Partial<MapTapScreenServices> = {}): Screen {
   const services: MapTapScreenServices = {
-    createGlobe: createMapTapGlobe,
+    createMap: createPinMap,
     createInfoOverlay: createMapTapInfoOverlay,
     fetchRound: fetchMapTapRound,
     validateGuess: validateMapTapGuess,
@@ -127,6 +130,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
   let isSubmitting = false;
   let isLoading = false;
   let dailyCompleted = false;
+  let dailyBar: DailyStageBar | null = null;
   let skill = options.storage ? readMapTapSkill(options.storage) : defaultMapTapSkill;
   let adaptiveRoundIndex = 0;
   /** Bumped on every load and on going back to setup, so a stale fetch never lands. */
@@ -138,23 +142,21 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
   let hasStarted = isDailyChallenge || ranked;
   const selectedCategoryIds = new Set<MapTapCategory>(CATEGORIES.map((category) => category.value));
 
-  const promptTarget = el("strong", { text: "Loading..." });
-  const promptMeta = el("span", { className: "maptap-prompt-meta", text: "" });
+  const promptTarget = el("h1", { className: "maptap-target", text: "Loading…" });
+  const promptMeta = el("p", { className: "round-more maptap-prompt-meta" });
   const runLabel = el("span", { className: "maptap-run-label" });
   const runTotal = el("strong", { className: "maptap-run-total", text: "0" });
-  const runDots = Array.from({ length: runLength }, () => el("span", { className: "maptap-run-dot" }));
-  const runProgress = el("div", {
-    className: "maptap-run",
-    attrs: isDailyChallenge ? { hidden: "true" } : {},
-    children: [
-      el("div", { className: "maptap-run-head", children: [runLabel, el("span", { className: "maptap-run-score", children: [runTotal, el("span", { text: " pts" })] })] }),
-      el("div", { className: "maptap-run-dots", attrs: { "aria-hidden": "true" }, children: runDots }),
-    ],
+  const roundLine = el("p", {
+    className: "round-line maptap-run",
+    children: isDailyChallenge
+      ? options.dailyChallenge?.practice ? [document.createTextNode("Practice, nothing is scored")] : [document.createTextNode("Worth "), el("b", { text: String(DAILY_POINTS_PER_ROUND) }), document.createTextNode(" points")]
+      : [runLabel, el("span", { children: [runTotal, document.createTextNode(" pts")] })],
   });
-  const statusText = el("p", { className: "maptap-status", attrs: { role: "status" }, text: "Loading a target..." });
-  const resultPanel = el("section", { className: "maptap-result-panel", attrs: { hidden: "true" } });
-  const newRoundButton = el("button", { className: "primary-action", text: "Next target", attrs: { type: "button" } });
-  const resetButton = el("button", { className: "ghost-action maptap-reset", text: "Reset view", attrs: { type: "button" } });
+  const statusText = el("p", { className: "round-more maptap-status", attrs: { role: "status" } });
+  const resultPanel = el("section", { className: "guess-outcome maptap-result-panel", attrs: { hidden: "true" } });
+  const nextLabel = el("span", { text: "Next target" });
+  const newRoundButton = el("button", { className: "primary-action next-action", attrs: { type: "button" }, children: [nextLabel, shellIcon("arrow-right", 20, 2)] });
+  const resetButton = el("button", { className: "ghost-action maptap-reset", text: "Try again", attrs: { type: "button" } });
   const difficultySelect = el("select", {
     className: "maptap-filter-select",
     attrs: { id: "maptap-difficulty", name: "maptapDifficulty", "aria-label": "MapTap difficulty" },
@@ -174,11 +176,11 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
   decayInput.value = String(MAP_TAP_DEFAULT_DECAY_KM);
 
   // ---- Category setup (practice only) ---------------------------------------------------------
-  const startButton = el("button", { className: "primary-action maptap-start-action", text: "Start MapTap", attrs: { type: "button" } });
+  const startButton = el("button", { className: "primary-action maptap-start-action", text: "Start", attrs: { type: "button" } });
   const toggleAllButton = el("button", { className: "ghost-action maptap-toggle-all", text: "Clear all", attrs: { type: "button" } });
   const changeCategoriesButton = el("button", { className: "ghost-action maptap-change-categories", text: "Change categories", attrs: { type: "button" } });
   const selectionSummary = el("p", { className: "maptap-selection-summary", attrs: { role: "status" } });
-  const activeCategoriesLabel = el("span", { className: "maptap-active-categories" });
+  const activeCategoriesLabel = el("p", { className: "round-more maptap-active-categories" });
   const categoryInputs = new Map<MapTapCategory, HTMLInputElement>();
   const categoryOptions = CATEGORIES.map((category) => {
     const count = MAP_TAP_LOCATIONS.filter((location) => location.category === category.value).length;
@@ -190,13 +192,13 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
       className: "maptap-category-option",
       children: [
         input,
-        el("span", { className: "maptap-category-copy", children: [el("strong", { text: category.label }), el("small", { text: category.description })] }),
+        el("span", { className: "maptap-category-copy", children: [el("strong", { text: category.label })] }),
         el("span", { className: "maptap-category-count", text: String(count), attrs: { "aria-label": `${count} locations` } }),
       ],
     });
   });
 
-  const globe = services.createGlobe({
+  const map = services.createMap({
     signal: controller.signal,
     onGuess: (point) => {
       void submitGuess(point);
@@ -222,7 +224,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     selectionSummary.textContent = categories.length === 0
       ? "Choose at least one category to start."
       : `${formatNumber(locationCount)} locations across ${categories.length} ${categories.length === 1 ? "category" : "categories"}`;
-    activeCategoriesLabel.textContent = ranked ? "All location types · all difficulties · standard scoring" : selectionLabel();
+    activeCategoriesLabel.textContent = ranked ? "All location types, every difficulty" : selectionLabel();
     startButton.disabled = categories.length === 0;
     toggleAllButton.textContent = categories.length === CATEGORIES.length ? "Clear all" : "Select all";
   }
@@ -240,9 +242,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     // Difficulty and score range live on the setup panel, so they're fixed for the whole run.
     newRoundButton.disabled = disabled;
     changeCategoriesButton.disabled = disabled || isDailyChallenge || ranked;
-    // Reset only recentres the globe before you pin. Once the answer is revealed it stays
-    // disabled — re-pinning a revealed target would let players inflate their skill.
-    resetButton.disabled = disabled || isDailyChallenge || activeResult !== null || isSubmitting;
+    resetButton.disabled = disabled;
   }
 
   function renderRunProgress(): void {
@@ -251,38 +251,39 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     const current = Math.min(runLength, scored + (activeResult ? 0 : 1));
     runLabel.textContent = `Target ${current} of ${runLength}`;
     runTotal.textContent = formatNumber(runResults.reduce((sum, item) => sum + item.score, 0));
-    runDots.forEach((dot, index) => {
-      const result = runResults[index];
-      dot.classList.toggle("is-done", Boolean(result));
-      dot.classList.toggle("is-strong", Boolean(result && result.score / result.maxScore >= 0.6));
-      dot.classList.toggle("is-current", !result && !activeResult && index === scored);
-    });
   }
 
   function renderTarget(target: MapTapRoundTarget | null): void {
     if (!target) {
-      promptTarget.textContent = "Loading...";
+      promptTarget.textContent = "Loading…";
       promptMeta.textContent = "";
       return;
     }
-    promptTarget.textContent = target.name;
-    promptMeta.textContent = `${formatCategory(target.category)} · ${target.difficulty}`;
+    promptTarget.textContent = `Find ${target.name}`;
+    promptMeta.textContent = `${formatCategory(target.category)}, ${target.difficulty}`;
   }
 
   function renderResult(result: MapTapGuessResult): void {
     resultPanel.hidden = false;
     const lastOfRun = !isDailyChallenge && runResults.length >= runLength;
-    newRoundButton.textContent = isDailyChallenge ? options.dailyChallenge?.practice ? "Continue practice" : "Continue daily challenge" : lastOfRun ? "See results" : "Next target";
+    nextLabel.textContent = isDailyChallenge ? "Next" : lastOfRun ? "See results" : "Next target";
+    const points = isDailyChallenge ? scoreDailyMapTapRound(result.score, result.maxScore) : result.score;
     const insideZone = result.distanceKm <= result.toleranceKm;
-    const zoneNote = insideZone ? ` — right in the ${formatNumber(result.toleranceKm)} km target zone` : "";
-    const verdict = result.score / result.maxScore >= 0.6 ? "Great pin!" : insideZone ? "Nailed the area!" : "Not quite — trace the line on the globe, then try the next one.";
+    const verdict = insideZone ? "Right on it" : result.score / result.maxScore >= 0.6 ? "Good pin" : "Not quite";
+    resultPanel.dataset.status = points > 0 ? "solved" : "missed";
     resultPanel.replaceChildren(
+      el("div", { className: "overland-outcome-head maptap-result-score", children: [
+        el("strong", { text: verdict }),
+        el("span", { className: "overland-outcome-points", text: points > 0 ? `+${formatNumber(points)} ${points === 1 ? "point" : "points"}` : "No points" }),
+      ] }),
+      el("h1", { text: `${formatKm(result.distanceKm)} away` }),
+      infoOverlay.element,
       newRoundButton,
-      el("p", { className: "maptap-result-verdict", text: `${verdict} ${result.target.name} is highlighted on the globe.` }),
-      el("div", { className: "maptap-result-score", children: [el("span", { text: isDailyChallenge ? "Round score" : "Score" }), el("strong", { text: isDailyChallenge ? `${scoreDailyMapTapRound(result.score, result.maxScore)}/10` : `${formatNumber(result.score)}/${formatNumber(result.maxScore)}` })] }),
-      el("div", { className: "maptap-result-stat", children: [el("span", { text: "Distance" }), el("strong", { text: `${formatKm(result.distanceKm)}${zoneNote}` })] }),
-      el("div", { className: "maptap-result-stat", children: [el("span", { text: "Actual" }), el("strong", { text: `${result.target.name} (${formatCategory(result.target.category)})` })] }),
     );
+    promptTarget.hidden = true;
+    promptMeta.hidden = true;
+    statusText.hidden = true;
+    roundLine.hidden = isDailyChallenge;
   }
 
   /** One target from the selection: a random selected category each round (staging's rule), falling back to the others if that category has nothing at this difficulty. */
@@ -304,14 +305,17 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     isLoading = true;
     resultPanel.hidden = true;
     resultPanel.replaceChildren();
+    promptTarget.hidden = false;
+    promptMeta.hidden = false;
+    statusText.hidden = false;
+    resetButton.hidden = true;
     infoOverlay.hide();
-    globe.reset();
-    globe.setAcceptingGuesses(false);
+    map.reset();
+    map.setAcceptingGuesses(false);
     setControlsDisabled(true);
     renderTarget(null);
     renderRunProgress();
-    resetButton.textContent = "Reset view";
-    statusText.textContent = "Loading a target...";
+    statusText.textContent = "";
 
     // Explicit difficulty filter wins; otherwise casual rounds ride the adaptive ramp. A ranked
     // attempt draws from every difficulty so every player gets the same mix.
@@ -326,26 +330,26 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     if (!target) {
       statusText.textContent = "We couldn’t find a target. Check your connection, then try again.";
       setControlsDisabled(false);
-      resetButton.textContent = "Try again";
+      resetButton.hidden = false;
       return;
     }
 
     activeTarget = target;
     renderTarget(target);
     if (ranked) {
-      statusText.textContent = "Ranked attempt: rotate or zoom the globe, then click once as close as you can.";
+      statusText.textContent = "Click the map once, as close as you can.";
     } else if (!isDailyChallenge) {
       adaptiveRoundIndex += 1;
-      statusText.textContent = `Rotate or zoom the globe, then click once as close as you can. ${describeMapTapSkill(skill.level)}`;
+      statusText.textContent = `Click the map once, as close as you can. ${describeMapTapSkill(skill.level)}`;
     } else {
-      statusText.textContent = `${options.dailyChallenge?.practice ? "Practice" : "Daily"} MapTap: click once as close as you can.`;
+      statusText.textContent = "Click the map once, as close as you can.";
     }
-    globe.reset();
-    globe.setAcceptingGuesses(true);
+    map.reset();
+    map.setAcceptingGuesses(true);
     setControlsDisabled(false);
   }
 
-  function buildDailyResult(point: MapTapClick): MapTapGuessResult | null {
+  function buildDailyResult(point: PinMapClick): MapTapGuessResult | null {
     const target = options.dailyChallenge?.target;
     if (!target) return null;
     const guess = { lat: point.lat, lng: normalizeLongitude(point.lng) };
@@ -362,13 +366,13 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     };
   }
 
-  async function submitGuess(point: MapTapClick): Promise<void> {
+  async function submitGuess(point: PinMapClick): Promise<void> {
     if (!activeTarget || activeResult || isSubmitting || runFinished) return;
     const guessSequence = loadSequence;
     isSubmitting = true;
-    globe.setAcceptingGuesses(false);
+    map.setAcceptingGuesses(false);
     setControlsDisabled(true);
-    statusText.textContent = "Checking your guess...";
+    statusText.textContent = "Checking your guess…";
 
     const result = options.dailyChallenge
       ? buildDailyResult(point)
@@ -386,7 +390,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     if (!result) {
       setControlsDisabled(false);
       statusText.textContent = "Could not validate that guess. Try the same target again.";
-      globe.setAcceptingGuesses(true);
+      map.setAcceptingGuesses(true);
       return;
     }
 
@@ -402,10 +406,8 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     }
     setControlsDisabled(false);
     renderRunProgress();
-    statusText.textContent = isDailyChallenge
-      ? options.dailyChallenge?.practice ? "Result revealed. Continue your practice." : "Result revealed. Continue to the next daily round."
-      : ranked ? `${formatNumber(result.score)} points. ${runResults.length} of ${runLength} targets pinned.` : describeMapTapSkill(skill.level);
-    globe.reveal(result);
+    if (dailyBar && !options.dailyChallenge?.practice) dailyBar.finish(scoreDailyMapTapRound(result.score, result.maxScore));
+    map.reveal(result);
     renderResult(result);
     void services.fetchSummary(result.target.wikiSlug, controller.signal).then((summary) => {
       if (controller.signal.aborted || activeResult !== result) return;
@@ -418,7 +420,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
   function showResults(): void {
     runFinished = true;
     infoOverlay.hide();
-    globe.setAcceptingGuesses(false);
+    map.setAcceptingGuesses(false);
     const total = runResults.reduce((sum, item) => sum + item.score, 0);
     const maximum = runResults.reduce((sum, item) => sum + item.maxScore, 0) || runLength * MAP_TAP_MAX_SCORE;
     const averageKm = runResults.reduce((sum, item) => sum + item.distanceKm, 0) / Math.max(1, runResults.length);
@@ -482,7 +484,7 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     if (services.restartRun) {
       restarting = true;
       loadSequence += 1;
-      globe.setAcceptingGuesses(false);
+      map.setAcceptingGuesses(false);
       try { await services.restartRun(); }
       catch { statusText.textContent = "Could not restart this run. Try again."; return; }
       finally { restarting = false; }
@@ -513,8 +515,8 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     resultPanel.hidden = true;
     resultPanel.replaceChildren();
     infoOverlay.hide();
-    globe.reset();
-    globe.setAcceptingGuesses(false);
+    map.reset();
+    map.setAcceptingGuesses(false);
     playPanel.hidden = true;
     setupPanel.hidden = false;
     renderRunProgress();
@@ -555,12 +557,9 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
   }, { signal: controller.signal });
   startButton.addEventListener("click", startRun, { signal: controller.signal });
   changeCategoriesButton.addEventListener("click", () => void requestSetup(), { signal: controller.signal });
+  // Only shown when a target couldn't be loaded.
   resetButton.addEventListener("click", () => {
-    if (activeResult || isSubmitting || isLoading) return;
-    if (!activeTarget) { void loadRound(); return; }
-    statusText.textContent = "View reset. Click once as close as you can.";
-    globe.reset();
-    globe.setAcceptingGuesses(true);
+    if (!activeTarget && !isLoading) void loadRound();
   }, { signal: controller.signal });
   newRoundButton.addEventListener("click", () => {
     if (isDailyChallenge) {
@@ -580,21 +579,14 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     className: "maptap-setup",
     attrs: { "aria-label": "MapTap setup", ...(isDailyChallenge || ranked ? { hidden: "true" } : {}) },
     children: [
-      el("div", {
-        className: "maptap-setup-heading",
-        children: [
-          el("span", { className: "eyebrow", text: "MapTap setup" }),
-          el("h1", { text: "What do you want to find?" }),
-          el("p", { text: `Pick one category or mix several. Each of the ${runLength} targets is drawn from your selection.` }),
-        ],
-      }),
-      el("fieldset", { className: "maptap-category-grid", children: [el("legend", { text: "Location categories" }), ...categoryOptions] }),
+      el("h1", { text: "What do you want to find?" }),
+      el("fieldset", { className: "maptap-category-grid", children: [el("legend", { className: "sr-only", text: "Location categories" }), ...categoryOptions] }),
       el("div", { className: "maptap-setup-toolbar", children: [selectionSummary, toggleAllButton] }),
       el("div", {
         className: "maptap-setup-options",
         children: [
-          el("label", { children: [el("span", { className: "stat-label", text: "Difficulty" }), difficultySelect] }),
-          el("label", { children: [el("span", { className: "stat-label", text: "Score range" }), decayInput] }),
+          el("label", { children: [el("span", { text: "Difficulty" }), difficultySelect] }),
+          el("label", { children: [el("span", { text: "Scoring" }), decayInput] }),
         ],
       }),
       startButton,
@@ -604,28 +596,29 @@ export function createMapTapScreen(options: MapTapScreenOptions, overrides: Part
     className: "maptap-play-panel",
     attrs: isDailyChallenge || ranked ? {} : { hidden: "true" },
     children: [
-      el("div", { className: "panel-title", children: [el("span", { className: "eyebrow", text: isDailyChallenge ? `${options.dailyChallenge?.practice ? "Daily practice" : "Daily challenge"} · MapTap` : ranked ? "MapTap · Ranked attempt" : "MapTap" }), el("h1", { text: isDailyChallenge ? "Find" : "Click on:" }), promptTarget, promptMeta] }),
-      runProgress,
+      roundLine,
+      promptTarget,
+      promptMeta,
       statusText,
-      el("div", { className: "maptap-current-selection", attrs: isDailyChallenge ? { hidden: "true" } : {}, children: [el("span", { className: "stat-label", text: "Playing" }), activeCategoriesLabel] }),
-      el("div", { className: "maptap-actions", attrs: isDailyChallenge ? { hidden: "true" } : {}, children: ranked ? [resetButton] : [resetButton, changeCategoriesButton] }),
+      resetButton,
       resultPanel,
+      ...(isDailyChallenge ? [] : [el("div", { className: "run-tools", children: [activeCategoriesLabel, ...(ranked ? [] : [changeCategoriesButton])] })]),
     ],
   });
 
   const layout = el("section", {
-    className: "maptap-layout",
+    className: "play-layout maptap-layout",
+    attrs: { "data-map-stage": "" },
     children: [
-      el("div", { className: "maptap-map-panel", children: [globe.element, infoOverlay.element] }),
-      el("aside", { className: "maptap-sidebar", children: [setupPanel, playPanel] }),
+      el("div", { className: "flag-card", children: [map.element] }),
+      el("aside", { className: "map-card", attrs: { "data-map-card": "" }, children: [setupPanel, playPanel] }),
     ],
   });
   const resultsStage = createResultsStage(layout);
 
-  const element = el("section", { className: "game-screen maptap-screen gb-screen" });
+  const element = el("section", { className: "game-screen is-on-map maptap-screen" });
   const bar = isDailyChallenge
-    ? createDailyStageBar(element, {
-        stage: "MapTap",
+    ? dailyBar = createDailyStageBar(element, {
         ...(options.dailyChallenge?.title ? { title: options.dailyChallenge.title } : {}),
         practice: options.dailyChallenge?.practice ?? false,
         ...(options.dailyChallenge?.progress ? { progress: options.dailyChallenge.progress } : {}),

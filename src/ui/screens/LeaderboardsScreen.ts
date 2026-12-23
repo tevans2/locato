@@ -132,14 +132,14 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
         className: "lb-modes-group",
         attrs: { "data-group": group.id, role: "group", "aria-label": group.label },
         children: [
-          el("span", { className: "lb-modes-label", text: group.label, attrs: { "aria-hidden": "true" } }),
+          el("h2", { className: "lb-modes-label", text: group.label, attrs: { "aria-hidden": "true" } }),
           el("div", {
             className: "lb-modes-list",
             children: modes.map((mode) => {
               const button = el("button", {
                 className: "lb-mode",
                 attrs: { type: "button", "data-mode": mode.id, "data-group": group.id, "aria-pressed": "false" },
-                children: [el("span", { className: "lb-mode-icon", children: [shellIcon(mode.icon, 16, 1.9)] }), el("span", { className: "lb-mode-name", text: mode.label })],
+                text: mode.label,
                 on: { click: () => select(mode.id) },
               });
               modeButtons.set(mode.id, button);
@@ -161,21 +161,17 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
 
   // ---------- Board header: mode, one line, the call to action ----------
 
-  const headIcon = el("span", { className: "lb-board-icon" });
   const eyebrow = el("p", { className: "lb-eyebrow" });
-  const title = el("h2", { className: "lb-title", attrs: { id: "lb-mode-title", tabindex: "-1" } });
+  const title = el("h1", { className: "lb-title", attrs: { id: "lb-mode-title", tabindex: "-1" } });
   const attempt = el("p", { className: "lb-attempt" });
   const standingLine = el("p", { className: "lb-standing", attrs: { "aria-live": "polite" } });
-  const playLabel = el("span");
-  const playIcon = el("span", { className: "lb-play-icon" });
   const playButton = el("button", {
-    className: "shell-btn shell-btn-primary lb-play",
+    className: "shell-btn shell-btn-primary btn-big lb-play",
     attrs: { type: "button" },
-    children: [playIcon, playLabel],
     on: { click: () => shell.openGame(selected.id, "timed", variantFor(selected) || undefined) },
   });
   const practiseLink = el("button", {
-    className: "lb-link lb-practise",
+    className: "text-link lb-practise",
     text: "or practise first",
     attrs: { type: "button" },
     on: { click: () => shell.openGame(selected.id, "practice") },
@@ -184,13 +180,7 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
 
   const boardHead = el("header", {
     className: "lb-board-head",
-    children: [
-      el("div", {
-        className: "lb-board-intro",
-        children: [headIcon, el("div", { className: "lb-board-copy", children: [eyebrow, title, attempt, standingLine] })],
-      }),
-      el("div", { className: "lb-cta", children: [playButton, practiseLink] }),
-    ],
+    children: [title, el("div", { className: "lb-about", children: [attempt, eyebrow] }), el("div", { className: "lb-cta", children: [playButton, practiseLink] }), standingLine],
   });
 
   function renderVariants(): void {
@@ -225,16 +215,14 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
     const metric = selected.config.metric;
     boardCard.dataset.group = group.id;
     boardCard.dataset.metric = metric;
-    headIcon.replaceChildren(shellIcon(selected.icon, 24, 1.8));
-    eyebrow.textContent = `${group.label} · ${metric === "time" ? "Fastest time wins" : "Highest score wins"}`;
+    eyebrow.textContent = metric === "time" ? "Fastest time wins." : "Highest score wins.";
     title.textContent = selected.label;
     attempt.textContent = selected.config.attempt;
     const single = selected.config.runs === "single";
     // Single-run modes have no practice: "Play GeoGuessr" opens the one game, whose best posts.
-    playLabel.textContent = single ? `Play ${selected.label}` : PLAY_LABELS[metric];
+    playButton.textContent = single ? `Play ${selected.label}` : PLAY_LABELS[metric];
     practiseLink.hidden = single;
     if (!single) practiseLink.textContent = runLabels(selected.id).practice === "Custom" ? "or play with custom settings" : "or practise first";
-    playIcon.replaceChildren(shellIcon(metric === "time" ? "timer" : "play", 18, 2.1));
     renderVariants();
     renderStanding();
   }
@@ -257,9 +245,9 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
       if (local !== null) parts.push(el("span", { text: "Best on this device " }), el("strong", { text: formatElapsedTime(local) }));
       parts.push(
         el("button", {
-          className: "lb-link lb-guest-note",
+          className: "text-link lb-guest-note",
           attrs: { type: "button" },
-          children: [shellIcon("user-round", 14, 2), el("span", { text: "Sign in to post your scores" })],
+          text: "Sign in to post your scores",
           on: { click: () => shell.openAccount() },
         }),
       );
@@ -271,15 +259,14 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
   // ---------- Board ----------
 
   const boardState = el("div", { className: "lb-board-state", attrs: { role: "status", "aria-live": "polite" } });
-  const podium = el("ol", { className: "lb-podium", attrs: { "aria-label": "Top three" } });
   const boardColumns = el("div", { className: "lb-board-columns", attrs: { "aria-hidden": "true" } });
   const boardList = el("ol", { className: "lb-board-list", attrs: { "aria-labelledby": "lb-mode-title" } });
   const moreButton = el("button", { className: "shell-btn shell-btn-quiet lb-more", text: "Show more", attrs: { type: "button", hidden: "" }, on: { click: () => void loadBoard(false) } });
-  const boardBody = el("div", { className: "lb-board-body", children: [boardState, podium, boardColumns, boardList, moreButton] });
+  const boardBody = el("div", { className: "lb-board-body", children: [boardColumns, boardList, boardState, moreButton] });
   const boardCard = el("section", {
     className: "lb-board",
     attrs: { "aria-labelledby": "lb-mode-title", "aria-busy": "false" },
-    children: [boardHead, variantHost, boardBody],
+    children: [boardBody, el("div", { className: "lb-side", children: [boardHead, variantHost, picker] })],
   });
 
   let boardEntries: BoardEntry[] = [];
@@ -314,43 +301,12 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
     });
   }
 
-  function podiumStep(entry: BoardEntry | null, rank: number, isYou: boolean): HTMLElement {
-    if (!entry) {
-      return el("li", {
-        className: `lb-podium-step is-rank-${rank} is-open`,
-        attrs: { "data-rank": String(rank) },
-        children: [
-          el("span", { className: "lb-podium-avatar is-open", attrs: { "aria-hidden": "true" }, children: [shellIcon("trophy", 20, 1.7)] }),
-          el("span", { className: "lb-podium-name", text: "Up for grabs" }),
-          el("span", { className: "lb-podium-block", children: [el("span", { className: "lb-podium-rank", text: String(rank) })] }),
-        ],
-      });
-    }
-    return el("li", {
-      className: `lb-podium-step is-rank-${rank}${isYou ? " is-you" : ""}`,
-      attrs: { "data-rank": String(rank) },
-      children: [
-        avatar(entry, "lb-podium-avatar"),
-        el("span", { className: "lb-podium-name", children: [el("span", { className: "lb-podium-display", text: entry.displayName }), ...(isYou ? [youTag()] : [])] }),
-        valueNode(selected, entry, "lb-podium-value"),
-        el("span", { className: "lb-podium-block", children: [el("span", { className: "lb-podium-rank", text: String(rank), attrs: { "aria-label": `Rank ${rank}` } })] }),
-      ],
-    });
-  }
-
   function renderBoard(): void {
     const youId = user?.id ?? null;
-    const top = [1, 2, 3].map((rank) => boardEntries.find((entry) => entry.rank === rank) ?? null);
-    const hasPodium = top.some(Boolean);
-    // Visual order 2 · 1 · 3; the list order (and screen readers) stay 1 · 2 · 3 via CSS order.
-    podium.replaceChildren(...(hasPodium ? top.map((entry, index) => podiumStep(entry, index + 1, entry !== null && entry.userId === youId)) : []));
-    podium.hidden = !hasPodium;
-
-    const rest = boardEntries.filter((entry) => entry.rank > 3);
-    const rows = rest.map((entry) => row(entry, entry.userId === youId));
+    const rows = boardEntries.map((entry) => row(entry, entry.userId === youId));
     // You're on the board but below the rows shown: pin your row under a gap.
     if (user && boardUser && !boardEntries.some((entry) => entry.userId === user!.id)) {
-      rows.push(el("li", { className: "lb-row-gap", attrs: { "aria-hidden": "true" }, text: "···" }));
+      rows.push(el("li", { className: "lb-row-gap", attrs: { "aria-hidden": "true" }, text: "…" }));
       rows.push(row({ rank: boardUser.rank, userId: user.id, displayName: user.displayName, avatarEmoji: user.avatarEmoji, ...(boardUser.timeMs !== undefined ? { timeMs: boardUser.timeMs } : {}), ...(boardUser.score !== undefined ? { score: boardUser.score } : {}), achievedAt: 0 }, true, true));
     }
     boardList.replaceChildren(...rows);
@@ -359,7 +315,7 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
       text: selected.config.metric === "time" ? "Time" : "Score",
       children: selected.config.maxScore ? [el("span", { className: "lb-columns-max", text: ` / ${numberFormat.format(selected.config.maxScore)}` })] : [],
     }));
-    boardColumns.hidden = rest.length === 0;
+    boardColumns.hidden = rows.length === 0;
   }
 
   function showBoardState(kind: "loading" | "empty" | "error" | "none"): void {
@@ -373,13 +329,12 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
     boardState.hidden = false;
     if (kind === "loading") {
       boardState.replaceChildren(
-        el("span", { className: "lb-sr", text: "Loading the leaderboard…" }),
+        el("span", { className: "sr-only", text: "Loading the leaderboard…" }),
         el("div", {
           className: "lb-skeleton",
           attrs: { "aria-hidden": "true" },
           children: [
-            el("div", { className: "lb-skeleton-podium", children: [el("span"), el("span"), el("span")] }),
-            ...Array.from({ length: 5 }, () => el("span", { className: "lb-skeleton-row" })),
+            ...Array.from({ length: 10 }, () => el("span", { className: "lb-skeleton-row" })),
           ],
         }),
       );
@@ -391,7 +346,6 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
         el("div", {
           className: "lb-empty",
           children: [
-            el("span", { className: "lb-empty-icon", children: [shellIcon("trophy", 28, 1.6)] }),
             el("strong", { text: time ? "No times on this board yet" : "No scores on this board yet" }),
             el("span", { text: time ? "Finish a timed run to take first place." : selected.config.runs === "single" ? "Finish a run to take first place." : "Play a ranked attempt to take first place." }),
           ],
@@ -422,7 +376,6 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
       boardEntries = [];
       boardUser = null;
       renderBoard();
-      podium.hidden = true;
       boardColumns.hidden = true;
       moreButton.hidden = true;
       renderStanding();
@@ -492,7 +445,7 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
 
   // ---------- Leaderboards: every mode's board, one call to action ----------
 
-  const leaderboardsPanel = el("div", { className: "lb-lb", children: [picker, boardCard] });
+  const leaderboardsPanel = boardCard;
 
   // ---------- Page ----------
 
@@ -500,8 +453,6 @@ export function createLeaderboardsScreen(options: LeaderboardsScreenOptions): Sc
     section: "leaderboards",
     id: "leaderboards",
     className: "leaderboards-page",
-    title: "Leaderboards",
-    subtitle: "Every mode's global board. Play a ranked attempt to post your time or score.",
     content: [leaderboardsPanel],
   });
 

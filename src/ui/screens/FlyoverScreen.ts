@@ -70,24 +70,22 @@ export function createFlyoverScreen(options: FlyoverScreenOptions, services: Fly
 
   // --- DOM ---------------------------------------------------------------------------------
   const scoreValue = el("strong", { className: "flyover-score-value", text: "0" });
-  const scoreBox = el("div", { className: "flyover-score", children: [scoreValue, el("span", { text: "countries" })] });
+  const scoreBox = el("div", { className: "flyover-score", children: [scoreValue, el("span", { className: "stat-label", text: "found" })] });
   const startButton = el("button", { className: "primary-action flyover-start", text: "Take off", attrs: { type: "button" } });
   const readyOverlay = el("div", {
     className: "flyover-ready",
     children: [
       el("div", {
-        className: "flyover-ready-card",
+        className: "map-card flyover-ready-card",
         children: [
-          el("span", { className: "eyebrow", text: "Flyover" }),
-          el("h1", { text: "Fly over the named country." }),
-          el("p", { text: `Each country you touch scores a point and names the next. You have ${FLYOVER_RUN_SECONDS} seconds — your best flight goes on the leaderboard.` }),
+          el("h1", { text: "Fly over the country you're given" }),
+          el("p", { className: "round-more", text: `Touch it and the next one appears. You have ${FLYOVER_RUN_SECONDS} seconds.` }),
           el("ul", {
             className: "flyover-howto",
             children: [
-              el("li", { children: [el("kbd", { text: "←" }), el("kbd", { text: "→" }), el("span", { text: "steer (or A / D)" })] }),
-              el("li", { children: [el("kbd", { text: "↑" }), el("span", { text: "hold to boost (or W / Shift)" })] }),
-              el("li", { children: [el("span", { className: "flyover-howto-touch", text: "Touch" }), el("span", { text: "hold the map where you want to fly" })] }),
-              el("li", { children: [el("kbd", { text: "S" }), el("span", { text: `skip a country (costs ${FLYOVER_SKIP_PENALTY_SECONDS} seconds)` })] }),
+              el("li", { children: [el("span", { children: [el("kbd", { text: "←" }), el("kbd", { text: "→" })] }), el("span", { text: "Steer, or hold the map where you want to go" })] }),
+              el("li", { children: [el("span", { children: [el("kbd", { text: "↑" })] }), el("span", { text: "Hold to fly faster" })] }),
+              el("li", { children: [el("span", { children: [el("kbd", { text: "S" })] }), el("span", { text: `Skip a country, for ${FLYOVER_SKIP_PENALTY_SECONDS} seconds` })] }),
             ],
           }),
           startButton,
@@ -211,7 +209,7 @@ export function createFlyoverScreen(options: FlyoverScreenOptions, services: Fly
       title: isNewBest && previousBest > 0 ? "A new best flight!" : feedbackTitle(score),
       total: score,
       stats: [...stats, { label: "Your best", value: formatNumber(Math.max(previousBest, score)), note: isNewBest ? "New best" : "On this device" }],
-      ...(missed.length ? { missed, missedTitle: "Skipped — worth another look" } : {}),
+      ...(missed.length ? { missed, missedTitle: "Countries you skipped" } : {}),
       shareTitle: "Locato Flyover",
       shareText,
       onTryAgain: reset,
@@ -227,7 +225,7 @@ export function createFlyoverScreen(options: FlyoverScreenOptions, services: Fly
   // --- Mount -------------------------------------------------------------------------------
   const layout = el("main", { className: "flyover-layout", children: [flight.element] });
   const resultsStage = createResultsStage(layout);
-  const element = el("section", { className: "game-screen flyover-screen gb-screen" });
+  const element = el("section", { className: "game-screen flyover-screen" });
   const bar = createBestBar(element, shell, {
     gameMode: "flyover",
     storage: options.storage,

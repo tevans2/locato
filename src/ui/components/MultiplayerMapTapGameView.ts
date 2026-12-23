@@ -1,12 +1,11 @@
 import type { FinalResult, MapTapRoundResult, PlayerId, PublicRoomState, PublicRoundState } from "../../core/multiplayer";
 import { fetchWikipediaSummary } from "../../core/maptap/wikipedia";
-import { getPlayerEmoji } from "../../core/auth/avatars";
 import { el } from "../dom/createElement";
-import { createMapTapGlobe } from "./MapTapGlobe";
+import { createPinMap } from "./PinMap";
 import { createMapTapInfoOverlay } from "./MapTapInfoOverlay";
-
-// Colours come from the shared palette so markers, scoreboard, and result rows always match.
 import { playerColor } from "../dom/palette";
+import { shellIcon } from "../shell/icons";
+import { createLanes, createRoundClock, createSkipVote, formatPoints, roundLabel } from "./roomRound";
 
 export interface MapTapMultiplayerReveal {
   readonly targetName: string;
@@ -63,105 +62,57 @@ export function createMultiplayerMapTapGameView(options: MultiplayerMapTapGameVi
   let hasGuessed = false;
   let renderedRevealKey: string | null = null;
   let renderedRoundKey: string | null = null;
-  let phaseStartedAt: number | null = null;
-  let phaseEndsAt: number | null = null;
-  let rafId: number | null = null;
   let wikiAbortController: AbortController | null = null;
 
-  const promptTarget = el("strong", { text: "" });
-  const promptMeta = el("span", { className: "maptap-prompt-meta", text: "" });
-  const statusText = el("p", { className: "maptap-status", attrs: { role: "status" }, text: "" });
-  const timerFill = el("div", { className: "multiplayer-timer-fill" });
-  const timerBar = el("div", { className: "multiplayer-timer maptap-mp-timer", attrs: { role: "presentation" }, children: [timerFill] });
-  const resultList = el("ul", { className: "result-list maptap-mp-result-list" });
-  const scoreList = el("ol", { className: "score-list" });
-  const skipButton = el("button", { className: "ghost-action multiplayer-skip-btn", text: "Skip", attrs: { type: "button" } });
-
+  const roundLine = el("p", { className: "round-line" });
+  const promptTarget = el("h1", { className: "maptap-target", text: "Get ready" });
+  const promptMeta = el("p", { className: "round-more maptap-prompt-meta" });
+  const statusText = el("p", { className: "maptap-status", attrs: { role: "status" } });
+  const clock = createRoundClock();
+  const resultList = el("ul", { className: "result-list" });
+  const scoreList = el("ol", { className: "score-list", attrs: { "aria-label": "Scores" } });
+  const skip = createSkipVote(options.onSkip);
   const infoOverlay = createMapTapInfoOverlay();
 
-  const globe = createMapTapGlobe({
+  const map = createPinMap({
     signal: options.signal,
     onGuess: (point) => {
       if (!hasGuessed) {
         hasGuessed = true;
-        globe.setAcceptingGuesses(false);
+        map.setAcceptingGuesses(false);
         options.onGuess(point.lat, point.lng);
       }
     },
   });
 
-  skipButton.addEventListener("click", () => options.onSkip(), { signal: options.signal });
-  function renderTimer(): void {
-    if (phaseStartedAt === null || phaseEndsAt === null || phaseEndsAt <= phaseStartedAt) { timerBar.hidden = true; return; }
-    timerBar.hidden = false;
-    const fraction = Math.max(0, Math.min(1, (phaseEndsAt - Date.now()) / (phaseEndsAt - phaseStartedAt)));
-    timerFill.style.transform = `scaleX(${fraction})`;
-  }
-
-  function ensureTimerLoop(): void {
-    if (rafId !== null) return;
-    const loop = (): void => { renderTimer(); rafId = requestAnimationFrame(loop); };
-    rafId = requestAnimationFrame(loop);
-  }
-
-  function stopTimerLoop(): void {
-    if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
-    timerBar.hidden = true;
-  }
-
-  function createScoreRows(room: PublicRoomState, localPlayerId: PlayerId | null): readonly HTMLElement[] {
-    return [...room.players]
-      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-      .map((player, index) => {
-        const emoji = getPlayerEmoji(player, player.id === localPlayerId);
-        return el("li", {
-          className: player.id === localPlayerId ? "score-row is-local" : "score-row",
-          children: [
-            el("span", { className: "score-rank", text: `#${index + 1}` }),
-            el("span", { className: "player-emoji score-emoji", text: emoji, attrs: { "aria-hidden": "true" } }),
-            el("span", { className: "score-name", text: `${player.name}${player.connected ? "" : " · offline"}` }),
-            el("span", { className: "score-value", text: player.score.toLocaleString() }),
-          ],
-        });
-      });
-  }
   function createResultRows(results: readonly MapTapRoundResult[], localPlayerId: PlayerId | null, colors: ReadonlyMap<PlayerId, string>): readonly HTMLElement[] {
     return results.map((result) => {
-      const color = colors.get(result.playerId) ?? "#888";
-      const isLocal = result.playerId === localPlayerId;
-      const distText = result.guess ? formatDistance(result.distanceKm) : "didn't guess";
-      return el("li", {
-        className: isLocal ? "result-row maptap-mp-result-row is-local" : "result-row maptap-mp-result-row",
+      const row = el("li", {
+        className: "round-result has-dot",
         children: [
-          el("span", { className: "maptap-mp-result-dot", attrs: { style: `background:${color}` } }),
-          el("span", { className: "maptap-mp-result-name", text: result.name }),
-          el("span", { className: "maptap-mp-result-dist", text: distText }),
-          el("span", { className: "maptap-mp-result-score", text: `+${result.score}` }),
+          el("span", { className: "round-result-name", text: result.playerId === localPlayerId ? "You" : result.name }),
+          el("span", { className: "round-result-guess", text: result.guess ? formatDistance(result.distanceKm) : "no pin" }),
+          el("strong", { className: "round-result-points", text: formatPoints(result.score) }),
         ],
       });
+      row.style.setProperty("--lane", colors.get(result.playerId) ?? "#5b7078");
+      return row;
     });
   }
 
   const element = el("div", {
-    className: "maptap-layout multiplayer-maptap-layout",
+    className: "mp-round is-on-map multiplayer-maptap-layout",
     children: [
+      clock.element,
       el("div", {
-        className: "maptap-map-panel",
-        children: [globe.element, timerBar, infoOverlay.element],
-      }),
-      el("aside", {
-        className: "maptap-sidebar multiplayer-maptap-sidebar",
+        className: "play-layout maptap-layout",
+        attrs: { "data-map-stage": "" },
         children: [
-          el("div", {
-            className: "panel-title",
-            children: [el("span", { className: "eyebrow", text: "MapTap · Multiplayer" }), el("h1", { text: "Click on:" }), promptTarget, promptMeta],
-          }),
-          statusText,
-          skipButton,
-          resultList,
-          el("div", { className: "maptap-mp-scoreboard", children: [el("p", { className: "eyebrow", text: "SCOREBOARD" }), scoreList] }),
+          el("div", { className: "flag-card", children: [map.element] }),
+          el("aside", { className: "map-card", attrs: { "data-map-card": "" }, children: [roundLine, promptTarget, promptMeta, statusText, resultList, infoOverlay.element, skip.element] }),
         ],
       }),
+      scoreList,
     ],
   });
 
@@ -169,6 +120,7 @@ export function createMultiplayerMapTapGameView(options: MultiplayerMapTapGameVi
     element,
     update(state) {
       const { room, localPlayerId, round, reveal, finalResults, feedback, canSubmit } = state;
+      const playerColors = new Map(room.players.map((player, index) => [player.id, playerColor(index)]));
       const visibleRound = round ?? room.round;
       const roundKey = visibleRound ? `${room.roomCode}:${visibleRound.roundNumber}:${visibleRound.startedAt}` : null;
       const revealKey = reveal ? `${room.roomCode}:${reveal.targetName}:${reveal.targetLat}` : null;
@@ -178,45 +130,43 @@ export function createMultiplayerMapTapGameView(options: MultiplayerMapTapGameVi
         renderedRoundKey = roundKey;
         hasGuessed = false;
         renderedRevealKey = null;
-        globe.reset();
-        globe.setAcceptingGuesses(canSubmit);
+        map.reset();
+        map.setAcceptingGuesses(canSubmit);
         infoOverlay.hide();
         wikiAbortController?.abort();
         wikiAbortController = null;
         resultList.replaceChildren();
       }
 
-      globe.setAcceptingGuesses(canSubmit && !hasGuessed && !reveal);
+      map.setAcceptingGuesses(canSubmit && !hasGuessed && !reveal);
 
       if (visibleRound) {
         const parsed = parsePromptValue(visibleRound.prompt.value);
-        promptTarget.textContent = parsed?.name ?? visibleRound.prompt.value;
-        promptMeta.textContent = parsed ? `${formatCategory(parsed.category)} · ${parsed.difficulty}` : "";
+        const name = parsed?.name ?? visibleRound.prompt.value;
+        promptTarget.textContent = reveal ? reveal.targetName : `Find ${name}`;
+        promptMeta.textContent = parsed ? `${formatCategory(parsed.category).replace(/^./, (letter) => letter.toUpperCase())}, ${parsed.difficulty}` : "";
       } else {
-        promptTarget.textContent = finalResults ? "Game over" : "Waiting...";
+        promptTarget.textContent = finalResults ? "Game over" : "Get ready";
         promptMeta.textContent = "";
       }
 
-      if (hasGuessed && !reveal) {
-        statusText.textContent = "Guess submitted — waiting for others…";
-      } else if (reveal) {
-        statusText.textContent = feedback;
-      } else {
-        statusText.textContent = canSubmit ? "Rotate the globe and click your best guess." : feedback;
-      }
-      const localSkipVoted = localPlayerId !== null && room.skipVotes.includes(localPlayerId);
-      const skipRequired = Math.max(0, room.skipRequired);
-      const skipCount = Math.min(room.skipVotes.length, skipRequired);
-      skipButton.hidden = !canSubmit || skipRequired === 0 || reveal !== null;
-      skipButton.disabled = !canSubmit || localSkipVoted;
-      skipButton.textContent = localSkipVoted ? `Skip voted ${skipCount}/${skipRequired}` : `Skip ${skipCount}/${skipRequired}`;
-
+      promptMeta.hidden = reveal !== null;
+      const best = reveal?.results[0];
+      const won = Boolean(best?.guess && best.playerId === localPlayerId);
+      roundLine.replaceChildren(
+        ...(won ? [shellIcon("check", 18, 2.5)] : []),
+        document.createTextNode(!reveal ? roundLabel(room, visibleRound?.roundNumber) : best?.guess ? `${won ? "You were" : `${best.name} was`} closest` : "Nobody placed a pin"),
+      );
+      roundLine.classList.toggle("is-won", won);
+      statusText.textContent = reveal ? "" : hasGuessed ? "Your pin is in. Waiting for the others." : canSubmit ? "Click where you think it is. One pin each." : feedback;
+      statusText.hidden = statusText.textContent === "";
+      resultList.hidden = !reveal && !finalResults;
+      skip.update(room, localPlayerId, canSubmit && reveal === null);
 
       // Reveal — show markers + overlay once
       if (revealKey && revealKey !== renderedRevealKey) {
         renderedRevealKey = revealKey;
-        const target = { lat: reveal!.targetLat, lng: reveal!.targetLng };
-        const playerColors = new Map(room.players.map((p, i) => [p.id, playerColor(i)]));
+        const target = { lat: reveal!.targetLat, lng: reveal!.targetLng, name: reveal!.targetName };
         const guesses = reveal!.results
           .filter((r) => r.guess !== null)
           .map((r) => ({
@@ -225,7 +175,7 @@ export function createMultiplayerMapTapGameView(options: MultiplayerMapTapGameVi
             label: r.name,
             color: playerColors.get(r.playerId) ?? "#888",
           }));
-        globe.revealMultiplayer(target, guesses);
+        map.revealMultiplayer(target, guesses);
 
         wikiAbortController?.abort();
         wikiAbortController = new AbortController();
@@ -240,26 +190,17 @@ export function createMultiplayerMapTapGameView(options: MultiplayerMapTapGameVi
       if (finalResults) {
         resultList.replaceChildren(
           ...finalResults.map((r) =>
-            el("li", { className: "result-row final", text: `#${r.rank} ${r.name} · ${r.score.toLocaleString()}` }),
+            el("li", { className: "round-result", text: `${r.rank}. ${r.name}, ${formatPoints(r.score)}` }),
           ),
         );
       }
 
-      scoreList.replaceChildren(...createScoreRows(room, localPlayerId));
-
-      phaseStartedAt = room.phaseStartedAt;
-      phaseEndsAt = room.phaseEndsAt;
-      const intermission = room.status === "round-result";
-      timerBar.classList.toggle("is-intermission", intermission);
-      if ((room.status === "playing" || intermission) && phaseEndsAt !== null) {
-        renderTimer();
-        ensureTimerLoop();
-      } else {
-        stopTimerLoop();
-      }
+      scoreList.replaceChildren(...createLanes(room, localPlayerId, playerColors));
+      clock.follow(room);
     },
     destroy() {
-      stopTimerLoop();
+      clock.stop();
+      map.destroy();
       wikiAbortController?.abort();
     },
   };

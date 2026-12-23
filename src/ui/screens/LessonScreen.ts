@@ -32,6 +32,7 @@ import {
 } from "../../core/academy";
 import { createRandomSeed, createSeededRandom } from "../../core/game/random";
 import { el } from "../dom/createElement";
+import type { MapHero } from "../components/mapHero";
 import { confirmDialog } from "../shell/confirmDialog";
 import { bindKeyboardAwareInput } from "../dom/mobileKeyboard";
 import { playCorrect, playRoundTaken, playVictory } from "../dom/sfx";
@@ -106,7 +107,7 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
   const random = options.random ?? createSeededRandom(createRandomSeed());
   const now = options.now ?? (() => Date.now());
   const abort = new AbortController();
-  const root = el("section", { className: "lx lesson-screen", attrs: { "data-shell": "focus", "data-phase": "loading", "aria-label": "Academy lesson" } });
+  const root = el("section", { className: "lx lesson-screen", attrs: { "data-shell": "focus", "data-phase": "loading", "aria-label": "Lesson" } });
   const announcer = el("p", { className: "lx-sr-only", attrs: { "aria-live": "polite" } });
 
   const startProgress = progressStore.get();
@@ -116,52 +117,52 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
   // ------------------------------------------------------------------------------------------
   // Friendly dead ends.
 
-  function showMessage(phase: string, view: HTMLElement, title = "Academy"): void {
+  let message: MapHero | null = null;
+  const leaveMessage = (): void => {
+    abort.abort();
+    message?.destroy();
+  };
+  function showMessage(phase: string, view: MapHero, title = "Learn"): void {
     root.dataset.phase = phase;
-    const top = createLessonTopBar({ title, exitLabel: "Back to Academy", onExit: exit });
-    root.replaceChildren(top.element, el("main", { className: "lx-stage is-centered", children: [el("div", { className: "lx-stage-inner", children: [view] })] }), announcer);
-    view.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    const top = createLessonTopBar({ title, exitLabel: "Back to Learn", onExit: exit });
+    root.replaceChildren(top.element, el("main", { className: "lx-stage", children: [el("div", { className: "lx-stage-inner", children: [view.element] })] }), announcer);
+    message = view;
+    view.element.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   }
 
   if (!resolved) {
     showMessage(
       "not-found",
       createMessageView({
-        tone: "lost",
-        kicker: "Lesson not found",
         title: "We couldn't find that lesson",
-        body: "It may have moved, or the link is incomplete. Your progress is safe — pick a lesson from the Academy.",
-        actions: [{ label: "Back to Academy", run: () => options.onExit(), primary: true }],
+        body: "It may have moved, or part of the link is missing. Your progress is safe.",
+        actions: [{ label: "Back to Learn", run: () => options.onExit(), primary: true }],
       }),
     );
-    return { element: root, destroy: () => abort.abort() };
+    return { element: root, destroy: leaveMessage };
   }
 
   if (resolved.lesson.steps.length === 0) {
     const suggestion = suggestNextGroup(startProgress);
     const actions: (CompletionAction & { primary?: boolean })[] = [];
     if (resolved.kind === "review" && suggestion) actions.push({ label: `Learn: ${suggestion.title}`, run: () => options.onStartLesson(suggestion.id), primary: true });
-    actions.push({ label: "Back to Academy", run: exit, primary: actions.length === 0 });
+    actions.push({ label: "Back to Learn", run: exit, primary: actions.length === 0 });
     showMessage(
       "empty",
       resolved.kind === "review"
         ? createMessageView({
-            tone: "done",
-            kicker: "Review",
-            title: "All caught up!",
-            body: "Nothing is due for review right now. Cards come back just before you'd forget them — check in again later, or learn something new.",
+            title: "All caught up",
+            body: "Nothing needs going over right now. Countries come back just before you’d forget them.",
             actions,
           })
         : createMessageView({
-            tone: "calm",
-            kicker: "Lookalikes",
             title: "No lookalikes here",
-            body: `${resolved.lookalikeCode ? countryName(countryIndex, resolved.lookalikeCode) : "This country"} doesn't have any known lookalikes to drill. Nice and distinctive!`,
+            body: `${resolved.lookalikeCode ? countryName(countryIndex, resolved.lookalikeCode) : "This country"} isn't easily mixed up with any other country.`,
             actions,
           }),
       resolved.lesson.title,
     );
-    return { element: root, destroy: () => abort.abort() };
+    return { element: root, destroy: leaveMessage };
   }
 
   // ------------------------------------------------------------------------------------------
@@ -174,6 +175,7 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
   let session: LessonSession = createLessonSession(lesson);
   let phase: "step" | "feedback" | "complete" = "step";
   let stepView: StepView | null = null;
+  let done: ReturnType<typeof createCompletionView> | null = null;
   let stepAbort: AbortController | null = null;
   let streak = 0;
   let bestStreak = 0;
@@ -212,8 +214,7 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
   let top = createLessonTopBar({ title: lesson.title, onExit: leaveLesson });
   const stageInner = el("div", { className: "lx-stage-inner" });
   const stage = el("main", { className: "lx-stage", children: [stageInner] });
-  const footerInner = el("div", { className: "lx-footer-inner" });
-  const footer = el("footer", { className: "lx-footer", children: [footerInner] });
+  const footer = el("footer", { className: "lx-footer" });
   // Mid-lesson, a country's profile opens in a new tab so the lesson (and your place in it) stays put.
   const openCountry = (code: string): void => {
     if (!midLesson()) { options.onOpenCountry(code); return; }
@@ -222,7 +223,7 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
   const tray = createFeedbackTray({ onContinue: () => advance(), onOpenCountry: openCountry });
 
   function layoutPlayer(): void {
-    root.replaceChildren(top.element, stage, footer, tray.element, announcer);
+    root.replaceChildren(top.element, stage, announcer);
   }
 
   const announce = (message: string): void => {
@@ -277,13 +278,13 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
     stepView = view;
     view.element.classList.add("is-entering");
     stageInner.replaceChildren(view.element);
-    footerInner.replaceChildren(view.footer);
+    footer.replaceChildren(view.footer);
+    view.side.append(footer, tray.element);
     stage.scrollTop = 0;
     top.setProgress(session.position, session.queue.length);
     const input = view.element.querySelector<HTMLInputElement>("input.lx-type-input");
     if (input) bindKeyboardAwareInput(root, input, stepAbort.signal);
     else root.classList.remove("is-mobile-typing", "has-virtual-keyboard");
-    map.setInsetBottom(0);
     // The first step renders before the app attaches the screen; focus and map framing need the
     // live DOM, so wait until the (synchronous) mount has happened.
     const activate = (): void => {
@@ -294,46 +295,36 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
     else queueMicrotask(() => { if (stepView === view) activate(); });
   }
 
-  /** Keep a revealed map answer visible above the feedback tray. */
-  function fitMapAboveTray(): void {
-    if (!map.element.isConnected) return;
-    const mapRect = map.element.getBoundingClientRect();
-    // Measure the tray's resting position (it is mid slide-in animation right now).
-    const trayTop = root.getBoundingClientRect().bottom - tray.element.offsetHeight;
-    const overlap = mapRect.bottom - trayTop;
-    if (mapRect.height <= 0 || overlap <= 0) return;
-    map.setInsetBottom(overlap);
-    map.reframe(true);
-  }
-
   function feedbackFor(current: SessionStep, answer: StepAnswer, skill: AcademySkill): FeedbackContent {
     const step = current.step;
     const name = countryName(countryIndex, step.code);
     const more = { moreCode: step.code, moreLabel: `More about ${name}` };
     if (answer.correct) {
       const detail = answer.near
-        ? `Close enough — it's spelled “${answer.canonical ?? name}”.`
+        ? `It’s spelled “${answer.canonical ?? name}”.`
         : answer.hinted
           ? step.kind === "place"
-            ? `Found ${name} with a hint — nice recovery.`
+            ? `You found ${name} with a hint.`
             : `Got ${skill === "capital" ? answerLabel(countryIndex, step.code, skill) : name} with a few letters shown.`
           : current.retry
-            ? `Got it this time — ${skill === "capital" ? `${answerLabel(countryIndex, step.code, skill)} is the capital of ${name}` : name}.`
+            ? skill === "capital"
+            ? `${answerLabel(countryIndex, step.code, skill)} is the capital of ${name}.`
+            : `That's ${name}.`
             : skill === "capital"
               ? `${answerLabel(countryIndex, step.code, skill)} is the capital of ${name}.`
               : step.kind === "place"
-                ? `That's ${name}, right where it belongs.`
+                ? `That's ${name}.`
                 : `That's ${name}.`;
-      return { tone: "good", headline: answer.near ? "Correct!" : correctHeadline(streak, random), detail, ...more };
+      return { tone: "good", headline: answer.near ? "Correct" : correctHeadline(streak, random), detail, ...more };
     }
     return {
       tone: "warm",
-      headline: answer.gaveUp ? "Here's the answer" : missHeadline(random),
+      headline: answer.gaveUp ? "Here’s the answer" : missHeadline(random),
       detail: current.promoted
-        ? "You picked it out earlier — recalling it from scratch takes a few goes."
+        ? "Remembering it from scratch takes a few goes."
         : current.retry || kind === "practice"
-          ? "No stress — it'll come round again in a review."
-          : "We'll try this one again in a moment.",
+          ? "It will come round again in a review."
+          : "This one comes back in a moment.",
       ...missDetails(countryIndex, step, skill, answer),
       ...more,
     };
@@ -370,7 +361,6 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
     tray.show(feedbackFor(current, answer, skill));
     root.classList.toggle("is-tray-warm", !answer.correct);
     tray.focus();
-    fitMapAboveTray();
   }
 
   function advance(): void {
@@ -380,6 +370,8 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
   }
 
   function startPractice(): void {
+    done?.destroy();
+    done = null;
     kind = "practice";
     lesson = buildMistakesLesson(missedCards(), countryIndex, random);
     session = createLessonSession(lesson);
@@ -419,16 +411,16 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
     }
 
     const titles: Record<LessonKind, string> = {
-      group: "Lesson complete!",
-      review: "Review done!",
-      lookalikes: "Drill complete!",
-      practice: "Mistakes reviewed!",
+      group: "Lesson complete",
+      review: "Review done",
+      lookalikes: "Done",
+      practice: "Mistakes gone over",
     };
     const subtitles: Record<LessonKind, string> = {
-      group: `${lesson.title}, one step closer.`,
-      review: "Those memories just got a little stronger.",
-      lookalikes: "Your eye for the details is sharpening.",
-      practice: "Those cards are back on track in your review schedule.",
+      group: `${lesson.title}. Countries are mastered in reviews over the next days.`,
+      review: "Each one now waits longer before it comes back.",
+      lookalikes: "Those are easier to tell apart now.",
+      practice: "They will come back in your next reviews.",
     };
 
     const view = createCompletionView({
@@ -446,19 +438,18 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
       levelAfter: academyLevel(progress),
       primary,
       review: missed.length > 0 ? { label: `Review mistakes (${missed.length})`, run: startPractice } : null,
-      back: { label: "Back to Academy", run: exit },
+      back: { label: "Back to Learn", run: exit },
       onOpenCountry: openCountry,
       countryIndex,
-      random,
     });
+    done = view;
     top.setProgress(1, 1);
-    stageInner.replaceChildren(view);
-    footerInner.replaceChildren();
+    stageInner.replaceChildren(view.element);
     root.replaceChildren(top.element, stage, announcer);
     stage.scrollTop = 0;
     playVictory();
-    view.querySelector<HTMLElement>(".lx-done-title")?.focus({ preventScroll: true });
-    announce(`${titles[kind]} ${session.correct} of ${session.total} correct on the first try.`);
+    view.element.querySelector<HTMLElement>(".lx-done-title")?.focus({ preventScroll: true });
+    announce(`${titles[kind]}. ${session.correct} of ${session.total} correct on the first try.`);
   }
 
   document.addEventListener(
@@ -492,6 +483,7 @@ export function createLessonScreen(options: LessonScreenOptions): Screen {
       abort.abort();
       stepAbort?.abort();
       stepView?.destroy();
+      done?.destroy();
       map.destroy();
     },
   };

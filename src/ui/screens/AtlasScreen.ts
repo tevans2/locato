@@ -4,7 +4,6 @@ import { countryMastery, type AcademyProgress, type MasteryLevel } from "../../c
 import { CONTINENTS, type Continent, type CountryIndex } from "../../core/countries";
 import { allCountryProfiles, formatArea, formatPopulation, type CountryProfile } from "../../core/countries/profiles";
 import { buildSearchEntries, normalizeSearch, searchCountries } from "../components/academy/profileSearch";
-import { profileIcon } from "../components/academy/profileIcons";
 import { appLink, el } from "../dom/createElement";
 import { createSitePage, type ShellContext } from "../shell";
 import { ATLAS_TITLE } from "../../core/pageTitles";
@@ -41,10 +40,10 @@ export function resetAtlasState(): void {
   Object.assign(remembered, { query: "", continent: null, sort: "name", scrollTop: 0 } satisfies AtlasState);
 }
 
-const SORT_LABELS: Readonly<Record<AtlasSort, string>> = { name: "A–Z", population: "Population", area: "Area" };
+const SORT_LABELS: Readonly<Record<AtlasSort, string>> = { name: "A to Z", population: "Population", area: "Area" };
 
 const MASTERY_LABELS: Readonly<Record<MasteryLevel, string>> = {
-  new: "Not started in the Academy",
+  new: "Not started",
   learning: "Learning",
   familiar: "Familiar",
   mastered: "Mastered",
@@ -95,8 +94,7 @@ export function createAtlasScreen(options: AtlasScreenOptions): Screen {
   const search = el("div", {
     className: "atlas-search",
     children: [
-      el("label", { className: "atlas-sr-only", text: "Search countries", attrs: { for: "atlas-search" } }),
-      profileIcon("search", "atlas-search-icon"),
+      el("label", { className: "sr-only", text: "Search countries", attrs: { for: "atlas-search" } }),
       input,
     ],
   });
@@ -134,7 +132,7 @@ export function createAtlasScreen(options: AtlasScreenOptions): Screen {
   const count = el("p", { className: "atlas-count", attrs: { id: "atlas-count", role: "status", "aria-live": "polite" } });
   const toolbar = el("div", {
     className: "atlas-toolbar",
-    children: [el("div", { className: "atlas-toolbar-row", children: [search, sort] }), chips],
+    children: [search, chips, sort],
   });
 
   // ---------- Grid ----------
@@ -223,16 +221,15 @@ export function createAtlasScreen(options: AtlasScreenOptions): Screen {
     section: "learn",
     id: "atlas",
     className: "atlas-page",
-    title: "Atlas",
-    subtitle: "Every one of the 196 countries: its flag, capital and profile, and how well you know it.",
-    titleLink: { label: "Academy", onClick: options.onOpenAcademy },
+    title: "Every country",
+    titleLink: { label: "Back to Learn", onClick: options.onOpenAcademy },
     content: [toolbar, el("div", { className: "atlas-summary", children: [count, legend()] }), grid, empty],
   });
 
   function legend(): HTMLElement {
     return el("p", {
       className: "atlas-legend",
-      attrs: { "aria-label": "Academy mastery key" },
+      attrs: { "aria-label": "How well you know each country" },
       children: (["learning", "familiar", "mastered"] as const).map((level) =>
         el("span", { children: [el("span", { className: "atlas-pip", attrs: { "data-mastery": level, "aria-hidden": "true" } }), el("span", { text: MASTERY_LABELS[level] })] }),
       ),

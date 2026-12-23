@@ -15,6 +15,8 @@ export interface CountryGuessInputOptions {
   readonly countryIndex: CountryIndex;
   readonly label: string;
   readonly placeholder?: string;
+  /** The button's word (defaults to "Add"). */
+  readonly action?: string;
   /** Codes never to offer (already guessed, the ends of a route). */
   readonly exclude: () => ReadonlySet<string>;
   /** A country was chosen, from the list or by typing its name. */
@@ -54,19 +56,20 @@ export function createCountryGuessInput(options: CountryGuessInputOptions): Coun
     className: `${prefix}-input`,
     attrs: {
       id: inputId, type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", enterkeyhint: "done", maxlength: "60",
-      placeholder: options.placeholder ?? "Type a country…", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": listId,
+      placeholder: options.placeholder ?? "Type a country", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": listId,
     },
   });
-  const addButton = el("button", { className: `primary-action ${prefix}-add`, text: "Add", attrs: { type: "submit" } });
-  const list = el("ul", { className: `${prefix}-suggestions`, attrs: { id: listId, role: "listbox", "aria-label": "Matching countries" } });
+  const addButton = el("button", { className: `primary-action ${prefix}-add`, text: options.action ?? "Add", attrs: { type: "submit" } });
+  const list = el("ul", { className: `country-suggestions ${prefix}-suggestions`, attrs: { id: listId, role: "listbox", "aria-label": "Matching countries" } });
   list.hidden = true;
-  const feedback = el("p", { className: `${prefix}-feedback`, attrs: { role: "status", "aria-live": "polite" } });
+  const feedback = el("p", { className: `feedback ${prefix}-feedback`, attrs: { role: "status", "aria-live": "polite" } });
   const form = el("form", {
-    className: `${prefix}-guess-form`,
+    className: `guess-form ${prefix}-guess-form`,
     attrs: { novalidate: "" },
     children: [
       el("label", { className: `${prefix}-input-label`, text: options.label, attrs: { for: inputId } }),
-      el("div", { className: `${prefix}-input-row`, children: [input, addButton, list] }),
+      el("div", { className: "input-row", children: [input, addButton] }),
+      list,
       feedback,
     ],
   });
@@ -87,7 +90,7 @@ export function createCountryGuessInput(options: CountryGuessInputOptions): Coun
     }
     list.replaceChildren(...suggestions.map((country, index) => {
       const option = el("li", {
-        className: `${prefix}-suggestion${index === active ? " is-active" : ""}`,
+        className: `country-suggestion ${prefix}-suggestion${index === active ? " is-active" : ""}`,
         attrs: { id: `${listId}-${index}`, role: "option", "aria-selected": String(index === active) },
         children: [
           el("img", { attrs: { src: country.flagSrc, alt: "", width: "22", height: "15", loading: "lazy", decoding: "async" } }),

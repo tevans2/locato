@@ -1,7 +1,7 @@
 import type { Screen } from "../../app/router";
 import type { Country, CountryIndex } from "../../core/countries";
 import { createRandomSeed } from "../../core/game/random";
-import { scoreDailyOverlandRound } from "../../core/dailyChallenge";
+import { DAILY_POINTS_PER_ROUND, scoreDailyOverlandRound } from "../../core/dailyChallenge";
 import type { GameModeId } from "../../core/gameModes";
 import { OVERLAND_ATTEMPT_ROUTES } from "../../core/leaderboards";
 import type { WorldCountryFeature } from "../../core/map";
@@ -36,6 +36,7 @@ import {
 import { fameTier } from "../../core/countries/fame";
 import { shareResult, type ResultsMissedCountry } from "../shell/ResultsCard";
 import { readOverlandDailyStats, readOverlandDay, saveOverlandDay } from "../../storage/overlandDaily";
+import { nameInSentence } from "../components/roundAbout";
 import { createOverlandMap } from "../components/OverlandMap";
 import { createCountryGuessInput } from "../components/countryGuessInput";
 import { el } from "../dom/createElement";
@@ -43,11 +44,11 @@ import { shouldAutoFocusTextInput } from "../dom/mobileKeyboard";
 import { shellIcon } from "../shell/icons";
 import { shellLayer, trapOverlay } from "../shell/layer";
 import type { ShellContext } from "../shell/types";
-import { createDailyStageBar, createResultsStage, createRunList, formatNumber, insertIntoResults, shellOrFallback, type DailyStageProgress } from "./practiceRun";
+import { createDailyStageBar, createResultsStage, createRunList, formatNumber, insertIntoResults, shellOrFallback, type DailyStageBar, type DailyStageProgress } from "./practiceRun";
 import { createBestBar, createRankedResults, readSingleBest, submitRankedAttempt, type PostRankedAttempt } from "./rankedAttempt";
 import type { RankedSession } from "./RankedSession";
 import { trackGameComplete } from "../../app/analytics";
-import "../../styles/overland.css";
+import "../../styles/guess-card.css";
 import { bindKeyboardAwareInput } from "../dom/mobileKeyboard";
 import { shareLink } from "../../core/shareLink";
 
@@ -128,7 +129,7 @@ function openHowToPlay(): void {
       el("h2", { className: "shell-dialog-title", text: "How to play Overland", attrs: { id: titleId } }),
       el("p", { className: "shell-dialog-message", text: "Get from one country to the other by land. Name the countries in between, in any order. The route is done once your countries join the two ends across land borders, by any route." }),
       el("ul", {
-        className: "overland-howto-legend",
+        className: "rules-list overland-howto-legend",
         children: LEGEND.map((verdict) => el("li", {
           children: [
             el("span", { className: `overland-swatch is-${verdict}`, attrs: { "aria-hidden": "true" } }),
@@ -174,44 +175,25 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
   let round: OverlandRound | null = null;
   const finished: { readonly round: OverlandRound; readonly points: number }[] = [];
   let busy = false;
+  let stageBar: DailyStageBar | null = null;
 
   // ---- Map ---------------------------------------------------------------------------------
   const map = createOverlandMap(options.worldCountryFeatures, countryIndex);
-  const legend = el("ul", {
-    className: "overland-legend",
-    attrs: { "aria-label": "Map colours" },
-    children: [
-      el("li", { children: [el("span", { className: "overland-swatch is-end", attrs: { "aria-hidden": "true" } }), el("span", { text: "Start · End" })] }),
-      ...LEGEND.map((verdict) => el("li", { children: [el("span", { className: `overland-swatch is-${verdict}`, attrs: { "aria-hidden": "true" } }), el("span", { text: OVERLAND_VERDICTS[verdict].label })] })),
-    ],
-  });
-  const mapShell = el("div", { className: "overland-map-shell", children: [map.element, legend] });
+  const mapShell = el("div", { className: "flag-card", children: [map.element] });
 
   // ---- Panel -------------------------------------------------------------------------------
-  const eyebrow = el("span", { className: "eyebrow overland-eyebrow" });
-  const startName = el("span", { className: "overland-end-name" });
-  const endName = el("span", { className: "overland-end-name" });
-  const startFlag = el("img", { className: "overland-end-flag", attrs: { alt: "", width: "30", height: "20", decoding: "async" } });
-  const endFlag = el("img", { className: "overland-end-flag", attrs: { alt: "", width: "30", height: "20", decoding: "async" } });
-  const routeTitle = el("h1", {
-    className: "overland-route",
-    children: [
-      el("span", { className: "overland-end is-start", children: [startFlag, startName] }),
-      el("span", { className: "overland-arrow", attrs: { "aria-hidden": "true" }, children: [shellIcon("arrow-right", 22, 2)] }),
-      el("span", { className: "overland-end is-end", children: [endFlag, endName] }),
-    ],
-  });
-  const routeDetail = el("p", { className: "overland-route-detail" });
-  const howToButton = el("button", { className: "overland-link", text: "How to play", attrs: { type: "button" } });
+  const eyebrow = el("p", { className: "round-line overland-eyebrow" });
+  const routeTitle = el("h1", { className: "overland-route" });
+  const routeDetail = el("p", { className: "round-more overland-route-detail" });
+  const howToButton = el("button", { className: "ghost-action", text: "How to play", attrs: { type: "button" } });
   const switchLink = today && options.onPlayRun
-    ? el("button", { className: "overland-link", text: "5-route run", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })
+    ? el("button", { className: "ghost-action", text: "Play five routes", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })
     : !daily && !today && options.onTodaysRoute
-      ? el("button", { className: "overland-link overland-today-link", text: "Today's route", attrs: { type: "button" }, on: { click: () => options.onTodaysRoute?.() } })
+      ? el("button", { className: "ghost-action overland-today-link", text: "Today's route", attrs: { type: "button" }, on: { click: () => options.onTodaysRoute?.() } })
       : null;
 
   const progressLabel = el("span", { className: "overland-progress-label" });
   const scoreLabel = el("strong", { className: "overland-running-score", text: "0 pts" });
-  const progressDots = Array.from({ length: OVERLAND_ATTEMPT_ROUTES }, () => el("span", { className: "overland-progress-dot" }));
   const todayLabel = today ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${today.date}T12:00:00Z`)) : "";
 
   const guessInput = createCountryGuessInput({
@@ -233,27 +215,32 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
 
   const meterLabel = el("span", { className: "overland-meter-label" });
   const meterPips = el("div", { className: "overland-meter-pips", attrs: { "aria-hidden": "true" } });
-  const meter = el("div", { className: "overland-meter", children: [el("div", { className: "overland-meter-head", children: [el("span", { text: "Guesses" }), meterLabel] }), meterPips] });
-  const guessList = el("ol", { className: "overland-guesses", attrs: { "aria-label": "Your guesses" } });
+  const meter = el("div", { className: "guess-meter", children: [meterPips, el("p", { children: [meterLabel, document.createTextNode(" guesses")] })] });
+  const guessList = el("ol", { className: "guess-trail overland-guesses", attrs: { "aria-label": "Your guesses" } });
 
-  const hintButton = el("button", { className: "overland-hint", attrs: { type: "button" } });
-  const hintNote = el("p", { className: "overland-hint-note" });
-  const giveUpButton = el("button", { className: "overland-link overland-give-up", text: "Give up on this route", attrs: { type: "button" } });
-  const playControls = el("div", { className: "overland-play-controls", children: [form, meter, guessList, el("div", { className: "overland-hints", children: [hintButton, hintNote] }), giveUpButton] });
+  const hintButton = el("button", { className: "secondary-action hint-row overland-hint", attrs: { type: "button" } });
+  const hintNote = el("p", { className: "round-more overland-hint-note" });
+  const giveUpButton = el("button", { className: "ghost-action overland-give-up", text: "Give up", attrs: { type: "button" } });
+  const playControls = el("div", { className: "guess-play overland-play-controls", children: [form, meter, guessList, hintButton, hintNote] });
 
-  const outcome = el("section", { className: "overland-outcome", attrs: { "aria-live": "polite" } });
+  const outcome = el("section", { className: "guess-outcome overland-outcome", attrs: { "aria-live": "polite" } });
   outcome.hidden = true;
-  const nextButton = el("button", { className: "primary-action overland-next", attrs: { type: "button" } });
+  const nextButton = el("button", { className: "primary-action next-action overland-next", attrs: { type: "button" } });
 
-  const progressSection = el("div", { className: "overland-progress", children: [el("div", { children: [progressLabel, scoreLabel] }), el("div", { className: "overland-progress-dots", children: progressDots })] });
+  const progressSection = el("p", { className: "round-line overland-progress", children: [progressLabel, scoreLabel] });
   progressSection.hidden = totalRoutes === 1;
+  eyebrow.hidden = totalRoutes > 1;
   const panel = el("aside", {
-    className: "overland-panel",
+    className: "map-card overland-panel",
+    attrs: { "data-map-card": "" },
     children: [
-      el("div", { className: "overland-panel-title", children: [el("div", { className: "overland-title-row", children: [eyebrow, el("div", { className: "overland-title-links", children: [...(switchLink ? [switchLink] : []), howToButton] })] }), routeTitle, routeDetail] }),
       progressSection,
+      eyebrow,
+      routeTitle,
+      routeDetail,
       playControls,
       outcome,
+      el("div", { className: "run-tools", children: [giveUpButton, howToButton, ...(switchLink ? [switchLink] : [])] }),
     ],
   });
 
@@ -266,10 +253,6 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     const done = finished.length === OVERLAND_ATTEMPT_ROUTES;
     progressLabel.textContent = done ? "Run complete" : `Route ${routeIndex + 1} of ${OVERLAND_ATTEMPT_ROUTES}`;
     scoreLabel.textContent = `${formatNumber(totalScore())} pts`;
-    progressDots.forEach((dot, index) => {
-      dot.classList.toggle("is-complete", index < finished.length);
-      dot.classList.toggle("is-active", !done && index === routeIndex);
-    });
   }
 
   function setFeedback(text: string, tone: "neutral" | "warn" | OverlandVerdict = "neutral"): void {
@@ -281,18 +264,34 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     return new Set(round?.guesses.map((guess) => guess.code) ?? []);
   }
 
+  /** The most this route can still score in the daily: hints and spare guesses cost points. */
+  function dailyWorth(): number {
+    if (!round) return DAILY_POINTS_PER_ROUND;
+    const spare = Math.max(0, round.guesses.length + 1 - round.route.minimum);
+    return scoreDailyOverlandRound({ ...round, status: "solved", guesses: spare > 0 ? [...round.guesses, round.guesses[0]!] : round.guesses }).points;
+  }
+
+  function renderWorth(): void {
+    // Once the route is over the bar shows what it earned.
+    if (!daily || daily.practice || !round || round.status !== "playing") return;
+    const worth = dailyWorth();
+    stageBar?.setWorth(worth);
+    if (eyebrow.querySelector("b")?.textContent !== String(worth)) eyebrow.replaceChildren(document.createTextNode("Worth "), el("b", { text: String(worth) }), document.createTextNode(worth === 1 ? " point" : " points"));
+  }
+
   function renderGuesses(): void {
     if (!round) return;
+    renderWorth();
     guessList.replaceChildren(...round.guesses.map((guess, index) => {
       const info = OVERLAND_VERDICTS[guess.verdict];
       const flag = country(guess.code)?.flagSrc;
       return el("li", {
         className: `overland-guess is-${guess.verdict}`,
         children: [
-          el("span", { className: "overland-guess-index", text: String(index + 1) }),
-          ...(flag ? [el("img", { className: "overland-guess-flag", attrs: { src: flag, alt: "", width: "24", height: "16", loading: "lazy", decoding: "async" } })] : []),
+          ...(flag ? [el("img", { className: "small-flag", attrs: { src: flag, alt: "", width: "24", height: "16", loading: "lazy", decoding: "async" } })] : []),
           el("span", { className: "overland-guess-name", text: nameOf(guess.code) }),
-          el("span", { className: "overland-guess-verdict", children: [el("span", { className: `overland-swatch is-${guess.verdict}`, attrs: { "aria-hidden": "true" } }), el("span", { text: info.label })] }),
+          el("span", { className: "overland-guess-verdict", text: info.label }),
+          el("span", { className: `overland-swatch is-${guess.verdict}`, attrs: { "aria-hidden": "true" } }),
         ],
       });
     }));
@@ -309,7 +308,6 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     const used = round.hintsUsed;
     const playing = round.status === "playing";
     hintButton.replaceChildren(
-      shellIcon("lightbulb", 17, 2),
       el("span", { className: "overland-hint-copy", text: used >= OVERLAND_MAX_HINTS ? "No hints left" : `Hint ${used + 1} of ${OVERLAND_MAX_HINTS}: ${OVERLAND_HINT_LABELS[used]!.toLowerCase()}` }),
       ...(used < OVERLAND_MAX_HINTS ? [el("span", { className: "overland-hint-cost", text: `−${OVERLAND_HINT_PENALTY}` })] : []),
     );
@@ -329,7 +327,9 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     busy = value;
     const playing = round?.status === "playing";
     guessInput.setState({ disabled: !playing, busy: value });
+    giveUpButton.hidden = !playing;
     giveUpButton.disabled = value || !playing;
+    renderWorth();
     renderHints();
   }
 
@@ -356,16 +356,11 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
       return;
     }
     round = createOverlandRound(route);
-    eyebrow.textContent = daily ? `${daily.practice ? "Daily practice" : "Daily challenge"} · Overland` : today ? `Today's route · ${todayLabel}` : `Overland · Route ${routeIndex + 1}`;
-    startName.textContent = nameOf(route.start);
-    endName.textContent = nameOf(route.end);
-    const startSrc = country(route.start)?.flagSrc;
-    const endSrc = country(route.end)?.flagSrc;
-    startFlag.hidden = !startSrc;
-    endFlag.hidden = !endSrc;
-    if (startSrc) startFlag.setAttribute("src", startSrc);
-    if (endSrc) endFlag.setAttribute("src", endSrc);
-    routeTitle.setAttribute("aria-label", `From ${nameOf(route.start)} to ${nameOf(route.end)}`);
+    if (today) eyebrow.textContent = `Today's route · ${todayLabel}`;
+    else if (daily?.practice) eyebrow.textContent = "Practice, nothing is scored";
+    eyebrow.className = "round-line overland-eyebrow";
+    routeTitle.textContent = [route.start, route.end].map((code) => { const place = country(code); return place ? nameInSentence(place) : code; }).join(" to ").replace(/^the /, "The ");
+    routeDetail.hidden = false;
     routeDetail.textContent = `Name the countries in between. The shortest route crosses ${route.minimum} ${route.minimum === 1 ? "country" : "countries"}.`;
     outcome.hidden = true;
     outcome.replaceChildren();
@@ -428,30 +423,35 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     const perfect = isPerfectOverlandRound(current);
     const title = current.status === "solved" ? (perfect ? "Perfect route!" : "Route found") : current.status === "failed" ? "Out of guesses" : "Route revealed";
     const detail = current.status === "solved"
-      ? perfect ? "Shortest possible, no hints." : `${current.guesses.length} guesses for a ${current.route.minimum}-country route${current.hintsUsed ? ` · ${current.hintsUsed} hint${current.hintsUsed === 1 ? "" : "s"}` : ""}.`
+      ? perfect ? "Shortest possible, no hints." : `${current.guesses.length} guesses for a ${current.route.minimum}-country route${current.hintsUsed ? `, ${current.hintsUsed} hint${current.hintsUsed === 1 ? "" : "s"}` : ""}.`
       : "Here's a shortest route.";
     const { start, end } = current.route;
     const shortestCount = graph.countShortestRoutes(start, end);
     const yoursIsShortest = yours !== null && yours.length === best.length;
     const chains: HTMLElement[] = [];
     if (yours) {
-      const verdict = !yoursIsShortest ? "" : shortestCount === 1 ? " · the shortest possible" : ` · one of ${shortestCount} shortest`;
+      const verdict = !yoursIsShortest ? "" : shortestCount === 1 ? ", the shortest possible" : `, one of ${shortestCount} shortest`;
       chains.push(el("p", { className: "overland-chain-label", text: `Your route${verdict}` }), routeChain(yours, guessed));
       if (!yoursIsShortest) chains.push(el("p", { className: "overland-chain-label", text: shortestCount === 1 ? "Shortest route" : `A shortest route (1 of ${shortestCount})` }), routeChain(best, guessed));
     } else chains.push(el("p", { className: "overland-chain-label", text: shortestCount === 1 ? "Shortest route" : `A shortest route (1 of ${shortestCount})` }), routeChain(best, guessed));
     if (shortestCount > 1) chains.push(createAllRoutesToggle(current, best, guessed, shortestCount));
     const notes = exclaveNotesFor(yours ?? best);
     const last = finished.length >= totalRoutes;
-    nextButton.textContent = daily ? (daily.practice ? "Continue practice" : "Continue daily challenge") : last ? "See final score" : "Next route";
+    nextButton.replaceChildren(el("span", { text: daily ? "Next" : last ? "See final score" : "Next route" }), shellIcon("arrow-right", 20, 2));
+    routeDetail.hidden = true;
+    if (daily) {
+      if (!daily.practice) stageBar?.finish(shownPoints);
+      eyebrow.hidden = true;
+    }
     outcome.dataset.status = current.status;
     outcome.replaceChildren(
       el("div", {
         className: "overland-outcome-head",
-        children: [el("strong", { className: "overland-outcome-title", text: title }), el("span", { className: "overland-outcome-points", text: shownPoints > 0 ? `+${shownPoints} ${daily ? "of 10" : "points"}` : "No points" })],
+        children: [el("strong", { className: "overland-outcome-title", text: title }), el("span", { className: "overland-outcome-points", text: shownPoints > 0 ? `+${shownPoints} ${shownPoints === 1 ? "point" : "points"}` : "No points" })],
       }),
-      el("p", { className: "overland-outcome-detail", text: detail }),
+      el("p", { className: "round-more overland-outcome-detail", text: detail }),
       ...chains,
-      ...notes.map((note) => el("p", { className: "overland-note", text: note })),
+      ...notes.map((note) => el("p", { className: "round-more overland-note", text: note })),
       today ? todaySummary(current) : nextButton,
     );
     playControls.hidden = true;
@@ -471,8 +471,8 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
       url: shareLink({ game: "overland", daily: "1" }),
       away: overlandMissingCountries(graph, current).length,
     });
-    const status = el("p", { className: "overland-share-status", attrs: { role: "status" } });
-    const shareButton = el("button", { className: "primary-action overland-share", attrs: { type: "button" }, children: [shellIcon("copy", 17, 2), el("span", { text: "Share" })] });
+    const status = el("p", { className: "round-more overland-share-status", attrs: { role: "status" } });
+    const shareButton = el("button", { className: "primary-action overland-share", text: "Share", attrs: { type: "button" } });
     shareButton.addEventListener("click", () => {
       void copyShareText(shareText).then((outcome) => {
         status.textContent = outcome === "copied" ? "Copied — paste it anywhere." : outcome === "shared" ? "Thanks for sharing!" : "Couldn't copy. Select the text above instead.";
@@ -482,20 +482,20 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     nextDay.setDate(nextDay.getDate() + 1);
     const minutes = Math.max(0, Math.round((nextDay.getTime() - Date.now()) / 60_000));
     return el("div", {
-      className: "overland-today-summary",
+      className: "today-summary",
       children: [
         el("dl", {
-          className: "overland-today-stats",
+          className: "today-stats",
           children: [
             ["Streak", `${stats.streak} day${stats.streak === 1 ? "" : "s"}`],
             ["Best streak", String(stats.bestStreak)],
             ["Played", String(stats.played)],
           ].map(([label, value]) => el("div", { children: [el("dt", { text: label! }), el("dd", { text: value! })] })),
         }),
-        el("pre", { className: "overland-share-preview", text: shareText, attrs: { "aria-label": "Your result to share" } }),
-        el("p", { className: "overland-today-next", text: `A new route in ${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m.` }),
+        el("pre", { className: "share-preview overland-share-preview", text: shareText, attrs: { "aria-label": "Your result to share" } }),
+        el("p", { className: "round-more", text: `A new route in ${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m.` }),
         shareButton,
-        ...(options.onPlayRun ? [el("button", { className: "overland-link overland-play-run", text: "Play a five-route run", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })] : []),
+        ...(options.onPlayRun ? [el("button", { className: "text-link overland-play-run", text: "Play a five-route run", attrs: { type: "button" }, on: { click: () => options.onPlayRun?.() } })] : []),
         status,
       ],
     });
@@ -520,7 +520,7 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
     });
     list.hidden = true;
     const label = `Show all ${count} shortest routes`;
-    const toggle = el("button", { className: "overland-link overland-all-toggle", text: label, attrs: { type: "button", "aria-expanded": "false", "aria-controls": listId } });
+    const toggle = el("button", { className: "text-link overland-all-toggle", text: label, attrs: { type: "button", "aria-expanded": "false", "aria-controls": listId } });
     toggle.addEventListener("click", () => {
       const open = list.hidden;
       list.hidden = !open;
@@ -706,14 +706,13 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
   howToButton.addEventListener("click", openHowToPlay, { signal });
 
   // ---- Screen ------------------------------------------------------------------------------
-  const layout = el("main", { className: "overland-layout", children: [mapShell, panel] });
+  const layout = el("main", { className: "play-layout overland-layout", attrs: { "data-map-stage": "" }, children: [mapShell, panel] });
   const resultsStage = createResultsStage(layout);
-  const element = el("section", { className: "game-screen overland-screen gb-screen" });
+  const element = el("section", { className: "game-screen is-on-map overland-screen" });
   // Phones: keep the map and the field in view while the keyboard is up (mobileKeyboard.ts).
   bindKeyboardAwareInput(element, guessInput.input, signal);
-  const bar = daily
+  stageBar = daily
     ? createDailyStageBar(element, {
-        stage: "Overland",
         ...(daily.title ? { title: daily.title } : {}),
         practice: daily.practice ?? false,
         ...(daily.progress ? { progress: daily.progress } : {}),
@@ -732,7 +731,7 @@ export function createOverlandScreen(options: OverlandScreenOptions, services: O
         ],
   });
   if (today) element.classList.add("is-today");
-  element.append((bar ?? bestBar)!.element, layout, resultsStage.element);
+  element.append((stageBar ?? bestBar)!.element, layout, resultsStage.element);
 
   startRoute();
 
